@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.18)
+project(cdmcs_final_validation LANGUAGES CXX)
+
+find_path(BOOST_JSON_INCLUDE_DIR boost/json.hpp REQUIRED)
+add_executable(cdmcs_timing native_timing.cpp)
+target_compile_features(cdmcs_timing PRIVATE cxx_std_17)
+target_include_directories(cdmcs_timing SYSTEM PRIVATE "${BOOST_JSON_INCLUDE_DIR}")
+if(WIN32)
+    target_link_libraries(cdmcs_timing PRIVATE psapi)
+endif()

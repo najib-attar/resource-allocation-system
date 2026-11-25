@@ -342,6 +342,21 @@ static j::object as_json(const Score& s,const Case& c){
     o["proposal_status"]=(s.moved_id.empty()&&s.new_exceptions.empty())?"DIRECT_PENDING_NORMAL_MEETING_APPROVAL":"CONDITIONAL_PENDING_APPROVAL";
     return o;
 }
+#ifdef CDMCS_COLLECT_TIMING
+// Compiled only by the separate research timing driver. The normal CLI has no
+// instrumentation, clock calls, or new arguments.
+using TimingClock = std::chrono::steady_clock;
+static std::int64_t timing_ns(TimingClock::time_point first, TimingClock::time_point last) {
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(last - first).count();
+}
+struct KernelTiming {
+    std::int64_t index_ns = 0;
+    std::int64_t search_ns = 0;
+    std::int64_t response_ns = 0;
+};
+static KernelTiming kernel_timing;
+#endif
+
 static j::value solve(const Case& c){
     j::object out;out["operation"]="cdmcs_schedule_v1";out["model"]="V15_restricted_one_blocking_move";
     for(const auto& p:c.people)if(c.unresolved.count(p)){
@@ -349,7 +364,14 @@ static j::value solve(const Case& c){
         out["returned_count"]=0;out["truncated"]=false;
         out["recommendations"]=j::array();return out;
     }
+#ifdef CDMCS_COLLECT_TIMING
+    const auto index_start = TimingClock::now();
+#endif
     IntervalIndex ix(c);PersonIndex pc(c);
+#ifdef CDMCS_COLLECT_TIMING
+    const auto search_start = TimingClock::now();
+    kernel_timing.index_ns = timing_ns(index_start, search_start);
+#endif
     WorkBudget work;
     std::size_t cached_members=0;
     std::map<std::string,std::vector<std::pair<Meeting,std::vector<std::string>>>> rep_cache;
@@ -387,11 +409,18 @@ static j::value solve(const Case& c){
             keep(score(c,pc,newmeet,old,&moved,newex,movex,work));
         }
     }
+#ifdef CDMCS_COLLECT_TIMING
+    const auto response_start = TimingClock::now();
+    kernel_timing.search_ns = timing_ns(search_start, response_start);
+#endif
     out["status"]=count?"OK":"NO_FEASIBLE_PROPOSAL";
     out["solutions_evaluated"]=count;
     out["returned_count"]=static_cast<i64>(top.size());
     out["truncated"]=count>static_cast<i64>(top.size());
     j::array rec;for(const auto& s:top)rec.push_back(as_json(s,c));out["recommendations"]=std::move(rec);
+#ifdef CDMCS_COLLECT_TIMING
+    kernel_timing.response_ns = timing_ns(response_start, TimingClock::now());
+#endif
     return out;
 }
 int main(){

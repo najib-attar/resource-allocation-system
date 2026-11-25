@@ -1,0 +1,552 @@
+{
+  "paired_fixtures": 32,
+  "variants": 18,
+  "variant_settings": {
+    "default": {
+      "days": 2,
+      "resolution": 15,
+      "duration": 30,
+      "density": 0.19,
+      "optional": 0,
+      "flex": 0.7,
+      "replacement_count": 4,
+      "rates": [
+        1,
+        2,
+        4
+      ],
+      "preference_diversity": true,
+      "gap_weight": 1,
+      "nearby_limit": 120,
+      "delay": 10,
+      "fixed_move": 25,
+      "participant_move": 8,
+      "room": true
+    },
+    "preferred_hour_free": {
+      "days": 2,
+      "resolution": 15,
+      "duration": 30,
+      "density": 0.19,
+      "optional": 0,
+      "flex": 0.7,
+      "replacement_count": 4,
+      "rates": [
+        0,
+        2,
+        4
+      ],
+      "preference_diversity": true,
+      "gap_weight": 1,
+      "nearby_limit": 120,
+      "delay": 10,
+      "fixed_move": 25,
+      "participant_move": 8,
+      "room": true
+    },
+    "preferred_hour_double": {
+      "days": 2,
+      "resolution": 15,
+      "duration": 30,
+      "density": 0.19,
+      "optional": 0,
+      "flex": 0.7,
+      "replacement_count": 4,
+      "rates": [
+        2,
+        2,
+        4
+      ],
+      "preference_diversity": true,
+      "gap_weight": 1,
+      "nearby_limit": 120,
+      "delay": 10,
+      "fixed_move": 25,
+      "participant_move": 8,
+      "room": true
+    },
+    "outside_hour_equal": {
+      "days": 2,
+      "resolution": 15,
+      "duration": 30,
+      "density": 0.19,
+      "optional": 0,
+      "flex": 0.7,
+      "replacement_count": 4,
+      "rates": [
+        1,
+        1,
+        4
+      ],
+      "preference_diversity": true,
+      "gap_weight": 1,
+      "nearby_limit": 120,
+      "delay": 10,
+      "fixed_move": 25,
+      "participant_move": 8,
+      "room": true
+    },
+    "outside_hour_high": {
+      "days": 2,
+      "resolution": 15,
+      "duration": 30,
+      "density": 0.19,
+      "optional": 0,
+      "flex": 0.7,
+      "replacement_count": 4,
+      "rates": [
+        1,
+        4,
+        4
+      ],
+      "preference_diversity": true,
+      "gap_weight": 1,
+      "nearby_limit": 120,
+      "delay": 10,
+      "fixed_move": 25,
+      "participant_move": 8,
+      "room": true
+    },
+    "nonpreferred_day_low": {
+      "days": 2,
+      "resolution": 15,
+      "duration": 30,
+      "density": 0.19,
+      "optional": 0,
+      "flex": 0.7,
+      "replacement_count": 4,
+      "rates": [
+        1,
+        2,
+        2
+      ],
+      "preference_diversity": true,
+      "gap_weight": 1,
+      "nearby_limit": 120,
+      "delay": 10,
+      "fixed_move": 25,
+      "participant_move": 8,
+      "room": true
+    },
+    "nonpreferred_day_high": {
+      "days": 2,
+      "resolution": 15,
+      "duration": 30,
+      "density": 0.19,
+      "optional": 0,
+      "flex": 0.7,
+      "replacement_count": 4,
+      "rates": [
+        1,
+        2,
+        8
+      ],
+      "preference_diversity": true,
+      "gap_weight": 1,
+      "nearby_limit": 120,
+      "delay": 10,
+      "fixed_move": 25,
+      "participant_move": 8,
+      "room": true
+    },
+    "uniform_rates": {
+      "days": 2,
+      "resolution": 15,
+      "duration": 30,
+      "density": 0.19,
+      "optional": 0,
+      "flex": 0.7,
+      "replacement_count": 4,
+      "rates": [
+        1,
+        1,
+        1
+      ],
+      "preference_diversity": true,
+      "gap_weight": 1,
+      "nearby_limit": 120,
+      "delay": 10,
+      "fixed_move": 25,
+      "participant_move": 8,
+      "room": true
+    },
+    "no_gap_weight": {
+      "days": 2,
+      "resolution": 15,
+      "duration": 30,
+      "density": 0.19,
+      "optional": 0,
+      "flex": 0.7,
+      "replacement_count": 4,
+      "rates": [
+        1,
+        2,
+        4
+      ],
+      "preference_diversity": true,
+      "gap_weight": 0,
+      "nearby_limit": 120,
+      "delay": 10,
+      "fixed_move": 25,
+      "participant_move": 8,
+      "room": true
+    },
+    "triple_gap_weight": {
+      "days": 2,
+      "resolution": 15,
+      "duration": 30,
+      "density": 0.19,
+      "optional": 0,
+      "flex": 0.7,
+      "replacement_count": 4,
+      "rates": [
+        1,
+        2,
+        4
+      ],
+      "preference_diversity": true,
+      "gap_weight": 3,
+      "nearby_limit": 120,
+      "delay": 10,
+      "fixed_move": 25,
+      "participant_move": 8,
+      "room": true
+    },
+    "nearby_30": {
+      "days": 2,
+      "resolution": 15,
+      "duration": 30,
+      "density": 0.19,
+      "optional": 0,
+      "flex": 0.7,
+      "replacement_count": 4,
+      "rates": [
+        1,
+        2,
+        4
+      ],
+      "preference_diversity": true,
+      "gap_weight": 1,
+      "nearby_limit": 30,
+      "delay": 10,
+      "fixed_move": 25,
+      "participant_move": 8,
+      "room": true
+    },
+    "nearby_240": {
+      "days": 2,
+      "resolution": 15,
+      "duration": 30,
+      "density": 0.19,
+      "optional": 0,
+      "flex": 0.7,
+      "replacement_count": 4,
+      "rates": [
+        1,
+        2,
+        4
+      ],
+      "preference_diversity": true,
+      "gap_weight": 1,
+      "nearby_limit": 240,
+      "delay": 10,
+      "fixed_move": 25,
+      "participant_move": 8,
+      "room": true
+    },
+    "no_delay": {
+      "days": 2,
+      "resolution": 15,
+      "duration": 30,
+      "density": 0.19,
+      "optional": 0,
+      "flex": 0.7,
+      "replacement_count": 4,
+      "rates": [
+        1,
+        2,
+        4
+      ],
+      "preference_diversity": true,
+      "gap_weight": 1,
+      "nearby_limit": 120,
+      "delay": 0,
+      "fixed_move": 25,
+      "participant_move": 8,
+      "room": true
+    },
+    "delay_40": {
+      "days": 2,
+      "resolution": 15,
+      "duration": 30,
+      "density": 0.19,
+      "optional": 0,
+      "flex": 0.7,
+      "replacement_count": 4,
+      "rates": [
+        1,
+        2,
+        4
+      ],
+      "preference_diversity": true,
+      "gap_weight": 1,
+      "nearby_limit": 120,
+      "delay": 40,
+      "fixed_move": 25,
+      "participant_move": 8,
+      "room": true
+    },
+    "no_relocation_penalty": {
+      "days": 2,
+      "resolution": 15,
+      "duration": 30,
+      "density": 0.19,
+      "optional": 0,
+      "flex": 0.7,
+      "replacement_count": 4,
+      "rates": [
+        1,
+        2,
+        4
+      ],
+      "preference_diversity": true,
+      "gap_weight": 1,
+      "nearby_limit": 120,
+      "delay": 10,
+      "fixed_move": 0,
+      "participant_move": 0,
+      "room": true
+    },
+    "higher_fixed_move": {
+      "days": 2,
+      "resolution": 15,
+      "duration": 30,
+      "density": 0.19,
+      "optional": 0,
+      "flex": 0.7,
+      "replacement_count": 4,
+      "rates": [
+        1,
+        2,
+        4
+      ],
+      "preference_diversity": true,
+      "gap_weight": 1,
+      "nearby_limit": 120,
+      "delay": 10,
+      "fixed_move": 150,
+      "participant_move": 8,
+      "room": true
+    },
+    "higher_personal_move": {
+      "days": 2,
+      "resolution": 15,
+      "duration": 30,
+      "density": 0.19,
+      "optional": 0,
+      "flex": 0.7,
+      "replacement_count": 4,
+      "rates": [
+        1,
+        2,
+        4
+      ],
+      "preference_diversity": true,
+      "gap_weight": 1,
+      "nearby_limit": 120,
+      "delay": 10,
+      "fixed_move": 25,
+      "participant_move": 50,
+      "room": true
+    },
+    "tapered_nearby": {
+      "days": 2,
+      "resolution": 15,
+      "duration": 30,
+      "density": 0.19,
+      "optional": 0,
+      "flex": 0.7,
+      "replacement_count": 4,
+      "rates": [
+        1,
+        2,
+        4
+      ],
+      "preference_diversity": true,
+      "gap_weight": 1,
+      "nearby_limit": 120,
+      "delay": 10,
+      "fixed_move": 25,
+      "participant_move": 8,
+      "room": true
+    }
+  },
+  "results": {
+    "default": {
+      "feasible": 32,
+      "changed_selections": 0,
+      "mean_default_regret": 0,
+      "max_default_regret": 0,
+      "mean_delay_minutes": 765.46875,
+      "improved_burden_under_fairness": 10
+    },
+    "preferred_hour_free": {
+      "feasible": 32,
+      "changed_selections": 9,
+      "mean_default_regret": 4.9375,
+      "max_default_regret": 50,
+      "mean_delay_minutes": 875.15625,
+      "improved_burden_under_fairness": 13
+    },
+    "preferred_hour_double": {
+      "feasible": 32,
+      "changed_selections": 13,
+      "mean_default_regret": 9.5,
+      "max_default_regret": 65,
+      "mean_delay_minutes": 676.875,
+      "improved_burden_under_fairness": 10
+    },
+    "outside_hour_equal": {
+      "feasible": 32,
+      "changed_selections": 14,
+      "mean_default_regret": 11.21875,
+      "max_default_regret": 65,
+      "mean_delay_minutes": 720.46875,
+      "improved_burden_under_fairness": 9
+    },
+    "outside_hour_high": {
+      "feasible": 32,
+      "changed_selections": 16,
+      "mean_default_regret": 17.6875,
+      "max_default_regret": 105,
+      "mean_delay_minutes": 884.53125,
+      "improved_burden_under_fairness": 17
+    },
+    "nonpreferred_day_low": {
+      "feasible": 32,
+      "changed_selections": 8,
+      "mean_default_regret": 11.6875,
+      "max_default_regret": 57,
+      "mean_delay_minutes": 866.71875,
+      "improved_burden_under_fairness": 10
+    },
+    "nonpreferred_day_high": {
+      "feasible": 32,
+      "changed_selections": 5,
+      "mean_default_regret": 8.0625,
+      "max_default_regret": 93,
+      "mean_delay_minutes": 764.53125,
+      "improved_burden_under_fairness": 9
+    },
+    "uniform_rates": {
+      "feasible": 32,
+      "changed_selections": 17,
+      "mean_default_regret": 44.3125,
+      "max_default_regret": 410,
+      "mean_delay_minutes": 843.28125,
+      "improved_burden_under_fairness": 9
+    },
+    "no_gap_weight": {
+      "feasible": 32,
+      "changed_selections": 28,
+      "mean_default_regret": 73.03125,
+      "max_default_regret": 350,
+      "mean_delay_minutes": 647.8125,
+      "improved_burden_under_fairness": 2
+    },
+    "triple_gap_weight": {
+      "feasible": 32,
+      "changed_selections": 8,
+      "mean_default_regret": 10.40625,
+      "max_default_regret": 100,
+      "mean_delay_minutes": 902.8125,
+      "improved_burden_under_fairness": 15
+    },
+    "nearby_30": {
+      "feasible": 32,
+      "changed_selections": 27,
+      "mean_default_regret": 68.5625,
+      "max_default_regret": 350,
+      "mean_delay_minutes": 827.34375,
+      "improved_burden_under_fairness": 8
+    },
+    "nearby_240": {
+      "feasible": 32,
+      "changed_selections": 22,
+      "mean_default_regret": 77.4375,
+      "max_default_regret": 340,
+      "mean_delay_minutes": 812.34375,
+      "improved_burden_under_fairness": 6
+    },
+    "no_delay": {
+      "feasible": 32,
+      "changed_selections": 0,
+      "mean_default_regret": 0,
+      "max_default_regret": 0,
+      "mean_delay_minutes": 765.46875,
+      "improved_burden_under_fairness": 10
+    },
+    "delay_40": {
+      "feasible": 32,
+      "changed_selections": 4,
+      "mean_default_regret": 1.84375,
+      "max_default_regret": 20,
+      "mean_delay_minutes": 586.875,
+      "improved_burden_under_fairness": 12
+    },
+    "no_relocation_penalty": {
+      "feasible": 32,
+      "changed_selections": 3,
+      "mean_default_regret": 1.53125,
+      "max_default_regret": 33,
+      "mean_delay_minutes": 819.84375,
+      "improved_burden_under_fairness": 10
+    },
+    "higher_fixed_move": {
+      "feasible": 32,
+      "changed_selections": 11,
+      "mean_default_regret": 18.5,
+      "max_default_regret": 122,
+      "mean_delay_minutes": 685.3125,
+      "improved_burden_under_fairness": 13
+    },
+    "higher_personal_move": {
+      "feasible": 32,
+      "changed_selections": 5,
+      "mean_default_regret": 2.1875,
+      "max_default_regret": 27,
+      "mean_delay_minutes": 675,
+      "improved_burden_under_fairness": 9
+    },
+    "tapered_nearby": {
+      "feasible": 32,
+      "changed_selections": 6,
+      "mean_default_regret": 3.5,
+      "max_default_regret": 55,
+      "mean_delay_minutes": 813.28125,
+      "improved_burden_under_fairness": 9
+    }
+  },
+  "cutoff_witness": [
+    {
+      "gap_minutes": 119,
+      "cutoff_penalty": 104,
+      "tapered_penalty": 104
+    },
+    {
+      "gap_minutes": 120,
+      "cutoff_penalty": 105,
+      "tapered_penalty": 105
+    },
+    {
+      "gap_minutes": 121,
+      "cutoff_penalty": 0,
+      "tapered_penalty": 102
+    },
+    {
+      "gap_minutes": 150,
+      "cutoff_penalty": 0,
+      "tapered_penalty": 0
+    }
+  ]
+}

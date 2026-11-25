@@ -14,6 +14,7 @@ contracts, PostgreSQL reservations and approval rules.
 | I3d D1 | Synthetic preference contracts and deterministic cost compilation | [Compiler and mathematical mapping](i3d/d1/README.md) |
 | I3d D2 | Synthetic fixed-calendar batching with preserved delay semantics | [Partition proof and measurements](i3d/d2/README.md) |
 | Application integration | Persistent fictional faculty group meetings, plus the disposable original rehearsal and standard appointment handoff | [CDMCS application and evidence](../../docs/research/cdmcs-rehearsal/README.md) |
+| Final validation | Native, exhaustive and CP-SAT comparisons for a finite group meeting and one permitted blocking relocation | [Executed experiments and evidence](final_validation/README.md) |
 
 I3b projection is not permission to run real calendars through an optimizer.
 Synthetic fixtures and cost coefficients are not university preferences, consent

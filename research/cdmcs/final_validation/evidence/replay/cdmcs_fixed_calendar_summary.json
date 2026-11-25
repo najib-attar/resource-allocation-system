@@ -1,0 +1,69 @@
+{
+  "seed": 42,
+  "candidate_starts_per_instance": 93,
+  "instances": 240,
+  "candidate_contexts": 22320,
+  "feasible_contexts": 5206,
+  "feasible_instances": 206,
+  "score_set_mismatches": 0,
+  "milp_optimum_mismatches": 0,
+  "milp_optimal_solves": 206,
+  "prechecked_infeasible": 34,
+  "python": "3.13.17 (tags/v3.13.17:64e080d, Oct 21 2026, 14:08:53) [MSC v.1944 64 bit (AMD64)]",
+  "scipy": "1.17.0",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "groups": [
+    {
+      "relationship": "1:1",
+      "instances": 60,
+      "feasible": 60,
+      "mean_earliest_cost": 173.75,
+      "mean_optimal_cost": 88.42,
+      "mean_savings": 85.33,
+      "cost_improved": 52,
+      "fairness_tradeoff": 7,
+      "mean_fairness_first_cost": 90.42,
+      "mean_optimal_burden": 60.75,
+      "mean_fairness_first_burden": 56.75
+    },
+    {
+      "relationship": "1:4",
+      "instances": 60,
+      "feasible": 48,
+      "mean_earliest_cost": 489.27,
+      "mean_optimal_cost": 364.48,
+      "mean_savings": 124.79,
+      "cost_improved": 36,
+      "fairness_tradeoff": 13,
+      "mean_fairness_first_cost": 379.79,
+      "mean_optimal_burden": 130.31,
+      "mean_fairness_first_burden": 122.81
+    },
+    {
+      "relationship": "4:1",
+      "instances": 60,
+      "feasible": 58,
+      "mean_earliest_cost": 496.98,
+      "mean_optimal_cost": 386.64,
+      "mean_savings": 110.34,
+      "cost_improved": 37,
+      "fairness_tradeoff": 20,
+      "mean_fairness_first_cost": 399.83,
+      "mean_optimal_burden": 137.59,
+      "mean_fairness_first_burden": 127.5
+    },
+    {
+      "relationship": "4:4",
+      "instances": 60,
+      "feasible": 40,
+      "mean_earliest_cost": 822.12,
+      "mean_optimal_cost": 658.62,
+      "mean_savings": 163.5,
+      "cost_improved": 32,
+      "fairness_tradeoff": 18,
+      "mean_fairness_first_cost": 699.62,
+      "mean_optimal_burden": 158.62,
+      "mean_fairness_first_burden": 141
+    }
+  ]
+}

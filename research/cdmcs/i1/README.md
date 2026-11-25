@@ -7,7 +7,8 @@
 
 This is the I2-reviewed copy of the supplied I1 engine. It proposes schedules;
 it never books, approves, persists, or changes a calendar. It is not selected by
-the university application, EngineGateway, production build, or production CI.
+the live university application, EngineGateway, or the production executable.
+Separate CI checks exercise the research executable on synthetic data.
 The existing appointment scheduler and its JSON v1 contract are unchanged.
 
 ## Model

@@ -1,0 +1,128 @@
+{
+  "format_version": 1,
+  "date_local": "2026-11-25",
+  "application_base": "2a927b37c99d72da843a63ad7bcd38b020f018ff",
+  "source_scope": "Standalone research. Application appointment and calendar regressions used disposable PostgreSQL.",
+  "archive": {
+    "sha256": "2de811cf3ee9936788ae72cb9648754fb2c959186b3b9b1e40e267d8056fc1c6",
+    "members": {
+      "cdmcs_fixed_calendar_experiment.py": {
+        "bytes": 6494,
+        "sha256": "061b43442cbcff64ec4746e2c6ef252bcfb7d966ab88bab7bb2be21743aa0c84"
+      },
+      "cdmcs_fixed_calendar_trials.csv": {
+        "bytes": 17698,
+        "sha256": "a032b57bb9d5bc39bd3ba7e9ef03ef353ef410e9dcfa4e4ab6fafee8f046baac"
+      },
+      "cdmcs_fixed_calendar_summary.json": {
+        "bytes": 1904,
+        "sha256": "79f57df8a0348aaa057cc9c76afaeee07ebf5f618fa9ea86e7d3c7ac14cfa797"
+      },
+      "CDMCS_experiment_README.md": {
+        "bytes": 2050,
+        "sha256": "fa802c4eba54dda90ec0de7b7b4e16a9eaea90afc86cdc7012d52360afd5742c"
+      }
+    },
+    "replayed_trials": 240,
+    "reconstructed_outcome_fields_compared": 1680
+  },
+  "environment": {
+    "python": "3.13.17",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel(R) Core(TM) i5-10210U CPU @ 1.60GHz",
+    "host_ram_bytes": 8415133696,
+    "compiler": "GNU 14.3.0 MinGW-w64 C++17 Release -O3 -DNDEBUG",
+    "boost": {
+      "version": "1.85.0",
+      "source_archive_sha256": "7009fe1faa1697476bdc7027703a2badb84e849b7b0baad5086b087b971f8617"
+    },
+    "python_packages": [
+      "absl-py==2.5.1",
+      "contourpy==1.4.0",
+      "cycler==0.12.1",
+      "fonttools==4.68.0",
+      "immutabledict==4.3.1",
+      "kiwisolver==1.5.1",
+      "matplotlib==3.10.7",
+      "numpy==2.5.5",
+      "ortools==9.14.6206",
+      "packaging==26.4",
+      "pandas==3.1.1",
+      "pillow==13.0.0",
+      "protobuf==6.31.1",
+      "pyparsing==3.3.3",
+      "python-dateutil==4.0.0",
+      "scipy==1.17.0",
+      "typing_extensions==4.16.0",
+      "tzdata==2026.2"
+    ]
+  },
+  "builds": {
+    "native_cpp_source_sha256": "49ea7182855782e9ddea9df4b046be6686ddd8c998121bc569a5494f303fc2a0",
+    "native_sha256": "3cccc1c373393c8fc4acf0f36d9e80edc787a613b27cf8143bd7a0884be55b5f",
+    "native_timing_sha256": "262785281874202bc1203cd92cdd0df32816232382fec5c492342e50dfd5e861"
+  },
+  "test_results": {
+    "I1_CTest_suites": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "I1_differential": {
+      "cases": 618,
+      "randomized_cases": 600,
+      "checked_arrangements": 7202
+    },
+    "I1_hardening": {
+      "passed": 25,
+      "failed": 0,
+      "skipped": 0
+    },
+    "final_stage": {
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0
+    },
+    "I3a": {
+      "passed": 37,
+      "failed": 0,
+      "skipped": 0,
+      "duration_seconds": 34.479
+    },
+    "I3b": {
+      "passed": 47,
+      "failed": 0,
+      "skipped": 0,
+      "duration_seconds": 310.451
+    },
+    "I3c": {
+      "passed": 47,
+      "failed": 0,
+      "skipped": 0,
+      "duration_seconds": 73.418
+    },
+    "D1": {
+      "passed": 84,
+      "failed": 0,
+      "skipped": 0,
+      "duration_seconds": 1.728
+    },
+    "D2_and_D2.5": {
+      "passed": 56,
+      "failed": 0,
+      "skipped": 0,
+      "duration_seconds": 124.065
+    },
+    "application_postgresql_regressions": {
+      "passed": 57,
+      "failed": 0,
+      "skipped": 0,
+      "duration_seconds": 321.534
+    },
+    "application_runtime_smokes": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    }
+  }
+}

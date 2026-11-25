@@ -1,0 +1,542 @@
+{
+  "study": "archive",
+  "python": "3.13.17",
+  "ortools": "9.14.6206",
+  "native_sha256": "3cccc1c373393c8fc4acf0f36d9e80edc787a613b27cf8143bd7a0884be55b5f",
+  "cp_sat_limit_seconds": 5,
+  "overall": {
+    "instances": 240,
+    "candidate_contexts": 22320,
+    "feasible_arrangements": 5206,
+    "feasible_starts": 5206,
+    "feasible_instances": 206,
+    "mismatched_instances": 0,
+    "native_statuses": {
+      "OK": 206,
+      "NO_FEASIBLE_PROPOSAL": 34
+    },
+    "cp_statuses": {
+      "OPTIMAL": 206,
+      "INFEASIBLE": 34
+    },
+    "cp_enumeration_statuses": {
+      "OPTIMAL": 206,
+      "INFEASIBLE": 34
+    },
+    "fairness_statuses": {
+      "OPTIMAL": 206,
+      "INFEASIBLE": 34
+    },
+    "earliest_cost": 95620,
+    "optimal_cost": 71570,
+    "modeled_savings": 24050,
+    "modeled_savings_percent": 25.15164191591717,
+    "earliest_cost_improved": 157,
+    "fairness_improved": 58,
+    "fairness_mean_cost_increase": 15.825242718446601,
+    "fairness_mean_burden_decrease": 9.174757281553399,
+    "method_totals": {
+      "earliest": {
+        "total": 95620,
+        "burden": 32055,
+        "disruption": 0,
+        "delay": 340,
+        "days_until": 34,
+        "minutes_until": 68340,
+        "moved": 0,
+        "feasible": 206
+      },
+      "optimal": {
+        "total": 71570,
+        "burden": 24225,
+        "disruption": 0,
+        "delay": 1790,
+        "days_until": 179,
+        "minutes_until": 300765,
+        "moved": 0,
+        "feasible": 206
+      },
+      "fairness_first": {
+        "total": 74830,
+        "burden": 22335,
+        "disruption": 0,
+        "delay": 1960,
+        "days_until": 196,
+        "minutes_until": 326775,
+        "moved": 0,
+        "feasible": 206
+      },
+      "no_relocation": {
+        "total": 71570,
+        "burden": 24225,
+        "disruption": 0,
+        "delay": 1790,
+        "days_until": 179,
+        "minutes_until": 300765,
+        "moved": 0,
+        "feasible": 206
+      },
+      "bounded_greedy": {
+        "total": 0,
+        "burden": 0,
+        "disruption": 0,
+        "delay": 0,
+        "days_until": 0,
+        "minutes_until": 0,
+        "moved": 0,
+        "feasible": 0
+      }
+    },
+    "relocation_additional_feasible": 0,
+    "relocation_proposals": 0,
+    "paired_without_movement": {
+      "total": 71570,
+      "burden": 24225,
+      "disruption": 0,
+      "delay": 1790,
+      "days_until": 179,
+      "minutes_until": 300765,
+      "moved": 0,
+      "feasible": 206
+    },
+    "paired_with_movement_allowed": {
+      "total": 71570,
+      "burden": 24225,
+      "disruption": 0,
+      "delay": 1790,
+      "days_until": 179,
+      "minutes_until": 300765,
+      "moved": 0,
+      "feasible": 206
+    }
+  },
+  "differences": [],
+  "groups": {
+    "1:1": {
+      "instances": 60,
+      "candidate_contexts": 5580,
+      "feasible_arrangements": 2367,
+      "feasible_starts": 2367,
+      "feasible_instances": 60,
+      "mismatched_instances": 0,
+      "native_statuses": {
+        "OK": 60
+      },
+      "cp_statuses": {
+        "OPTIMAL": 60
+      },
+      "cp_enumeration_statuses": {
+        "OPTIMAL": 60
+      },
+      "fairness_statuses": {
+        "OPTIMAL": 60
+      },
+      "earliest_cost": 10425,
+      "optimal_cost": 5305,
+      "modeled_savings": 5120,
+      "modeled_savings_percent": 49.11270983213429,
+      "earliest_cost_improved": 52,
+      "fairness_improved": 7,
+      "fairness_mean_cost_increase": 2,
+      "fairness_mean_burden_decrease": 4,
+      "method_totals": {
+        "earliest": {
+          "total": 10425,
+          "burden": 6765,
+          "disruption": 0,
+          "delay": 0,
+          "days_until": 0,
+          "minutes_until": 3030,
+          "moved": 0,
+          "feasible": 60
+        },
+        "optimal": {
+          "total": 5305,
+          "burden": 3645,
+          "disruption": 0,
+          "delay": 400,
+          "days_until": 40,
+          "minutes_until": 69180,
+          "moved": 0,
+          "feasible": 60
+        },
+        "fairness_first": {
+          "total": 5425,
+          "burden": 3405,
+          "disruption": 0,
+          "delay": 460,
+          "days_until": 46,
+          "minutes_until": 78000,
+          "moved": 0,
+          "feasible": 60
+        },
+        "no_relocation": {
+          "total": 5305,
+          "burden": 3645,
+          "disruption": 0,
+          "delay": 400,
+          "days_until": 40,
+          "minutes_until": 69180,
+          "moved": 0,
+          "feasible": 60
+        },
+        "bounded_greedy": {
+          "total": 0,
+          "burden": 0,
+          "disruption": 0,
+          "delay": 0,
+          "days_until": 0,
+          "minutes_until": 0,
+          "moved": 0,
+          "feasible": 0
+        }
+      },
+      "relocation_additional_feasible": 0,
+      "relocation_proposals": 0,
+      "paired_without_movement": {
+        "total": 5305,
+        "burden": 3645,
+        "disruption": 0,
+        "delay": 400,
+        "days_until": 40,
+        "minutes_until": 69180,
+        "moved": 0,
+        "feasible": 60
+      },
+      "paired_with_movement_allowed": {
+        "total": 5305,
+        "burden": 3645,
+        "disruption": 0,
+        "delay": 400,
+        "days_until": 40,
+        "minutes_until": 69180,
+        "moved": 0,
+        "feasible": 60
+      }
+    },
+    "1:4": {
+      "instances": 60,
+      "candidate_contexts": 5580,
+      "feasible_arrangements": 1148,
+      "feasible_starts": 1148,
+      "feasible_instances": 48,
+      "mismatched_instances": 0,
+      "native_statuses": {
+        "OK": 48,
+        "NO_FEASIBLE_PROPOSAL": 12
+      },
+      "cp_statuses": {
+        "OPTIMAL": 48,
+        "INFEASIBLE": 12
+      },
+      "cp_enumeration_statuses": {
+        "OPTIMAL": 48,
+        "INFEASIBLE": 12
+      },
+      "fairness_statuses": {
+        "OPTIMAL": 48,
+        "INFEASIBLE": 12
+      },
+      "earliest_cost": 23485,
+      "optimal_cost": 17495,
+      "modeled_savings": 5990,
+      "modeled_savings_percent": 25.505641899084523,
+      "earliest_cost_improved": 36,
+      "fairness_improved": 13,
+      "fairness_mean_cost_increase": 15.3125,
+      "fairness_mean_burden_decrease": 7.5,
+      "method_totals": {
+        "earliest": {
+          "total": 23485,
+          "burden": 7830,
+          "disruption": 0,
+          "delay": 70,
+          "days_until": 7,
+          "minutes_until": 14790,
+          "moved": 0,
+          "feasible": 48
+        },
+        "optimal": {
+          "total": 17495,
+          "burden": 6255,
+          "disruption": 0,
+          "delay": 380,
+          "days_until": 38,
+          "minutes_until": 63615,
+          "moved": 0,
+          "feasible": 48
+        },
+        "fairness_first": {
+          "total": 18230,
+          "burden": 5895,
+          "disruption": 0,
+          "delay": 410,
+          "days_until": 41,
+          "minutes_until": 68370,
+          "moved": 0,
+          "feasible": 48
+        },
+        "no_relocation": {
+          "total": 17495,
+          "burden": 6255,
+          "disruption": 0,
+          "delay": 380,
+          "days_until": 38,
+          "minutes_until": 63615,
+          "moved": 0,
+          "feasible": 48
+        },
+        "bounded_greedy": {
+          "total": 0,
+          "burden": 0,
+          "disruption": 0,
+          "delay": 0,
+          "days_until": 0,
+          "minutes_until": 0,
+          "moved": 0,
+          "feasible": 0
+        }
+      },
+      "relocation_additional_feasible": 0,
+      "relocation_proposals": 0,
+      "paired_without_movement": {
+        "total": 17495,
+        "burden": 6255,
+        "disruption": 0,
+        "delay": 380,
+        "days_until": 38,
+        "minutes_until": 63615,
+        "moved": 0,
+        "feasible": 48
+      },
+      "paired_with_movement_allowed": {
+        "total": 17495,
+        "burden": 6255,
+        "disruption": 0,
+        "delay": 380,
+        "days_until": 38,
+        "minutes_until": 63615,
+        "moved": 0,
+        "feasible": 48
+      }
+    },
+    "4:1": {
+      "instances": 60,
+      "candidate_contexts": 5580,
+      "feasible_arrangements": 1082,
+      "feasible_starts": 1082,
+      "feasible_instances": 58,
+      "mismatched_instances": 0,
+      "native_statuses": {
+        "OK": 58,
+        "NO_FEASIBLE_PROPOSAL": 2
+      },
+      "cp_statuses": {
+        "OPTIMAL": 58,
+        "INFEASIBLE": 2
+      },
+      "cp_enumeration_statuses": {
+        "OPTIMAL": 58,
+        "INFEASIBLE": 2
+      },
+      "fairness_statuses": {
+        "OPTIMAL": 58,
+        "INFEASIBLE": 2
+      },
+      "earliest_cost": 28825,
+      "optimal_cost": 22425,
+      "modeled_savings": 6400,
+      "modeled_savings_percent": 22.20294882914137,
+      "earliest_cost_improved": 37,
+      "fairness_improved": 20,
+      "fairness_mean_cost_increase": 13.189655172413794,
+      "fairness_mean_burden_decrease": 10.086206896551724,
+      "method_totals": {
+        "earliest": {
+          "total": 28825,
+          "burden": 9810,
+          "disruption": 0,
+          "delay": 190,
+          "days_until": 19,
+          "minutes_until": 34500,
+          "moved": 0,
+          "feasible": 58
+        },
+        "optimal": {
+          "total": 22425,
+          "burden": 7980,
+          "disruption": 0,
+          "delay": 570,
+          "days_until": 57,
+          "minutes_until": 94950,
+          "moved": 0,
+          "feasible": 58
+        },
+        "fairness_first": {
+          "total": 23190,
+          "burden": 7395,
+          "disruption": 0,
+          "delay": 630,
+          "days_until": 63,
+          "minutes_until": 104520,
+          "moved": 0,
+          "feasible": 58
+        },
+        "no_relocation": {
+          "total": 22425,
+          "burden": 7980,
+          "disruption": 0,
+          "delay": 570,
+          "days_until": 57,
+          "minutes_until": 94950,
+          "moved": 0,
+          "feasible": 58
+        },
+        "bounded_greedy": {
+          "total": 0,
+          "burden": 0,
+          "disruption": 0,
+          "delay": 0,
+          "days_until": 0,
+          "minutes_until": 0,
+          "moved": 0,
+          "feasible": 0
+        }
+      },
+      "relocation_additional_feasible": 0,
+      "relocation_proposals": 0,
+      "paired_without_movement": {
+        "total": 22425,
+        "burden": 7980,
+        "disruption": 0,
+        "delay": 570,
+        "days_until": 57,
+        "minutes_until": 94950,
+        "moved": 0,
+        "feasible": 58
+      },
+      "paired_with_movement_allowed": {
+        "total": 22425,
+        "burden": 7980,
+        "disruption": 0,
+        "delay": 570,
+        "days_until": 57,
+        "minutes_until": 94950,
+        "moved": 0,
+        "feasible": 58
+      }
+    },
+    "4:4": {
+      "instances": 60,
+      "candidate_contexts": 5580,
+      "feasible_arrangements": 609,
+      "feasible_starts": 609,
+      "feasible_instances": 40,
+      "mismatched_instances": 0,
+      "native_statuses": {
+        "OK": 40,
+        "NO_FEASIBLE_PROPOSAL": 20
+      },
+      "cp_statuses": {
+        "OPTIMAL": 40,
+        "INFEASIBLE": 20
+      },
+      "cp_enumeration_statuses": {
+        "OPTIMAL": 40,
+        "INFEASIBLE": 20
+      },
+      "fairness_statuses": {
+        "OPTIMAL": 40,
+        "INFEASIBLE": 20
+      },
+      "earliest_cost": 32885,
+      "optimal_cost": 26345,
+      "modeled_savings": 6540,
+      "modeled_savings_percent": 19.887486696062034,
+      "earliest_cost_improved": 32,
+      "fairness_improved": 18,
+      "fairness_mean_cost_increase": 41,
+      "fairness_mean_burden_decrease": 17.625,
+      "method_totals": {
+        "earliest": {
+          "total": 32885,
+          "burden": 7650,
+          "disruption": 0,
+          "delay": 80,
+          "days_until": 8,
+          "minutes_until": 16020,
+          "moved": 0,
+          "feasible": 40
+        },
+        "optimal": {
+          "total": 26345,
+          "burden": 6345,
+          "disruption": 0,
+          "delay": 440,
+          "days_until": 44,
+          "minutes_until": 73020,
+          "moved": 0,
+          "feasible": 40
+        },
+        "fairness_first": {
+          "total": 27985,
+          "burden": 5640,
+          "disruption": 0,
+          "delay": 460,
+          "days_until": 46,
+          "minutes_until": 75885,
+          "moved": 0,
+          "feasible": 40
+        },
+        "no_relocation": {
+          "total": 26345,
+          "burden": 6345,
+          "disruption": 0,
+          "delay": 440,
+          "days_until": 44,
+          "minutes_until": 73020,
+          "moved": 0,
+          "feasible": 40
+        },
+        "bounded_greedy": {
+          "total": 0,
+          "burden": 0,
+          "disruption": 0,
+          "delay": 0,
+          "days_until": 0,
+          "minutes_until": 0,
+          "moved": 0,
+          "feasible": 0
+        }
+      },
+      "relocation_additional_feasible": 0,
+      "relocation_proposals": 0,
+      "paired_without_movement": {
+        "total": 26345,
+        "burden": 6345,
+        "disruption": 0,
+        "delay": 440,
+        "days_until": 44,
+        "minutes_until": 73020,
+        "moved": 0,
+        "feasible": 40
+      },
+      "paired_with_movement_allowed": {
+        "total": 26345,
+        "burden": 6345,
+        "disruption": 0,
+        "delay": 440,
+        "days_until": 44,
+        "minutes_until": 73020,
+        "moved": 0,
+        "feasible": 40
+      }
+    }
+  },
+  "supplied_comparison": {
+    "compared_trials": 240,
+    "compared_fields_per_trial": 7,
+    "source_sha256": "a032b57bb9d5bc39bd3ba7e9ef03ef353ef410e9dcfa4e4ab6fafee8f046baac",
+    "differences": []
+  }
+}

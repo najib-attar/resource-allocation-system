@@ -1,0 +1,5 @@
+ortools==9.14.6206
+matplotlib==3.10.7
+tzdata==2026.2
+# Required only for the supplied archival Python rerun.
+scipy==1.17.0
