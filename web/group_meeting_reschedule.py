@@ -55,7 +55,8 @@ def _check_slot(session, fixture, meeting, members, roster, start, end, room_id)
         if room_id is None or room_id == meeting.room_request_id:
             raise MeetingError("Choose a separate approved room booking for the replacement time.")
         require_meeting_room(session, meeting.organizer_id, room_id, start, end,
-                             [member.user_id for member in members], meeting.required_features, lock=True)
+                             [member.user_id for member in members], meeting.required_features,
+                             lock=True, replacement_for=meeting)
         attached = session.scalar(select(GroupMeeting.id).where(
             GroupMeeting.room_request_id == room_id, GroupMeeting.status.in_(ACTIVE)).limit(1))
         if attached is not None:

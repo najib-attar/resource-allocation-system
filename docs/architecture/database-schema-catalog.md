@@ -1653,6 +1653,8 @@ Student needs, selected verified room, faculty approval, dated interval and revi
 | explanation | text | - | no | ORM:  |
 | group_participant_ids | jsonb | - | yes | - |
 | group_submission_key | varchar(64) | - | yes | - |
+| replacement_meeting_id | bigint | FK -> group_meeting.id | yes | - |
+| replacement_source_revision | integer | - | yes | - |
 | created_at | timestamp with time zone | - | no | now() |
 
 - Primary key: `id`.
@@ -1661,10 +1663,12 @@ Student needs, selected verified room, faculty approval, dated interval and revi
 - Foreign key: `(faculty_id) -> organization_unit (id)`; NO ACTION.
 - Foreign key: `(organizer_id) -> university_user (id)`; NO ACTION.
 - Foreign key: `(preferred_faculty_id) -> organization_unit (id)`; NO ACTION.
+- Foreign key: `(replacement_meeting_id) -> group_meeting (id)`; NO ACTION.
 - Foreign key: `(resource_id) -> resource (id)`; NO ACTION.
 - Check: `category IN ('study','meeting','lecture','club','other')`.
 - Check: `end_at = start_at + duration_minutes * interval '1 minute'`.
 - Check: `jsonb_typeof(required_features) = 'array' AND '["projector","whiteboard","computers"]'::jsonb @> required_features`.
+- Check: `num_nonnulls(replacement_meeting_id, replacement_source_revision) = 0 OR (num_nonnulls(replacement_meeting_id, replacement_source_revision) = 2 AND replacement_source_revision > 0 AND group_participant_ids IS NOT NULL)`.
 - Check: `revision > 0 AND attendee_count > 0 AND duration_minutes BETWEEN 1 AND 1440 AND start_at < end_at`.
 - Check: `status <> 'Confirmed' OR (approved_revision IS NOT NULL AND approved_revision = revision AND approved_by IS NOT NULL AND approved_by = approver_id)`.
 - Check: `status IN ('Pending Faculty Approval','Needs Revision','Rejected','Confirmed','Cancelled')`.
@@ -1674,6 +1678,7 @@ Student needs, selected verified room, faculty approval, dated interval and revi
 - Index: `ix_student_room_request_approved_by (approved_by)`.
 - Index: `ix_student_room_request_faculty_id (faculty_id)`.
 - Index: `ix_student_room_request_preferred_faculty_id (preferred_faculty_id)`.
+- Index: `ix_student_room_request_replacement_meeting_id (replacement_meeting_id)`.
 - Index: `ix_student_room_request_resource_id (resource_id)`.
 
 ## suggestion_group

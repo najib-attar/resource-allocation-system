@@ -718,6 +718,10 @@ class StudentRoomRequest(Base):
                       CheckConstraint("end_at = start_at + duration_minutes * interval '1 minute'"),
                       CheckConstraint("jsonb_typeof(required_features) = 'array' AND '[\"projector\",\"whiteboard\",\"computers\"]'::jsonb @> required_features"),
                       CheckConstraint("status <> 'Confirmed' OR (approved_revision IS NOT NULL AND approved_revision = revision AND approved_by IS NOT NULL AND approved_by = approver_id)"),
+                      CheckConstraint("num_nonnulls(replacement_meeting_id, replacement_source_revision) = 0 OR "
+                                      "(num_nonnulls(replacement_meeting_id, replacement_source_revision) = 2 "
+                                      "AND replacement_source_revision > 0 AND group_participant_ids IS NOT NULL)",
+                                      name="ck_room_replacement_scope"),
                       Index("ix_student_room_organizer_start", "organizer_id", "start_at"), Index("ix_student_room_approver_status", "approver_id", "status"))
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     organizer_id: Mapped[int] = mapped_column(ForeignKey("university_user.id"))
@@ -743,6 +747,9 @@ class StudentRoomRequest(Base):
     explanation: Mapped[str] = mapped_column(Text, default="")
     group_participant_ids: Mapped[list | None] = mapped_column(JSONB(none_as_null=True))
     group_submission_key: Mapped[str | None] = mapped_column(String(64), unique=True)
+    replacement_meeting_id: Mapped[int | None] = mapped_column(
+        ForeignKey("group_meeting.id", name="fk_room_replacement_meeting", use_alter=True), index=True)
+    replacement_source_revision: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

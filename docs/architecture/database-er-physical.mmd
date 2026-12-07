@@ -706,6 +706,8 @@ erDiagram
         text explanation
         jsonb group_participant_ids "nullable"
         varchar_64 group_submission_key UK "nullable"
+        bigint replacement_meeting_id FK "nullable"
+        integer replacement_source_revision "nullable"
         timestamptz created_at
     }
     suggestion_group {
@@ -906,6 +908,7 @@ erDiagram
     organization_unit ||--o{ student_room_request : faculty_id
     university_user ||--o{ student_room_request : organizer_id
     organization_unit o|--o{ student_room_request : preferred_faculty_id
+    group_meeting o|--o{ student_room_request : replacement_meeting_id
     resource ||--o{ student_room_request : resource_id
     request_decision ||--o| suggestion_group : run_id_request_id
     course_section ||--o{ teaching_assignment : section_id

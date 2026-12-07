@@ -61,6 +61,7 @@ erDiagram
         integer approver_id FK
         integer preferred_faculty_id FK "nullable"
         integer approved_by FK "nullable"
+        bigint replacement_meeting_id FK "nullable"
     }
     university_user {
         integer id PK "identity"
@@ -87,3 +88,4 @@ erDiagram
     university_user ||--o{ notification : recipient_id
     student_room_request ||--o{ room_reservation : request_id
     university_user ||--o{ student_room_request : organizer_id
+    group_meeting o|--o{ student_room_request : replacement_meeting_id

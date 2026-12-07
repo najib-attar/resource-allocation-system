@@ -116,11 +116,13 @@ def plan(session, fixture, actor, roster, selection, room_id, features, *, repla
     room = None
     if room_id is not None:
         from .group_meeting_rooms import meeting_room_choices
-        room = next((choice for choice in meeting_room_choices(session, actor) if choice.request_id == room_id), None)
+        room = next((choice for choice in meeting_room_choices(session, actor, replacement_for=replace_meeting)
+                     if choice.request_id == room_id), None)
         if (room is None or room.end - room.start != timedelta(minutes=duration)
                 or not first <= room.start < room.end <= last):
             raise MeetingError("Choose the approved room's exact date and duration.")
-        require_meeting_room(session, actor, room_id, room.start, room.end, [*required, *optional], features)
+        require_meeting_room(session, actor, room_id, room.start, room.end, [*required, *optional], features,
+                             replacement_for=replace_meeting)
         selection = (*selection[:3], room.start, room.end, selection[-1])
     windows, _ = hard_windows(session, required, fixture.start, fixture.end)
     if any(not windows[uid] for uid in required):

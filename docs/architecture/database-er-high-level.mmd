@@ -306,6 +306,7 @@ erDiagram
         integer approver_id FK
         integer preferred_faculty_id FK "nullable"
         integer approved_by FK "nullable"
+        bigint replacement_meeting_id FK "nullable"
     }
     teaching_assignment {
         integer section_id PK,FK
@@ -450,6 +451,7 @@ erDiagram
     organization_unit ||--o{ student_room_request : faculty_id
     university_user ||--o{ student_room_request : organizer_id
     organization_unit o|--o{ student_room_request : preferred_faculty_id
+    group_meeting o|--o{ student_room_request : replacement_meeting_id
     resource ||--o{ student_room_request : resource_id
     course_section ||--o{ teaching_assignment : section_id
     university_user o|--o{ teaching_assignment : user_id

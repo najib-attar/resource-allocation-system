@@ -46,6 +46,7 @@ erDiagram
         integer approver_id FK
         integer preferred_faculty_id FK "nullable"
         integer approved_by FK "nullable"
+        bigint replacement_meeting_id FK "nullable"
     }
     university_user {
         integer id PK "identity"

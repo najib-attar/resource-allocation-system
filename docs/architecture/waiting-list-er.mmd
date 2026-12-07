@@ -67,6 +67,8 @@ erDiagram
         text explanation
         jsonb group_participant_ids "nullable"
         varchar_64 group_submission_key UK "nullable"
+        bigint replacement_meeting_id FK "nullable"
+        integer replacement_source_revision "nullable"
         timestamptz created_at
     }
     university_user {

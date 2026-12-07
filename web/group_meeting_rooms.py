@@ -42,6 +42,15 @@ class MeetingRoomCandidate:
     capacity: int
 
 
+def current_replacement_room(booking, meeting):
+    """Check the source arrangement independently of the room's approval state."""
+    return (meeting is not None and booking.replacement_meeting_id == meeting.id
+            and booking.organizer_id == meeting.organizer_id
+            and booking.replacement_source_revision == meeting.revision
+            and meeting.location_mode == "physical" and meeting.status == "Confirmed"
+            and meeting.start_at > datetime.now(timezone.utc))
+
+
 def _valid_actor_id(value):
     return type(value) is int and 1 <= value < 2**31
 
@@ -173,11 +182,20 @@ def _meeting_room(request, resource):
                              if feature in request.required_features and getattr(resource, feature)))
 
 
-def meeting_room_choices(session, organizer, *, start=None, end=None):
+def _room_scope(query, replacement_for):
+    general = StudentRoomRequest.replacement_meeting_id.is_(None)
+    if replacement_for is None:
+        return query.where(general)
+    return query.where(or_(general, and_(StudentRoomRequest.replacement_meeting_id == replacement_for.id,
+        StudentRoomRequest.replacement_source_revision == replacement_for.revision)))
+
+
+def meeting_room_choices(session, organizer, *, start=None, end=None, replacement_for=None):
     """Offer only the organizer's future approved one-time meeting reservations."""
     if not _valid_actor_id(organizer):
         raise MeetingRoomError("Choose an active reservation organizer.")
-    query = _approved_rooms(organizer, group_pilot=session.info.get("group_meeting_pilot"))
+    query = _room_scope(_approved_rooms(organizer, group_pilot=session.info.get("group_meeting_pilot")),
+                        replacement_for)
     if start is not None or end is not None:
         start, end = aware(start), aware(end)
         if not epoch(start) < epoch(end):
@@ -187,7 +205,8 @@ def meeting_room_choices(session, organizer, *, start=None, end=None):
     return [_meeting_room(request, resource) for request, resource, _ in session.execute(query)]
 
 
-def require_meeting_room(session, organizer, request_id, start, end, participant_ids, features=(), *, lock=False):
+def require_meeting_room(session, organizer, request_id, start, end, participant_ids, features=(), *,
+                         lock=False, replacement_for=None):
     """Validate the exact existing room slot. Call under the calendar lock before confirming."""
     start, end = aware(start), aware(end)
     if not epoch(start) < epoch(end):
@@ -212,6 +231,8 @@ def require_meeting_room(session, organizer, request_id, start, end, participant
     if match is None:
         raise MeetingRoomError(unavailable)
     approval, resource, policy = match
+    if approval.replacement_meeting_id is not None and not current_replacement_room(approval, replacement_for):
+        raise MeetingRoomError("This room was requested for a specific meeting replacement.")
     if approval.group_participant_ids is not None:
         group_room_members(session, organizer, list(participant_ids), lock=lock)
         if set(approval.group_participant_ids) != set(participant_ids):

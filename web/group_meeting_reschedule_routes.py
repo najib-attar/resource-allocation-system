@@ -95,7 +95,7 @@ def register_group_meeting_reschedule(app, fixture):
             if can_search and meeting.location_mode == "physical":
                 attached = set(db.scalars(select(GroupMeeting.room_request_id).where(
                     GroupMeeting.room_request_id.is_not(None), GroupMeeting.status.in_(ACTIVE))))
-                rooms = [room for room in meeting_room_choices(db, actor)
+                rooms = [room for room in meeting_room_choices(db, actor, replacement_for=meeting)
                          if room.request_id not in attached and room.end - room.start == meeting.end_at - meeting.start_at
                          and len(members) <= min(room.capacity, room.attendee_count)
                          and set(meeting.required_features) <= set(room.features)]
@@ -103,9 +103,12 @@ def register_group_meeting_reschedule(app, fixture):
                 if booking_id is not None:
                     booking = db.scalar(select(StudentRoomRequest).where(StudentRoomRequest.id == booking_id,
                         StudentRoomRequest.organizer_id == actor,
+                        StudentRoomRequest.replacement_meeting_id == meeting.id,
+                        StudentRoomRequest.replacement_source_revision == meeting.revision,
                         StudentRoomRequest.group_participant_ids == sorted(member.user_id for member in members)))
                     if booking is not None and any(room.request_id == booking.id for room in rooms):
                         dates["roomId"] = str(booking.id)
+                        dates["fromDate"] = dates["untilDate"] = booking.start_at.astimezone(zone).date().isoformat()
             if request.method == "POST":
                 if actor != meeting.organizer_id:
                     raise PermissionError("Only the organizer may search for a replacement.")
@@ -172,9 +175,13 @@ def register_group_meeting_reschedule(app, fixture):
         meeting, members = visible_meeting(db, meeting_id, actor)
         if actor != meeting.organizer_id:
             raise PermissionError("Only the organizer may request a replacement room.")
-        previous = db.scalar(select(StudentRoomRequest.id).where(
+        previous = db.scalar(select(StudentRoomRequest).where(
             StudentRoomRequest.organizer_id == actor, StudentRoomRequest.group_submission_key == digest))
-        if previous is None:
+        if previous is not None:
+            if (previous.replacement_meeting_id, previous.replacement_source_revision) != (meeting_id, value["revision"]):
+                raise MeetingError("This candidate belongs to a different meeting request.")
+            booking_id = previous.id
+        else:
             if (meeting.location_mode != "physical" or not upcoming(meeting) or meeting.revision != value["revision"]
                     or any(current_proposal(meeting, proposal) for proposal in proposals_for(db, meeting.id))):
                 raise MeetingError("Refresh the current physical meeting before requesting another room.")
@@ -185,11 +192,11 @@ def register_group_meeting_reschedule(app, fixture):
                 raise MeetingError("A required participant is no longer active.")
             end = start + (meeting.end_at - meeting.start_at)
             assert_slot(db, fixture, actor, required, start, end)
-            previous = _room_service(fixture).submit_group_meeting(db, actor, purpose=meeting.purpose,
+            booking_id = _room_service(fixture).submit_group_meeting(db, actor, purpose=meeting.purpose,
                 start=start, duration=int((end - start).total_seconds() // 60),
                 participant_ids=[member.user_id for member in members], features=meeting.required_features,
-                room_id=value["candidate_room"], submission_key=digest)
-        return redirect(url_for("group_meeting_reschedule.detail", meeting_id=meeting_id, booking=previous), code=303)
+                room_id=value["candidate_room"], submission_key=digest, replacement_for=meeting)
+        return redirect(url_for("group_meeting_reschedule.detail", meeting_id=meeting_id, booking=booking_id), code=303)
 
     @blueprint.post("/<int:meeting_id>/reschedule/<int:proposal_id>/response")
     def response(meeting_id, proposal_id):

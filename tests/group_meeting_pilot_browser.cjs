@@ -443,13 +443,14 @@ async function verifyPhysicalReplacement(users, fixture, output, checks) {
     await organizer.screenshot({ path: path.join(output, 'replacement-room-options-mobile.png') });
     await organizer.setViewportSize({ width: 1440, height: 1000 });
     await click(organizer, organizer.getByRole('button', { name: 'Request replacement room approval' }), 200, true);
-    const tracking = organizer.url();
     const nextRoom = await organizer.getByRole('link', { name: 'Replacement room request' }).getAttribute('href');
     assert.notEqual(nextRoom, roomRoute);
     assert.match(await organizer.locator('#main-content').innerText(), /Pending Faculty Approval/);
     await visit(faculty, fixture.url + nextRoom);
     await click(faculty, faculty.getByRole('button', { name: 'Recheck and approve' }));
-    await visit(organizer, tracking);
+    await visit(organizer, fixture.url + nextRoom);
+    await click(organizer, organizer.getByRole('link', { name: 'Continue rescheduling the group meeting' }));
+    assert.equal(new URL(organizer.url()).pathname, reschedule);
     await findTimes();
     await organizer.getByRole('region', { name: 'Replacement options' }).getByRole('radio').first().check();
     await click(organizer, organizer.getByRole('button', { name: 'Propose replacement' }));

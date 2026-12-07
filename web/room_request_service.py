@@ -7,7 +7,7 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from .calendar_service import CalendarError, aware, epoch, local_instant, university_zone
-from .group_meeting_rooms import allowed_group_rooms, group_room_members, meeting_room_features
+from .group_meeting_rooms import allowed_group_rooms, current_replacement_room, group_room_members, meeting_room_features
 from .persistence.models import (FacultyRoomApprover, GroupMeeting, GroupMeetingReschedule, LoginAccount, OrganizationUnit, Resource, Role, User,
     ROOM_CATEGORIES, RoomAccess, RoomClosure, RoomEvent, RoomInvitation, RoomOrganizerCommitment,
     RoomPolicy, RoomReservation, StudentRoomRequest)
@@ -208,7 +208,7 @@ class RoomRequestService:
         return snapshot, revision
 
     def submit_group_meeting(self, session, actor, *, purpose, start, duration, participant_ids,
-                             features, room_id, submission_key):
+                             features, room_id, submission_key, replacement_for=None):
         """Submit one signed, organizer-owned candidate in the authenticated pilot transaction."""
         group_room_members(session, actor, participant_ids)
         if (not isinstance(purpose, str) or not purpose.strip() or len(purpose) > 2000
@@ -222,10 +222,13 @@ class RoomRequestService:
             raise RoomRequestError('Select a future meeting room interval.')
         chosen_features = list(meeting_room_features(features))
         state_row(session, True)
-        existing = session.scalar(select(StudentRoomRequest.id).where(StudentRoomRequest.organizer_id == actor,
+        target = (replacement_for.id, replacement_for.revision) if replacement_for is not None else (None, None)
+        existing = session.scalar(select(StudentRoomRequest).where(StudentRoomRequest.organizer_id == actor,
             StudentRoomRequest.group_submission_key == submission_key))
         if existing is not None:
-            return existing
+            if (existing.replacement_meeting_id, existing.replacement_source_revision) != target:
+                raise RoomRequestError('This candidate belongs to a different meeting request.')
+            return existing.id
         values = {'purpose': purpose, 'category': 'meeting', 'count': len(participant_ids),
                   'duration': duration, 'start': start, 'end': end, 'features': chosen_features}
         snapshot, _ = self._group_snapshot(session, actor, values, room_id, participant_ids, lock_members=True)
@@ -235,7 +238,10 @@ class RoomRequestService:
         faculty, approver = self._selected(session, snapshot, room_id)
         record = StudentRoomRequest(organizer_id=actor, group_participant_ids=sorted(participant_ids),
                                    group_submission_key=submission_key, status='Pending Faculty Approval',
+                                   replacement_meeting_id=target[0], replacement_source_revision=target[1],
                                    explanation='The owning faculty must approve this exact room and time. No room is reserved yet.')
+        if replacement_for is not None and not current_replacement_room(record, session.get(GroupMeeting, target[0])):
+            raise RoomRequestError('Refresh the confirmed meeting before requesting a replacement room.')
         session.add(record)
         self._store(session, record, values, [], room_id, faculty, approver)
         self._event(session, record, actor, 'Submitted an exact group meeting room proposal for faculty approval. No reservation.')
@@ -339,6 +345,13 @@ class RoomRequestService:
             group_meeting_id = (session.scalar(select(GroupMeeting.id).where(GroupMeeting.room_request_id == row.id,
                 GroupMeeting.status.in_(['Pending Approval', 'Confirmed']))) if group_room
                 and session.info.get('group_meeting_pilot') else None)
+            replacement_room = row.replacement_meeting_id is not None
+            replacement_id = None
+            if (replacement_room and actor == row.organizer_id and session.info.get('group_meeting_pilot')
+                    and row.status == 'Confirmed' and row.start_at > datetime.now(timezone.utc)
+                    and not group_meeting_id
+                    and current_replacement_room(row, session.get(GroupMeeting, row.replacement_meeting_id))):
+                replacement_id = row.replacement_meeting_id
             can_approve = (row.approver_id == actor and valid_approvers(session).get(row.faculty_id) == actor
                            and (not group_room or bool(session.info.get('group_meeting_pilot'))))
             recurring=series_view(session,row)
@@ -352,6 +365,7 @@ class RoomRequestService:
                 'revision':row.revision,'status':row.status,'explanation':row.explanation,
                 'groupRoom':group_room,'groupHasMeeting':group_meeting_id is not None,
                 'groupMeetingId':group_meeting_id if row.organizer_id == actor else None,
+                'replacementRoom':replacement_room, 'replacementMeetingId':replacement_id,
                 'recurrence':recurring,'priority':row.priority,'priorities':state_row(session).reservation_priorities,
                 'canApprove':can_approve, 'canAudit':can_approve,
                 'canFeedback':row.status == 'Confirmed' and used and (row.organizer_id == actor or any(i.user_id == actor and i.status == 'Accepted' for i in invitees)),
@@ -416,6 +430,10 @@ class RoomRequestService:
                     raise PermissionError('The group meeting room pilot is not active.')
                 if not approve:
                     record.status, record.explanation = 'Rejected', reason.strip()
+                elif (record.replacement_meeting_id is not None
+                        and not current_replacement_room(record, session.get(GroupMeeting, record.replacement_meeting_id))):
+                    record.status = 'Needs Revision'
+                    record.explanation = 'The original meeting changed. Search for a replacement from the current meeting.'
                 else:
                     if result is not None:
                         self._same_calendar(state,calendar_revision)

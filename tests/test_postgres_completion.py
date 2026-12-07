@@ -175,6 +175,11 @@ class PostgresCompletionTests(PostgresTestCase):
         expected.update({name: (False, False) for name in (
             "protect_group_reschedule_history", "group_meeting_room_scope",
             "protect_group_reschedule_decision_history", "protect_group_reschedule_decision_truncate")})
+        expected.update({
+            "check_applied_replacement_room": (True, True),
+            "check_reschedule_room_scope": (False, False),
+            "protect_replacement_room_scope": (False, False),
+        })
         self.assertEqual({row[0]: (row[1], row[2]) for row in rows}, expected)
 
     def test_concurrent_child_deletions_cannot_leave_empty_recurring_request(self):
