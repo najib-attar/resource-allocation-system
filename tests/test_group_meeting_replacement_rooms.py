@@ -21,7 +21,7 @@ from test_room_requests import RoomFixture
 from web.backend_executable import file_sha256
 from web.cdmcs_rehearsal import FIXTURE_EXTENSION, RehearsalFixture
 from web.group_meeting_rooms import MeetingRoomError
-from web.group_meeting_routes import register_group_meetings
+from web.group_meeting_routes import _register_group_meeting_routes
 from web.group_meeting_service import decide, submit
 from web.persistence.models import (GroupMeeting, GroupMeetingAvailability, GroupMeetingCommitment,
     GroupMeetingReschedule, RoomOrganizerCommitment, RoomReservation, StudentRoomRequest)
@@ -68,7 +68,7 @@ class ReplacementRoomRouteTests(RoomFixture):
             app.add_url_rule(path, endpoint, lambda: "")
         app.register_blueprint(create_room_blueprint(lambda: self.database, lambda: self.service.gateway,
                                                      lambda: "best_fit"))
-        register_group_meetings(app, self.fixture)
+        _register_group_meeting_routes(app, self.fixture)
         return app
 
     def create_room(self, start, key):

@@ -1,5 +1,5 @@
 {% extends 'service_base.html' %}
-{% from 'cdmcs_rehearsal.html' import participant_picker with context %}
+{% from 'components/_meeting_participant_picker.html' import participant_picker with context %}
 {% block title %}Find group meeting times | Campus Space{% endblock %}
 {% block page_heading %}Find group meeting times{% endblock %}
 {% block service_intro %}Search the fictional İTÜ calendars, then request an arrangement for approval.{% endblock %}
@@ -84,6 +84,7 @@
                     {% endfor %}
                     </fieldset>
                 </fieldset>
+                {% if max_dates %}<p>Choose up to {{ max_dates }} consecutive dates within the meeting period.</p>{% endif %}
                 <div class="booking-submit"><button class="ui-button ui-button--primary" type="submit">Find times</button></div>
             </form>
             {% if result %}

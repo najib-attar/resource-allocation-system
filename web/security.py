@@ -5,9 +5,10 @@ import hmac
 import os
 import secrets
 
-from flask import abort, g, redirect, render_template, request, session, url_for
+from flask import abort, current_app, g, redirect, render_template, request, session, url_for
 
 from .account_service import AccountService
+from .cdmcs_runtime import RUNTIME_EXTENSION
 
 
 def csrf_token():
@@ -37,10 +38,13 @@ def init_security(app, database_provider):
     def authenticate_request():
         if request.endpoint == "static":
             return None
+        if RUNTIME_EXTENSION in current_app.extensions and request.remote_addr != "127.0.0.1":
+            abort(403)
         secret = app.config.get("SECRET_KEY")
         if not isinstance(secret, str) or len(secret) < 32:
             return "Configure RESOURCE_ALLOCATION_SECRET_KEY with at least 32 random characters before serving authenticated workflows.", 503
         g.principal = None
+        g.authenticated_database = None
         g.authenticated_database_url = None
         if "user_id" in session:
             database = database_provider()
@@ -53,6 +57,7 @@ def init_security(app, database_provider):
             if g.principal is None:
                 session.clear()
             else:
+                g.authenticated_database = database
                 g.authenticated_database_url = database.engine.url
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
             supplied = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token", "")

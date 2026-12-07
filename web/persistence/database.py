@@ -14,6 +14,13 @@ class DatabaseConfigurationError(RuntimeError):
     pass
 
 
+class MissingDatabaseConfiguration(DatabaseConfigurationError):
+    message = "DATABASE_URL is required. Configure PostgreSQL and run Alembic migrations; CSV fallback is disabled."
+
+    def __init__(self):
+        super().__init__(self.message)
+
+
 class DatabaseBusy(RuntimeError):
     pass
 
@@ -21,7 +28,7 @@ class DatabaseBusy(RuntimeError):
 def database_url(value=None):
     value = value if value is not None else os.environ.get("DATABASE_URL")
     if not value:
-        raise DatabaseConfigurationError("DATABASE_URL is required. Configure PostgreSQL and run Alembic migrations; CSV fallback is disabled.")
+        raise MissingDatabaseConfiguration()
     try:
         url = make_url(value)
     except (ArgumentError, ValueError) as error:
@@ -40,6 +47,7 @@ class Database:
             raise DatabaseConfigurationError("Database lock timeout must be finite and positive.")
         self.engine = create_engine(self.url, pool_pre_ping=True, connect_args={"connect_timeout": 5})
         self.sessions = sessionmaker(self.engine, expire_on_commit=False)
+        self._runtime_check = None
 
     @contextmanager
     def transaction(self, read_only=False):
@@ -50,6 +58,8 @@ class Database:
                 else:
                     session.execute(text("SELECT set_config('lock_timeout', :timeout, true)"),
                                     {"timeout": f"{max(1, int(self.lock_timeout * 1000))}ms"})
+                if self._runtime_check is not None:
+                    self._runtime_check(session)
                 yield session
         except DBAPIError as error:
             if getattr(error.orig, "sqlstate", None) == "55P03":

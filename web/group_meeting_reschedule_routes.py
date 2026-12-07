@@ -14,6 +14,7 @@ from research.cdmcs.i3c.process import ProcessFailure
 
 from .calendar_service import CalendarError, university_zone
 from .cdmcs_rehearsal import RehearsalError, _selection
+from .cdmcs_runtime import MAX_SEARCH_DATES, bounded_search
 from .engine_gateway import EngineGateway
 from .group_meeting_access import group_session
 from .group_meeting_planning import plan
@@ -80,7 +81,9 @@ def register_group_meeting_reschedule(app, fixture):
         zone = university_zone()
         first = max(fixture.start, datetime.now(timezone.utc)).astimezone(zone).date()
         last = (fixture.end - timedelta(minutes=1)).astimezone(zone).date()
-        dates = {"fromDate": first.isoformat(), "untilDate": last.isoformat(), "preferredStart": "", "roomId": ""}
+        max_dates = MAX_SEARCH_DATES if bounded_search(fixture) else None
+        dates = {"fromDate": first.isoformat(), "untilDate": (first if max_dates else last).isoformat(),
+                 "preferredStart": "", "roomId": ""}
         result, rooms = None, []
         booking = None
         find_room = False
@@ -149,7 +152,7 @@ def register_group_meeting_reschedule(app, fixture):
             return render_template("group_meeting_reschedule.html", meeting=meeting, actor=actor, roster=roster,
                 proposals=proposals, pending=pending, current=current, votes=votes, own=own, can_search=can_search,
                 rooms=rooms, room_names=_room_names(db, proposals), results=result, first=first, last=last,
-                dates=dates, zone=zone.key, booking=booking, find_room=find_room)
+                dates=dates, zone=zone.key, booking=booking, find_room=find_room, max_dates=max_dates)
 
     @blueprint.post("/<int:meeting_id>/reschedule/request")
     def create(meeting_id):

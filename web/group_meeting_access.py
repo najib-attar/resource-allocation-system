@@ -2,14 +2,18 @@
 
 from contextlib import contextmanager
 
-from flask import abort, request
+from flask import abort, current_app, g, request
 
 from .cdmcs_rehearsal import _read
+from .cdmcs_runtime import MeetingRuntime, RUNTIME_EXTENSION
 
 
 @contextmanager
 def group_session(fixture, *, write=False):
     if request.remote_addr != "127.0.0.1":
+        abort(403)
+    if isinstance(fixture, MeetingRuntime) and (current_app.extensions.get(RUNTIME_EXTENSION) is not fixture
+            or getattr(g, "authenticated_database", None) is not fixture.database):
         abort(403)
     with _read(fixture, write=write) as result:
         if not result[0].info.get("group_meeting_pilot"):

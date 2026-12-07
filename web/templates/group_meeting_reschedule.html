@@ -38,6 +38,7 @@
                 </select>
             </label>
             {% endif %}
+            {% if max_dates %}<p>Choose up to {{ max_dates }} consecutive dates within the meeting period.</p>{% endif %}
             <p>Times use {{ zone }}. A preferred start breaks ties between otherwise equally ranked options.</p>
             <button type="submit" class="button-primary">Find replacement times</button>
         </form>

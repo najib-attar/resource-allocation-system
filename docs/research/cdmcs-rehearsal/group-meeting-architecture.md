@@ -71,6 +71,53 @@ These permissions are available only through the opt-in pilot. Staff and
 Administrator roles have no general access to other participants'
 meetings, preferences, or approvals.
 
+## Owned runtime and search context
+
+The generalized meeting routes can be installed without the research
+rehearsal routes. Ordinary application startup installs neither. The
+disposable launcher issues ownership evidence from the cluster it created.
+Activation checks the local listener, database and schema identity, data
+directory, postmaster generation, ownership marker, Alembic head, exact
+fictional roster and pinned executable. Runtime transactions recheck the
+database identity and roster. Authentication, meetings, room approvals,
+Calendar and Inbox use the same bound database object. The bound application
+accepts authenticated workspace requests on loopback. Executable digests,
+read-only search transactions and the existing native process limits still
+apply.
+
+Rehearsal mode retains the original short fixture and scoring context.
+Faculty test mode requires an owned disposable database and a testing
+application. It supports up to 256 approved fictional identities and an
+academic period of up to 366 elapsed days. Selection remains limited to
+eight participants. There is no persistent activation mode in this package.
+
+Faculty test mode allows selection of up to three consecutive local dates
+within the academic period. Each computation reads those dates and two
+local dates on each side, including at an academic-period boundary.
+Hard publications determine candidate eligibility within the selected
+range. The academic bounds continue to govern booking and consent actions.
+For one-move alternatives, replacement starts come from the selected
+range. The existing bounded sample of replacement starts still applies.
+
+The extra local dates keep nearby commitments and the native start-date
+comparison intact. Even an eligible old arrangement crossing into the
+search can start on the preceding local date. Left clipping therefore
+occurs on an earlier date than any event whose insertion or removal
+changes a gap. Fixed event costs cancel in the schedule delta. Commitments
+and unresolved facts within scope remain protected. The compiler keeps its
+256-candidate ceiling. The native batches share the earliest candidate
+and identical context, which preserves the local-day delay reference.
+Over-budget selections must be narrowed before any recommendation is
+returned.
+
+Each search uses the newest personal preference revision when its timezone
+and effective dates cover the whole calculation period. The short
+rehearsal uses its original fixture-wide rule. Faculty test participants
+can save one effective range without covering the academic term. Missing,
+deactivated, unreadable or inapplicable revisions use the same synthetic
+defaults. The public policy notice stays independent of participants'
+private states.
+
 ## Persistent profile and migration
 
 The existing İTÜ profile and the native pilot have separate launch paths.

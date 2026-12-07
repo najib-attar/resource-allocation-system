@@ -2,14 +2,15 @@
 
 from collections import defaultdict
 from dataclasses import replace
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 
 from sqlalchemy import select
 
 from research.cdmcs.i3a.execution import validate_cdmcs
 
-from .calendar_service import calendar_snapshot, epoch, university_zone
+from .calendar_service import calendar_snapshot, epoch, local_instant, university_zone
 from .cdmcs_rehearsal import FlexibleMeeting, TIER_POLICY, _compile, _relocation_rows, _run
+from .cdmcs_runtime import MAX_SEARCH_DATES, SEARCH_CONTEXT_DAYS, bounded_search
 from .group_meeting_rooms import meeting_room_candidates, require_meeting_room
 from .group_meeting_service import MeetingError, hard_windows, relocation_target
 from .persistence.models import GroupMeeting, GroupMeetingParticipant
@@ -21,18 +22,18 @@ def _facts(session, fixture, actor, selection, *, exclude=(), room=None):
         exclude_group_meetings=exclude, linked_room_request=room)
 
 
-def _replacement_candidates(fixture, facts, windows, target, affected):
+def _replacement_candidates(facts, windows, target, affected, first, last):
     busy = defaultdict(list)
     for row in facts["busy"]:
         if row["userId"] in affected:
             busy[row["userId"]].append((row["start"], row["end"]))
-    start = max(fixture.start, datetime.now(timezone.utc).replace(second=0, microsecond=0) + timedelta(minutes=1))
-    origin = fixture.start
+    start = max(first, datetime.now(timezone.utc).replace(second=0, microsecond=0) + timedelta(minutes=1))
+    origin = first
     duration = target.end_at - target.start_at
     minutes = int((start - origin).total_seconds() // 60)
     start = origin + timedelta(minutes=(-minutes % 15) + minutes)
     matches = []
-    while start + duration <= fixture.end:
+    while start + duration <= last:
         end = start + duration
         if start != target.start_at and all(any(a <= start and end <= b for a, b in windows[uid])
                 and not any(a < epoch(end) and b > epoch(start) for a, b in busy[uid]) for uid in affected):
@@ -105,6 +106,21 @@ def _direct_requests(payload, find_room):
         yield dict(payload, candidate_starts=[earliest, *remaining[offset:offset + limit - 1]])
 
 
+def _search_context(fixture, first, last):
+    if not bounded_search(fixture):
+        return replace(fixture, flexible=())
+    zone = university_zone()
+    first_day = first.astimezone(zone).date()
+    last_day = (last - timedelta(minutes=1)).astimezone(zone).date()
+    if (last_day - first_day).days >= MAX_SEARCH_DATES:
+        raise MeetingError(f"Choose at most {MAX_SEARCH_DATES} consecutive dates for one search.")
+    # Whole local dates preserve the start-date test in the native gap cost.
+    # Outside the padding, no event can affect a changed same-date gap.
+    start = local_instant(datetime.combine(first_day - timedelta(days=SEARCH_CONTEXT_DAYS), time()), zone)
+    end = local_instant(datetime.combine(last_day + timedelta(days=SEARCH_CONTEXT_DAYS + 1), time()), zone)
+    return replace(fixture, start=start, end=end, flexible=())
+
+
 def plan(session, fixture, actor, roster, selection, room_id, features, *, replace_meeting=None, find_room=False):
     required, optional, duration, first, last, _ = selection
     future = datetime.now(timezone.utc).replace(second=0, microsecond=0) + timedelta(minutes=1)
@@ -113,6 +129,8 @@ def plan(session, fixture, actor, roster, selection, room_id, features, *, repla
     if first >= last:
         raise MeetingError("Choose a search range with future availability.")
     selection = (*selection[:3], first, last, selection[-1])
+    if not fixture.start <= first < last <= fixture.end:
+        raise MeetingError("Choose a search range within the meeting period.")
     room = None
     if room_id is not None:
         from .group_meeting_rooms import meeting_room_choices
@@ -124,28 +142,28 @@ def plan(session, fixture, actor, roster, selection, room_id, features, *, repla
         require_meeting_room(session, actor, room_id, room.start, room.end, [*required, *optional], features,
                              replacement_for=replace_meeting)
         selection = (*selection[:3], room.start, room.end, selection[-1])
-    windows, _ = hard_windows(session, required, fixture.start, fixture.end)
+    fixed = _search_context(fixture, selection[3], selection[4])
+    windows, _ = hard_windows(session, required, fixed.start, fixed.end)
     if any(not windows[uid] for uid in required):
         return [], [], room
-    fixed = replace(fixture, flexible=())
     # A newly requested room must coexist with the original commitment
     # until faculty and participant approvals complete.
     exclude = (replace_meeting.id,) if replace_meeting is not None and not find_room else ()
-    facts = _facts(session, fixture, actor, selection, exclude=exclude, room=room_id)
+    facts = _facts(session, fixed, actor, selection, exclude=exclude, room=room_id)
     payload, _, _, _ = _compile(session, fixed, actor, roster, selection, hard_windows=windows, facts_snapshot=facts)
     if payload is None:
         return [], [], room
     if replace_meeting is not None:
-        original = (epoch(replace_meeting.start_at) - epoch(fixture.start)) // 60
+        original = (epoch(replace_meeting.start_at) - epoch(fixed.start)) // 60
         payload["candidate_starts"] = [value for value in payload["candidate_starts"] if value != original]
         if not payload["candidate_starts"]:
             return [], [], room
     by_start = {}
-    for request in _direct_requests(payload, find_room):
-        direct = _run(fixture, request)
+    for request in _direct_requests(payload, find_room or bounded_search(fixture)):
+        direct = _run(fixed, request)
         validate_cdmcs(direct, request)
         by_start.update((row["start_minute"], row) for row in direct["recommendations"])
-    direct_rows = _rank(fixture, selection, payload, by_start.values())
+    direct_rows = _rank(fixed, selection, payload, by_start.values())
     if find_room:
         rooms = meeting_room_candidates(session, actor, [*required, *optional],
             (item["start"] for item in direct_rows), duration, features)
@@ -164,14 +182,15 @@ def plan(session, fixture, actor, roster, selection, room_id, features, *, repla
                 target, affected = relocation_target(session, actor, roster, target_id, set(required))
             except MeetingError:
                 continue
-            unblocked = _facts(session, fixture, actor, selection, exclude=(target.id,))
-            replacements = _replacement_candidates(fixture, unblocked[0], windows, target, affected)
+            unblocked = _facts(session, fixed, actor, selection, exclude=(target.id,))
+            move_first, move_last = (first, last) if bounded_search(fixture) else (fixture.start, fixture.end)
+            replacements = _replacement_candidates(unblocked[0], windows, target, affected, move_first, move_last)
             if not replacements:
                 continue
             subject = FlexibleMeeting(tuple(sorted(affected)), target.start_at, target.end_at, replacements)
-            candidate, flex, _, _ = _compile(session, replace(fixture, flexible=(subject,)), actor, roster, selection,
+            candidate, flex, _, _ = _compile(session, replace(fixed, flexible=(subject,)), actor, roster, selection,
                 hard_windows=windows, facts_snapshot=unblocked)
             if candidate is not None:
-                rows = _relocation_rows(fixture, candidate, flex)
-                moved.extend(_rank(fixture, selection, candidate, rows, earliest=min(payload["candidate_starts"]), target=target))
+                rows = _relocation_rows(fixed, candidate, flex)
+                moved.extend(_rank(fixed, selection, candidate, rows, earliest=min(payload["candidate_starts"]), target=target))
     return sorted(direct_rows, key=lambda item: item["rank"])[:8], sorted(moved, key=lambda item: item["rank"])[:8], room

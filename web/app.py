@@ -14,7 +14,8 @@ from werkzeug.exceptions import HTTPException
 
 from .allocation_workflow import execute_allocation
 from .database_result_adapter import DatabaseResultAdapter
-from .persistence.database import Database, DatabaseBusy, DatabaseConfigurationError
+from .persistence.database import Database, DatabaseBusy, DatabaseConfigurationError, MissingDatabaseConfiguration, database_url
+from .cdmcs_runtime import RUNTIME_EXTENSION
 from .persistence.repository import Repository, PersistenceError, SubmissionConflict
 from .backend_executable import BackendExecutableError, resolve_backend_executable
 from .engine_gateway import EngineGateway, EngineIntegrationError
@@ -130,6 +131,12 @@ def get_repository():
     configuration = (app.config.get("DATABASE_URL", os.environ.get("DATABASE_URL")), app.config["DATABASE_LOCK_TIMEOUT"])
     # This lock protects pool initialization only; PostgreSQL coordinates writes across workers.
     with _database_configuration_lock:
+        runtime = app.extensions.get(RUNTIME_EXTENSION)
+        if runtime is not None:
+            database = runtime.database
+            if database_url(configuration[0]) != database.engine.url or configuration[1] != database.lock_timeout:
+                raise DatabaseConfigurationError("The application database changed while the meeting runtime was bound.")
+            return Repository(database)
         cached = app.extensions.get("allocation_database")
         if cached is None or cached[0] != configuration:
             database = Database(configuration[0], configuration[1])
@@ -252,7 +259,8 @@ def database_busy(error):
 def application_error(error):
     app.logger.error("Application operation failed: %s", error)
     message = "Application operation failed. Please try again shortly."
-    return workspace_error_response(message, 503) or (message, 503)
+    fallback = MissingDatabaseConfiguration.message if isinstance(error, MissingDatabaseConfiguration) else message
+    return workspace_error_response(message, 503) or (fallback, 503)
 
 
 @app.errorhandler(SQLAlchemyError)

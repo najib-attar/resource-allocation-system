@@ -28,6 +28,7 @@ if str(ROOT) not in sys.path:
 from web.account_service import AccountService
 from web.appointment_service import AppointmentService
 from web.backend_executable import file_sha256, resolve_backend_executable
+from web.cdmcs_runtime import DISPOSABLE_DATABASE, DisposableOwnership, MeetingMode, MeetingRuntime, bind_meeting_runtime
 from web.engine_gateway import EngineGateway
 from web.persistence.importer import populate_empty_database
 from web.persistence.itu_course_inputs import TERM_END, TERM_START, course_inputs
@@ -40,7 +41,7 @@ from web.room_request_service import RoomRequestService
 from web.teaching_calendar import assert_teaching_commitments_compatible
 
 
-DB_NAME = "ras_cdmcs_rehearsal"
+DB_NAME = DISPOSABLE_DATABASE
 DB_USER = "cdmcs_rehearsal"
 ZONE = ZoneInfo("Europe/Istanbul")
 COURSE_ARCHIVE_SHA = "cd32c1628bca856d70609f79b98afbe589884c9e6f4049bda9b36a3f845cc0b5"
@@ -66,7 +67,7 @@ def loopback_port(requested):
 
 
 @contextmanager
-def disposable_postgres(profile, tools, requested_port):
+def disposable_postgres(profile, tools, requested_port, *, return_owner=False):
     """Create a new cluster and never accept an external connection URL."""
     data = profile / "postgres-data"
     port = loopback_port(requested_port)
@@ -112,12 +113,17 @@ def disposable_postgres(profile, tools, requested_port):
                 break
             with connection:
                 (directory,) = connection.execute("SHOW data_directory").fetchone()
-                (server_port,) = connection.execute("SELECT inet_server_port()").fetchone()
+                server_port, started = connection.execute("SELECT inet_server_port(), pg_postmaster_start_time()").fetchone()
                 if Path(directory).resolve() != data or server_port != port or not owned_process():
                     raise RuntimeError("The PostgreSQL listener does not belong to the rehearsal.")
                 connection.execute("CREATE DATABASE ras_cdmcs_rehearsal")
-            yield URL.create("postgresql+psycopg", username=DB_USER, password=password,
+            url = URL.create("postgresql+psycopg", username=DB_USER, password=password,
                              host="127.0.0.1", port=port, database=DB_NAME)
+            if return_owner:
+                process = tuple(process_record.read_text(encoding="utf-8").splitlines()[:3])
+                yield DisposableOwnership(url, data, owner, process, started)
+            else:
+                yield url
         finally:
             if child.poll() is None:
                 if owned_process():
@@ -294,8 +300,8 @@ def rehearsal_server(args):
     print(f"Private rehearsal folder: {profile}", flush=True)
     bootstrap_path = profile / "bootstrap.log"
     try:
-        with disposable_postgres(profile, args.postgres_bin.resolve(), args.postgres_port) as url:
-            encoded_url = url.render_as_string(hide_password=False)
+        with disposable_postgres(profile, args.postgres_bin.resolve(), args.postgres_port, return_owner=True) as ownership:
+            encoded_url = ownership.url.render_as_string(hide_password=False)
             os.environ.update(
                 DATABASE_URL=encoded_url, RESOURCE_ALLOCATION_BACKEND=str(backend.path),
                 RESOURCE_ALLOCATION_TIMEZONE=ZONE.key, RESOURCE_ALLOCATION_DEBUG="0", FLASK_DEBUG="0",
@@ -306,7 +312,6 @@ def rehearsal_server(args):
 
             from web.app import app, get_repository
             from web.cdmcs_rehearsal import FlexibleMeeting, RehearsalFixture, register_rehearsal
-            from web.group_meeting_routes import register_group_meetings
 
             app.config.update(DATABASE_URL=encoded_url, SECRET_KEY=secrets.token_hex(32), DEBUG=False,
                               SESSION_COOKIE_SECURE=False, LOCAL_DEMO_DATASET="cdmcs-rehearsal")
@@ -323,8 +328,11 @@ def rehearsal_server(args):
                     start=at(0, 0), end=at(3, 0), flexible=(flexible,),
                 )
                 register_rehearsal(app, fixture)
-                register_group_meetings(app, fixture)
+                runtime = MeetingRuntime(database, engine, fixture.engine_sha256, fixture.people,
+                                         fixture.start, fixture.end, MeetingMode.REHEARSAL, admission=fixture.admission)
+                bind_meeting_runtime(app, runtime, ownership)
                 with make_server("127.0.0.1", args.port, app, threaded=True) as server:
+                    server.meeting_ownership = ownership
                     address = f"http://127.0.0.1:{server.server_port}"
                     info = {"url": address, "accounts": credentials, "starts": at(0, 0).isoformat(),
                             "ends": at(3, 0).isoformat(), "teachingStarts": at(0, 13).isoformat(),

@@ -18,15 +18,15 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.run_cdmcs_rehearsal import PEOPLE, rehearsal_server
 from web.cdmcs_rehearsal import FlexibleMeeting, RehearsalFixture, register_rehearsal
-from web.group_meeting_routes import register_group_meetings
+from web.cdmcs_runtime import MeetingMode, MeetingRuntime, bind_meeting_runtime
 from web.persistence.models import (
     GroupMeeting, GroupMeetingCommitment, GroupMeetingReschedule, RoomReservation, StudentRoomRequest,
 )
 
 
-def restarted_server(args, database_url, info, ready):
+def restarted_server(args, ownership, info, ready):
     from web.app import app, get_repository
-    app.config.update(DATABASE_URL=database_url, SECRET_KEY=secrets.token_hex(32), DEBUG=False,
+    app.config.update(DATABASE_URL=ownership.url, SECRET_KEY=secrets.token_hex(32), DEBUG=False,
                       SESSION_COOKIE_SECURE=False, LOCAL_DEMO_DATASET="cdmcs-rehearsal")
     db = get_repository().database
     start, end = (datetime.fromisoformat(info[key]) for key in ("starts", "ends"))
@@ -35,7 +35,8 @@ def restarted_server(args, database_url, info, ready):
     fixture = RehearsalFixture(db, args.engine.resolve(), args.engine_sha256.lower(),
         tuple(uid for uid, *_ in PEOPLE), start, end, (flexible,))
     register_rehearsal(app, fixture)
-    register_group_meetings(app, fixture)
+    bind_meeting_runtime(app, MeetingRuntime(db, fixture.engine, fixture.engine_sha256, fixture.people,
+                         fixture.start, fixture.end, MeetingMode.REHEARSAL, admission=fixture.admission), ownership)
     with make_server("127.0.0.1", 0, app, threaded=True) as server:
         ready.send(server.server_port)
         ready.close()
@@ -109,7 +110,7 @@ def main():
             info = json.loads(logins.read_text(encoding="utf-8"))
             context = multiprocessing.get_context("spawn")
             read, write = context.Pipe(duplex=False)
-            child = context.Process(target=restarted_server, args=(args, database.url, info, write))
+            child = context.Process(target=restarted_server, args=(args, server.meeting_ownership, info, write))
             child.start()
             write.close()
             try:

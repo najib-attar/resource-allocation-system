@@ -4,6 +4,7 @@ Database scoping and workflow authorization remain covered by the student
 dashboard, appointments, room, equipment, feedback and notification suites.
 """
 
+from dataclasses import replace
 from datetime import datetime, timedelta
 from html.parser import HTMLParser
 from types import SimpleNamespace
@@ -13,6 +14,7 @@ from zoneinfo import ZoneInfo
 from flask import g, render_template
 
 from web import app as web_app
+from web.account_service import Principal
 
 
 class Element:
@@ -286,7 +288,7 @@ class StudentFailurePresentationTests(TestCase):
         context = web_app.app.test_request_context('/equipment/catalog')
         context.push()
         self.addCleanup(context.pop)
-        g.principal = SimpleNamespace(name='Fictional Student', role=role, administrator=False, user_id=1)
+        g.principal = Principal(1, 'Fictional user', role, False, 1)
 
     def test_student_service_failure_retains_503_and_hides_internal_details(self):
         self.context()
@@ -298,12 +300,15 @@ class StudentFailurePresentationTests(TestCase):
         self.assertIn('Back to equipment requests', body)
         self.assertEqual(headers['Cache-Control'], 'private, no-store')
 
-    def test_busy_error_retains_retry_after_and_other_roles_keep_their_response(self):
+    def test_busy_error_retains_retry_after_for_student_and_staff(self):
         self.context()
         _, status, headers = web_app.database_busy(web_app.DatabaseBusy('busy'))
         self.assertEqual((status, headers['Retry-After']), (503, '2'))
-        g.principal.role = 'Staff'
-        self.assertEqual(web_app.database_busy(web_app.DatabaseBusy('busy')), ('busy', 503, {'Retry-After':'2'}))
+        g.principal = replace(g.principal, role='Staff')
+        body, status, headers = web_app.database_busy(web_app.DatabaseBusy('busy'))
+        self.assertEqual((status, headers['Retry-After']), (503, '2'))
+        self.assertEqual(headers['Cache-Control'], 'private, no-store')
+        self.assertIn('Back to equipment requests', body)
 
     def test_http_failure_preserves_method_headers_and_escapes_descriptions(self):
         from werkzeug.exceptions import MethodNotAllowed

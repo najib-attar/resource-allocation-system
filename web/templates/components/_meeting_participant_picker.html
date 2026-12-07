@@ -1,0 +1,18 @@
+{% macro participant_picker(field, label, choices, selected, expanded) %}
+<div>
+    <span class="ui-field-label" id="{{ field }}-label">{{ label }}</span>
+    <details class="participant-picker"{% if expanded or selected %} open{% endif %}>
+        <summary>Choose {{ label|lower }}</summary>
+        <div class="picker-options" role="group" aria-labelledby="{{ field }}-label">
+            {% for person in choices if person.id != g.principal.user_id %}
+                <label class="picker-option">
+                    <input type="checkbox" name="{{ field }}" value="{{ person.id }}"{% if person.id in selected %} checked{% endif %}>
+                    <span><strong>{{ person.name }}</strong><small>{{ person.role }}</small></span>
+                </label>
+            {% else %}
+                <p class="picker-hint">There are no other demo participants.</p>
+            {% endfor %}
+        </div>
+    </details>
+</div>
+{% endmacro %}

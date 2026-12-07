@@ -211,20 +211,21 @@ class RehearsalTests(TestCase):
         self.assertFalse(app.jinja_env.globals.get("cdmcs_rehearsal_enabled"))
         self.assertNotEqual(app.config["SESSION_COOKIE_NAME"], rehearsal.SESSION_COOKIE)
 
-    def test_group_routes_use_only_the_registered_rehearsal_fixture(self):
-        from web.group_meeting_routes import register_group_meetings
+    def test_group_routes_require_owned_runtime_even_with_registered_rehearsal(self):
+        from web.cdmcs_runtime import bind_meeting_runtime
 
         app = Flask(__name__)
         app.jinja_env.globals["cdmcs_rehearsal_enabled"] = True
         with self.assertRaises(RuntimeError):
-            register_group_meetings(app, self.fixture)
+            bind_meeting_runtime(app, self.fixture, None)
         rehearsal.register_rehearsal(app, self.fixture)
         other_fixture = replace(self.fixture, database=MagicMock())
         with self.assertRaises(RuntimeError):
-            register_group_meetings(app, other_fixture)
+            bind_meeting_runtime(app, other_fixture, None)
         other_fixture.database.sessions.configure.assert_not_called()
-        register_group_meetings(app, self.fixture)
-        self.assertIn("group_meetings.index", app.view_functions)
+        with self.assertRaises(RuntimeError):
+            bind_meeting_runtime(app, self.fixture, None)
+        self.assertNotIn("group_meetings.index", app.view_functions)
         self.assertEqual(app.config["SESSION_COOKIE_NAME"], rehearsal.SESSION_COOKIE)
 
     def test_booking_handoff_respects_existing_roles_and_faculty(self):

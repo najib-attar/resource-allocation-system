@@ -20,10 +20,12 @@ from .account_service import AccountService, is_research_assistant
 from .appointment_service import AppointmentService
 from .backend_executable import file_sha256
 from .calendar_service import CalendarError, calendar_snapshot, epoch, local_instant, university_zone
+from .cdmcs_runtime import MAX_SEARCH_DATES, bounded_search
 from .cost_policy_values import OPERATION, OBJECTIVE, RATE_MODEL
 from .persistence.database import DatabaseBusy
 from .persistence.models import LoginAccount, Role, User
 from .persistence.repository import state_row
+from .preference_values import PreferenceError
 from .scheduling_preference_service import SchedulingPreferenceService
 
 
@@ -116,6 +118,8 @@ def _selection(form, actor, roster, fixture):
         raise RehearsalError("Choose a duration from 15 to 120 minutes in 15-minute steps.")
     if not fixture.start <= start < end <= fixture.end or (preferred and not start <= preferred < end):
         raise RehearsalError("Choose dates and a preferred time within the rehearsal period.")
+    if bounded_search(fixture) and (last - first).days >= MAX_SEARCH_DATES:
+        raise RehearsalError(f"Choose at most {MAX_SEARCH_DATES} consecutive dates for one search.")
     return required, optional, duration, start, end, preferred
 
 
@@ -212,12 +216,20 @@ def _compile(session, fixture, actor, roster, selection, *, hard_windows=None, f
     preferences, revisions = zip(*(_preference(session, pid, opaque[pid], fixture, zone) for pid in required))
     policy = dict(policy_version=1, synthetic=True, id="provisional-rehearsal",
                   revision=1, rate_model=RATE_MODEL, **TIER_POLICY, provenance=ORIGIN)
+    left, right = ("open", "open") if bounded_search(fixture) else ("calendar_start", "calendar_end")
     context = {"context_version": 1, "synthetic": True, "state": "complete",
         "coverage": _interval(anchor, boundary), "complete_for": list(opaque.values()),
-        "left_boundary": "calendar_start", "right_boundary": "calendar_end", "provenance": ORIGIN,
+        "left_boundary": left, "right_boundary": right, "provenance": ORIGIN,
         "commitments": [{"id": event.id, "interval": _interval(event.interval.start, event.interval.end),
                          "people": list(event.people), "resources": [], "protected": True} for event in events]}
-    payload = compile_preferences(snapshot, list(preferences), policy, context).to_request()
+    try:
+        payload = compile_preferences(snapshot, list(preferences), policy, context).to_request()
+    except PreferenceError as error:
+        if bounded_search(fixture) and error.code == "CANDIDATE_BUDGET":
+            raise RehearsalError("This search has more than 256 candidate starts. Choose fewer dates or a longer meeting.") from None
+        if bounded_search(fixture) and "BUDGET" in error.code:
+            raise RehearsalError("This search exceeds the calendar computation limit. Choose a shorter date range.") from None
+        raise
     # Preserve whole-window admission even if the research adapter coalesces
     # adjacent publication intervals while building its minute prefix arrays.
     for pid, windows in publications.items():

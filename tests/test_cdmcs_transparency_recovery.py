@@ -19,7 +19,7 @@ from web.account_service import AccountService
 from web.app import application_error, workspace_http_error
 from web.backend_executable import file_sha256
 from web.cdmcs_rehearsal import FIXTURE_EXTENSION, RehearsalFixture
-from web.group_meeting_routes import register_group_meetings
+from web.group_meeting_routes import _register_group_meeting_routes
 from web.group_meeting_service import decide, submit
 from web.persistence.models import Role, SchedulingPreferenceRevision, User
 from web.persistence.repository import PersistenceError
@@ -77,7 +77,7 @@ class MeetingTransparencyTests(AppointmentFixture):
                 app.add_url_rule(path, endpoint, lambda: "Workspace")
         if enabled:
             app.extensions[FIXTURE_EXTENSION] = self.fixture
-            register_group_meetings(app, self.fixture)
+            _register_group_meeting_routes(app, self.fixture)
         return app
 
     def assert_recovery(self, response, status, path):

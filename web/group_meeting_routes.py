@@ -12,7 +12,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from research.cdmcs.i3c.process import ProcessFailure
 
 from .calendar_service import CalendarError, local_instant, university_zone
-from .cdmcs_rehearsal import FIXTURE_EXTENSION, _selection
+from .cdmcs_rehearsal import RehearsalError, RehearsalFixture, _selection
+from .cdmcs_runtime import MAX_SEARCH_DATES, RUNTIME_EXTENSION, MeetingRuntime, bounded_search
 from .engine_gateway import EngineGateway, EngineIntegrationError
 from .group_meeting_access import group_session
 from .group_meeting_planning import plan
@@ -50,11 +51,14 @@ def _future(meeting):
     return meeting.start_at > datetime.now(timezone.utc)
 
 
-def register_group_meetings(app, fixture):
-    """Bind the pilot to the exact database object provisioned by the demo launcher."""
-    if app.extensions.get(FIXTURE_EXTENSION) is not fixture:
-        raise RuntimeError("The generalized meeting pilot requires the isolated rehearsal.")
-    fixture.database.sessions.configure(info={"group_meeting_pilot": True})
+def _register_group_meeting_routes(app, fixture):
+    """Install routes for a runtime already admitted by the activation boundary."""
+    bound = (isinstance(fixture, MeetingRuntime) and app.extensions.get(RUNTIME_EXTENSION) is fixture
+             and fixture.database._runtime_check is not None)
+    if not bound and not (app.testing and type(fixture) is RehearsalFixture):
+        raise RuntimeError("The generalized meeting routes require an owned runtime.")
+    fixture.database.sessions.configure(info={**(fixture.database.sessions.kw.get("info") or {}),
+                                              "group_meeting_pilot": True})
     blueprint = Blueprint("group_meetings", __name__, url_prefix="/meetings")
 
     @blueprint.errorhandler(PermissionError)
@@ -64,6 +68,7 @@ def register_group_meetings(app, fixture):
             recovery=("group_meetings.index", "Group meetings")), 403
 
     @blueprint.errorhandler(CalendarError)
+    @blueprint.errorhandler(RehearsalError)
     def conflict(error):
         return render_template("workspace_error.html", status=409, message=str(error),
             recovery=("group_meetings.index", "Group meetings")), 409
@@ -91,8 +96,10 @@ def register_group_meetings(app, fixture):
         zone = university_zone()
         first = fixture.start.astimezone(zone).date()
         last = (fixture.end - timedelta(minutes=1)).astimezone(zone).date()
-        data = {"cohostIds": [], "requiredIds": [], "optionalIds": [], "fromDate": first.isoformat(),
-                "untilDate": last.isoformat(), "duration": 30, "preferredStart": "", "roomId": "",
+        max_dates = MAX_SEARCH_DATES if bounded_search(fixture) else None
+        opening = min(last, max(first, datetime.now(zone).date())) if max_dates else first
+        data = {"cohostIds": [], "requiredIds": [], "optionalIds": [], "fromDate": opening.isoformat(),
+                "untilDate": (opening if max_dates else last).isoformat(), "duration": 30, "preferredStart": "", "roomId": "",
                 "findRoom": False, "features": []}
         result = None
         with group_session(fixture) as (db, actor, roster):
@@ -148,7 +155,7 @@ def register_group_meetings(app, fixture):
                         "move": option["move"], "candidate_room": candidate.room_id if candidate else None})
                 result = {"direct": direct, "moves": moves, "room": room_view,
                           "relationship": f"{1 + len(data['cohostIds'])} to {len(data['requiredIds'])}"}
-        return render_template("group_meeting_new.html", form=data, people=people,
+        return render_template("group_meeting_new.html", form=data, people=people, max_dates=max_dates,
                                rooms=rooms, result=result, first=first, last=last, zone=zone.key)
 
     @blueprint.post("/submit")

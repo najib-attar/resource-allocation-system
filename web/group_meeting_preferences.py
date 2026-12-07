@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from .calendar_service import expand_weekly, university_zone
 from .cdmcs_rehearsal import rehearsal_preference_state
+from .cdmcs_runtime import SEARCH_CONTEXT_DAYS, bounded_search
 from .group_meeting_access import group_session
 from .persistence.database import DatabaseBusy
 from .persistence.models import GroupMeetingAvailability
@@ -40,6 +41,11 @@ class GroupMeetingPreferenceService(SchedulingPreferenceService):
 
 def _bounds(fixture, zone):
     return fixture.start.astimezone(zone).date(), (fixture.end - timedelta(minutes=1)).astimezone(zone).date()
+
+
+def _preference_bounds(first, last):
+    padding = timedelta(days=SEARCH_CONTEXT_DAYS)
+    return first - padding, last + padding
 
 
 def _revision(form, maximum):
@@ -76,6 +82,11 @@ def _soft_form(form, fixture, zone):
             or not indifferent and not re.fullmatch(r"[0-9]{1,4}", gap)):
         raise PreferenceError("INVALID_PREFERENCE")
     first, last = _bounds(fixture, zone)
+    if bounded_search(fixture):
+        low, high = _preference_bounds(first, last)
+        first, last = day(form.get("effective_from")), day(form.get("effective_until"))
+        if not low <= first <= last <= high:
+            raise PreferenceError("PREFERENCE_DATES")
     return _values(zone, first, last, [int(value) for value in days], _windows(form),
                    "indifferent" if indifferent else int(gap))
 
@@ -141,6 +152,7 @@ FORM_ERRORS = {
     "INVALID_REVISION": "Reload the page and try again.",
     "INVALID_DATE": "Enter a starting day and an ending day.",
     "AVAILABILITY_DATES": "Choose an ordered date range within the demonstration period.",
+    "PREFERENCE_DATES": "Choose an ordered effective date range within the allowed preference dates.",
     "HARD_WINDOW_ORDER": "Availability must finish later on the same day.",
     "INVALID_CLOCK": "Enter both a start and an end time for every interval.",
     "EMPTY_WINDOW": "Start and end times must differ.",
@@ -186,10 +198,16 @@ def create_preferences_blueprint(fixture):
         except (DatabaseBusy, SQLAlchemyError):
             return "Scheduling settings could not be loaded.", 503
         first, last = _bounds(fixture, zone)
+        soft_bounds, soft_dates = None, (first, last)
+        if bounded_search(fixture):
+            soft_bounds = _preference_bounds(first, last)
+            soft_dates = ((soft.values.first, soft.values.last) if soft.values
+                          else (soft_bounds[0], min(soft_bounds[1], first + timedelta(days=SEARCH_CONTEXT_DAYS))))
         saved = request.args.get("saved") if request.method == "GET" else None
         return render_template("group_meeting_preferences.html", zone=zone.key, weekdays=WEEKDAYS,
             first=first, last=last, soft=soft, hard=hard,
-            soft_state=rehearsal_preference_state(soft, first, last, zone),
+            soft_state=rehearsal_preference_state(soft, *soft_dates, zone), soft_bounds=soft_bounds,
+            soft_dates=soft_dates, context_days=SEARCH_CONTEXT_DAYS,
             soft_windows=_display_windows(soft.values.document()["preferred_windows"] if soft.values else []),
             hard_windows=_display_windows(hard.windows if hard else []),
             error=error, saved=saved, attempted=request.form if status == 422 else None, action=action), status

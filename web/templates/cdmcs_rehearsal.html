@@ -1,29 +1,11 @@
 {% extends 'service_base.html' %}
 {% from 'components/ui.html' import icon, badge %}
+{% from 'components/_meeting_participant_picker.html' import participant_picker with context %}
 {% block title %}Meeting Rehearsal | University Scheduling{% endblock %}
 {% block page_heading %}Meeting Rehearsal{% endblock %}
 {% block service_eyebrow %}Appointments / Synthetic demo{% endblock %}
 {% block service_intro %}Compare times for a group meeting using CDMCS.{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='prototype.css') }}">{% endblock %}
-
-{% macro participant_picker(field, label, choices, selected, expanded) %}
-<div>
-    <span class="ui-field-label" id="{{ field }}-label">{{ label }}</span>
-    <details class="participant-picker"{% if expanded or selected %} open{% endif %}>
-        <summary>Choose {{ label|lower }}</summary>
-        <div class="picker-options" role="group" aria-labelledby="{{ field }}-label">
-            {% for person in choices if person.id != g.principal.user_id %}
-                <label class="picker-option">
-                    <input type="checkbox" name="{{ field }}" value="{{ person.id }}"{% if person.id in selected %} checked{% endif %}>
-                    <span><strong>{{ person.name }}</strong><small>{{ person.role }}</small></span>
-                </label>
-            {% else %}
-                <p class="picker-hint">There are no other demo participants.</p>
-            {% endfor %}
-        </div>
-    </details>
-</div>
-{% endmacro %}
 
 {% macro options(items, heading, group_id, empty, conditional=false) %}
 <section class="ui-card booking-section" aria-labelledby="{{ group_id }}">
