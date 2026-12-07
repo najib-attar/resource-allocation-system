@@ -147,6 +147,8 @@ def _communicate(command, raw, cwd, timeout, memory_bytes, output_limit):
                         break
                     if retain:
                         output.extend(chunk)
+            except MemoryError:
+                errors.append("OUTPUT_MEMORY_LIMIT")
             except OSError:
                 errors.append("PROCESS_IO")
 

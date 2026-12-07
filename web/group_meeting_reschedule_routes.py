@@ -14,9 +14,9 @@ from research.cdmcs.i3c.process import ProcessFailure
 
 from .calendar_service import CalendarError, university_zone
 from .cdmcs_rehearsal import RehearsalError, _selection
-from .cdmcs_runtime import MAX_SEARCH_DATES, bounded_search
+from .cdmcs_runtime import MAX_SEARCH_DATES, SearchBusy, bounded_search, search_admission
 from .engine_gateway import EngineGateway
-from .group_meeting_access import group_session
+from .group_meeting_access import ensure_search_current, group_session
 from .group_meeting_planning import plan
 from .group_meeting_reschedule import current_proposal, decisions_for, proposals_for, propose, respond, upcoming
 from .group_meeting_rooms import meeting_room_choices
@@ -63,6 +63,7 @@ def register_group_meeting_reschedule(app, fixture):
 
     @blueprint.errorhandler(CalendarError)
     @blueprint.errorhandler(RehearsalError)
+    @blueprint.errorhandler(SearchBusy)
     def conflict(exc):
         return render_template("workspace_error.html", status=409, message=str(exc),
             recovery=("group_meetings.index", "Group meetings")), 409
@@ -136,13 +137,10 @@ def register_group_meeting_reschedule(app, fixture):
                                str(member.user_id))
                 selection = _selection(fields, actor, roster, fixture)
                 revision = _calendar_revision(db)
-                if not fixture.admission.acquire(blocking=False):
-                    raise MeetingError("Another search is running. Retry shortly.")
-                try:
+                with search_admission(fixture):
                     result, _, _ = plan(db, fixture, actor, roster, selection, room_id, meeting.required_features,
                                         replace_meeting=meeting, find_room=find_room)
-                finally:
-                    fixture.admission.release()
+                ensure_search_current(fixture, revision, selection[0] + selection[1])
                 signer = _ticket()
                 for option in result:
                     candidate = option.get("candidate_room")

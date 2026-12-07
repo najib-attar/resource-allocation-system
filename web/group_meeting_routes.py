@@ -13,9 +13,9 @@ from research.cdmcs.i3c.process import ProcessFailure
 
 from .calendar_service import CalendarError, local_instant, university_zone
 from .cdmcs_rehearsal import RehearsalError, RehearsalFixture, _selection
-from .cdmcs_runtime import MAX_SEARCH_DATES, RUNTIME_EXTENSION, MeetingRuntime, bounded_search
+from .cdmcs_runtime import MAX_SEARCH_DATES, RUNTIME_EXTENSION, MeetingRuntime, SearchBusy, bounded_search, search_admission
 from .engine_gateway import EngineGateway, EngineIntegrationError
-from .group_meeting_access import group_session
+from .group_meeting_access import ensure_search_current, group_session
 from .group_meeting_planning import plan
 from .group_meeting_rooms import meeting_room_choices, meeting_room_features
 from .group_meeting_service import (
@@ -69,6 +69,7 @@ def _register_group_meeting_routes(app, fixture):
 
     @blueprint.errorhandler(CalendarError)
     @blueprint.errorhandler(RehearsalError)
+    @blueprint.errorhandler(SearchBusy)
     def conflict(error):
         return render_template("workspace_error.html", status=409, message=str(error),
             recovery=("group_meetings.index", "Group meetings")), 409
@@ -137,18 +138,16 @@ def _register_group_meeting_routes(app, fixture):
                 data["features"] = list(meeting_room_features(request.form.getlist("features")))
                 if room is None and not data["findRoom"] and data["features"]:
                     raise MeetingError("Select a room option for the required facilities.")
-                if not fixture.admission.acquire(blocking=False):
-                    raise MeetingError("Another search is running. Retry shortly.")
-                try:
+                revision = state_row(db).calendar_revision
+                with search_admission(fixture):
                     direct, moves, room_view = plan(db, fixture, actor, roster, selection, room, data["features"],
                         find_room=data["findRoom"])
-                finally:
-                    fixture.admission.release()
+                ensure_search_current(fixture, revision, selection[0] + selection[1])
                 sides = {actor: "host", **dict.fromkeys(data["cohostIds"], "host"),
                     **dict.fromkeys(data["requiredIds"], "guest"), **dict.fromkeys(data["optionalIds"], "optional")}
                 context = {"actor": actor, "login": _login_key(), "sides": list(sides.items()),
                     "duration": selection[2], "room": room, "features": data["features"],
-                    "calendar": state_row(db).calendar_revision}
+                    "calendar": revision}
                 for option in direct + moves:
                     candidate = option.get("candidate_room")
                     option["ticket"] = _ticket().dumps({**context, "start": option["start"].isoformat(),

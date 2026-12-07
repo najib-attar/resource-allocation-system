@@ -250,7 +250,7 @@ class RehearsalTests(TestCase):
 
     def test_changed_calendar_or_preference_revision_discards_recommendations(self):
         (payload, _, _, _), _ = self.projected()
-        start = 10 * 60 + 45
+        start = 11 * 60 + 30
         direct = {
             "operation": "cdmcs_schedule_v1", "model": "V15_restricted_one_blocking_move", "status": "OK",
             "solutions_evaluated": 1, "returned_count": 1, "truncated": False,
@@ -263,6 +263,7 @@ class RehearsalTests(TestCase):
             }],
         }
         app = Flask(__name__)
+        app.testing = True
         rehearsal.register_rehearsal(app, self.fixture)
         for calendar_revision, preference_revision in ((8, 0), (7, 1)):
             with self.subTest(calendar_revision=calendar_revision, preference_revision=preference_revision):
@@ -286,6 +287,7 @@ class RehearsalTests(TestCase):
     def test_concurrent_requests_do_not_run_two_native_searches(self):
         (payload, _, _, _), _ = self.projected()
         app = Flask(__name__)
+        app.testing = True
         rehearsal.register_rehearsal(app, self.fixture)
         entered, released = Event(), Event()
 

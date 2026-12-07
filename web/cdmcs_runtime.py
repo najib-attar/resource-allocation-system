@@ -1,14 +1,20 @@
 """Activation for owned disposable CDMCS databases. Persistent deployment is disabled."""
 
-from dataclasses import dataclass, field
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from enum import Enum
 from pathlib import Path
 import secrets
-from threading import Lock
+from time import monotonic
 
-from sqlalchemy import select, text
+from flask import current_app
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.engine import URL
+from sqlalchemy.pool import NullPool
+
+from research.cdmcs.i3c.process import ProcessFailure
 
 from .backend_executable import file_sha256
 from .calendar_service import epoch, university_zone
@@ -23,6 +29,60 @@ MAX_SEARCH_DATES = 3
 # A relocation of up to two hours can begin the preceding date. Keep its
 # neighbors on that date intact, including commitments crossing midnight.
 SEARCH_CONTEXT_DAYS = 2
+# At most three direct batches and three relocation invocations at five
+# seconds each. Leave five seconds for the surrounding search work.
+SEARCH_TIMEOUT = 35
+NATIVE_TIMEOUT = 5
+_deadline = ContextVar("cdmcs_search_deadline", default=None)
+_ADMISSION_EXTENSION = "cdmcs_search_admission"
+# Advisory lock space is local to a PostgreSQL database. Use the two-key
+# namespace, separate from the application's other advisory locks.
+_TRY_ADMISSION = text("SELECT pg_try_advisory_xact_lock(1128553795, 1)")
+
+
+class SearchBusy(RuntimeError):
+    pass
+
+
+def native_timeout():
+    deadline = _deadline.get()
+    if deadline is None:
+        return NATIVE_TIMEOUT
+    remaining = deadline - monotonic()
+    if remaining <= 0:
+        raise ProcessFailure("SEARCH_TIMEOUT")
+    return min(NATIVE_TIMEOUT, remaining)
+
+
+@contextmanager
+def search_admission(fixture, busy_message="Another search is running. Retry shortly."):
+    runtime = current_app.extensions.get(RUNTIME_EXTENSION)
+    if runtime is not None:
+        if fixture.database is not runtime.database:
+            raise DatabaseConfigurationError("The search database differs from the verified runtime.")
+        lease = current_app.extensions[_ADMISSION_EXTENSION](busy_message)
+    elif current_app.testing:
+        lease = _local_admission(fixture, busy_message)
+    else:
+        raise DatabaseConfigurationError("Search requires a verified disposable runtime.")
+    with lease:
+        token = _deadline.set(monotonic() + SEARCH_TIMEOUT)
+        try:
+            yield
+            native_timeout()
+        finally:
+            _deadline.reset(token)
+
+
+@contextmanager
+def _local_admission(fixture, busy_message):
+    # Legacy fixture-only test apps do not own a PostgreSQL runtime.
+    if not fixture.admission.acquire(blocking=False):
+        raise SearchBusy(busy_message)
+    try:
+        yield
+    finally:
+        fixture.admission.release()
 
 
 class MeetingMode(Enum):
@@ -65,7 +125,6 @@ class MeetingRuntime:
     end: datetime
     mode: MeetingMode
     flexible: tuple = ()
-    admission: Lock = field(default_factory=Lock, repr=False, compare=False)
 
 
 def _database_identity(session):
@@ -136,6 +195,22 @@ def bind_meeting_runtime(app, runtime, ownership):
     ownership.check_files()
     with runtime.database.transaction(read_only=True) as session:
         identity = check(session)
+    admission_engine = create_engine(url, poolclass=NullPool,
+        connect_args={"connect_timeout": 5, "options": "-c statement_timeout=1000"})
+
+    @contextmanager
+    def admit(busy_message):
+        ownership.check_files()
+        # This connection acquires no application row locks and never enters
+        # a pool. Rollback or physical disconnect releases its own lock.
+        with admission_engine.connect() as connection, connection.begin():
+            if _database_identity(connection) != identity:
+                raise DatabaseConfigurationError("The search database identity changed.")
+            if not connection.scalar(_TRY_ADMISSION):
+                raise SearchBusy(busy_message)
+            yield
+
     runtime.database._runtime_check = lambda session: check(session, identity)
     app.extensions[RUNTIME_EXTENSION] = runtime
+    app.extensions[_ADMISSION_EXTENSION] = admit
     _register_group_meeting_routes(app, runtime)

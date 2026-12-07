@@ -6,10 +6,8 @@ from datetime import datetime, time, timedelta, timezone
 
 from sqlalchemy import select
 
-from research.cdmcs.i3a.execution import validate_cdmcs
-
 from .calendar_service import calendar_snapshot, epoch, local_instant, university_zone
-from .cdmcs_rehearsal import FlexibleMeeting, TIER_POLICY, _compile, _relocation_rows, _run
+from .cdmcs_rehearsal import FlexibleMeeting, TIER_POLICY, _compile, _direct_rows, _relocation_rows, _run
 from .cdmcs_runtime import MAX_SEARCH_DATES, SEARCH_CONTEXT_DAYS, bounded_search
 from .group_meeting_rooms import meeting_room_candidates, require_meeting_room
 from .group_meeting_service import MeetingError, hard_windows, relocation_target
@@ -159,10 +157,12 @@ def plan(session, fixture, actor, roster, selection, room_id, features, *, repla
         if not payload["candidate_starts"]:
             return [], [], room
     by_start = {}
-    for request in _direct_requests(payload, find_room or bounded_search(fixture)):
-        direct = _run(fixed, request)
-        validate_cdmcs(direct, request)
-        by_start.update((row["start_minute"], row) for row in direct["recommendations"])
+    earliest = min(payload["candidate_starts"])
+    for index, request in enumerate(_direct_requests(payload, find_room or bounded_search(fixture))):
+        batch = {row["start_minute"]: row for row in _direct_rows(_run(fixed, request), request)}
+        if index and batch.get(earliest) != by_start.get(earliest):
+            raise ValueError("Inconsistent native result for the shared candidate")
+        by_start.update(batch)
     direct_rows = _rank(fixed, selection, payload, by_start.values())
     if find_room:
         rooms = meeting_room_candidates(session, actor, [*required, *optional],

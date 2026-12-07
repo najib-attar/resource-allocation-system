@@ -7,11 +7,10 @@ from pathlib import Path
 import secrets
 from threading import Lock
 
-from flask import Blueprint, abort, g, render_template, request, session as login_session
+from flask import Blueprint, abort, current_app, g, render_template, request, session as login_session
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
-from research.cdmcs.i3a.execution import validate_cdmcs
 from research.cdmcs.i3a.snapshot import Commitment, Interval, Participant, Snapshot
 from research.cdmcs.i3c.process import ProcessFailure, execute
 from research.cdmcs.i3d.d1.compiler import compile_preferences
@@ -20,8 +19,9 @@ from .account_service import AccountService, is_research_assistant
 from .appointment_service import AppointmentService
 from .backend_executable import file_sha256
 from .calendar_service import CalendarError, calendar_snapshot, epoch, local_instant, university_zone
-from .cdmcs_runtime import MAX_SEARCH_DATES, bounded_search
-from .cost_policy_values import OPERATION, OBJECTIVE, RATE_MODEL
+from .cdmcs_response import validate_recommendations
+from .cdmcs_runtime import MAX_SEARCH_DATES, RUNTIME_EXTENSION, SearchBusy, bounded_search, native_timeout, search_admission
+from .cost_policy_values import RATE_MODEL
 from .persistence.database import DatabaseBusy
 from .persistence.models import LoginAccount, Role, User
 from .persistence.repository import state_row
@@ -69,10 +69,12 @@ def _role(role, assistant_type):
 @contextmanager
 def _read(fixture, *, write=False):
     authenticated = getattr(g, "authenticated_database_url", None)
+    runtime = current_app.extensions.get(RUNTIME_EXTENSION)
     principal = getattr(g, "principal", None)
     token = login_session.get("csrf")
     if (not principal or principal.user_id not in fixture.people or login_session.get("login_format") != 2
-            or not isinstance(token, str) or not token or authenticated != fixture.database.engine.url):
+            or not isinstance(token, str) or not token or authenticated != fixture.database.engine.url
+            or runtime is not None and getattr(g, "authenticated_database", None) is not fixture.database):
         abort(403)
     with fixture.database.transaction(read_only=not write) as session, session.no_autoflush:
         if session.get_bind().url != authenticated:
@@ -258,10 +260,20 @@ def window_map(fixture, roster, facts, required):
 
 
 def _run(fixture, payload):
-    if not secrets.compare_digest(file_sha256(fixture.engine), fixture.engine_sha256):
+    try:
+        verified = secrets.compare_digest(file_sha256(fixture.engine), fixture.engine_sha256)
+    except OSError:
+        verified = False
+    if not verified:
         raise RehearsalError("The verified CDMCS executable changed. Restart the rehearsal.")
-    return execute([str(fixture.engine)], payload, timeout=5, memory_bytes=256 * 1024**2,
+    return execute([str(fixture.engine)], payload, timeout=native_timeout(), memory_bytes=256 * 1024**2,
                    input_limit=4 * 1024**2, output_limit=512 * 1024).payload
+
+
+def _direct_rows(answer, request_data):
+    if validate_recommendations(answer, request_data) == "UNRESOLVED_CALENDAR":
+        raise RehearsalError("A required calendar has unresolved commitments.")
+    return answer["recommendations"]
 
 
 def _relocation_rows(fixture, payload, meeting):
@@ -276,29 +288,21 @@ def _relocation_rows(fixture, payload, meeting):
     # Keep the global delay anchor even if the earliest candidate is direct.
     starts = sorted({min(payload["candidate_starts"]), *starts})
     replacements = [(epoch(start) - anchor) // 60 for start in meeting.replacements]
+    target = {**original, "flexible": True}
     request_data = dict(payload, candidate_starts=starts, replacement_starts=replacements,
-        existing=[{**event, "flexible": True} if event is original else event for event in payload["existing"]])
+        existing=[target if event is original else event for event in payload["existing"]])
     if len(starts) * len(replacements) > request_data["limit"]:
         raise RehearsalError("This rehearsal search has too many relocation alternatives.")
     answer = _run(fixture, request_data)
-    rows = answer.get("recommendations")
-    expected = {"new_meeting_extra_availability": [], "relocated_meeting_extra_availability": [],
-                "relocation_participant_approval": original["people"]}
-    if (answer.get("operation") != OPERATION or answer.get("model") != OBJECTIVE
-            or answer.get("status") not in {"OK", "NO_FEASIBLE_PROPOSAL"} or answer.get("truncated") is not False
-            or not isinstance(rows, list) or len(rows) != answer.get("returned_count")
-            or len(rows) != answer.get("solutions_evaluated") or bool(rows) != (answer["status"] == "OK")):
+    try:
+        status = validate_recommendations(answer, request_data, target=target)
+    except ValueError:
+        raise RehearsalError("The relocation engine response could not be verified.") from None
+    if status == "UNRESOLVED_CALENDAR":
+        raise RehearsalError("A required calendar has unresolved commitments.")
+    if answer["truncated"]:
         raise RehearsalError("The relocation engine response could not be verified.")
-    proposals = [row for row in rows if row.get("moved_meeting_id") is not None]
-    if any(row.get("moved_meeting_id") != original["id"] or row.get("start_minute") not in starts
-           or row.get("end_minute") != row["start_minute"] + payload["duration"]
-           or row.get("replacement_start_minute") not in replacements
-           or row.get("proposal_status") != "CONDITIONAL_PENDING_APPROVAL"
-           or row.get("required_permissions") != expected
-           or type(row.get("total_cost")) is not int or type(row.get("fairness_max_burden")) is not int
-           for row in proposals):
-        raise RehearsalError("The relocation engine response could not be verified.")
-    return proposals
+    return [row for row in answer["recommendations"] if row["moved_meeting_id"] is not None]
 
 
 def _format_options(fixture, selection, rows, meeting=None):
@@ -388,16 +392,10 @@ def register_rehearsal(app, fixture):
             result = {"direct": [], "relocation": [], "message": "",
                       "relationship": f"{1 + len(form['cohostIds'])} to {len(form['requiredIds'])}"}
             if payload is not None:
-                if not fixture.admission.acquire(blocking=False):
-                    raise RehearsalError("Another rehearsal search is running. Please retry.")
-                try:
-                    direct = _run(fixture, payload)
-                    validate_cdmcs(direct, payload)
-                    result["direct"] = _format_options(fixture, selection, direct["recommendations"])
+                with search_admission(fixture, "Another rehearsal search is running. Please retry."):
+                    result["direct"] = _format_options(fixture, selection, _direct_rows(_run(fixture, payload), payload))
                     result["relocation"] = _format_options(fixture, selection,
                         _relocation_rows(fixture, payload, meeting), meeting)
-                finally:
-                    fixture.admission.release()
                 with _read(fixture) as (session, _, roster):
                     latest = tuple(SchedulingPreferenceService._view(
                         SchedulingPreferenceService._latest(session, pid)).revision for pid in selection[0])
@@ -408,7 +406,7 @@ def register_rehearsal(app, fixture):
                     result["booking"] = _standard_booking(fixture, selection, roster)
             if not (result["direct"] or result["relocation"]):
                 result["message"] = "No options fit the selected required participants and dates."
-        except RehearsalError as failure:
+        except (RehearsalError, SearchBusy) as failure:
             error, result, status = str(failure), None, 409
         except (ValueError, CalendarError, ProcessFailure, OSError, DatabaseBusy, SQLAlchemyError):
             error, result, status = "The rehearsal could not safely evaluate these calendars.", None, 409

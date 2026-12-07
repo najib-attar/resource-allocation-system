@@ -546,6 +546,48 @@ class WaitingRoomTests(RoomFixture):
         self.assertEqual(self.waiting.detail(first, 1)['status'], 'Assigned')
         self.assertEqual(self.totals(), (1, 1))
 
+    def test_room_worker_lock_timeout_has_no_partial_assignment_and_can_retry(self):
+        from web.persistence.models import RoomClosure
+
+        first, second = self.join(), self.join(actor=4)
+        for entry in (first, second):
+            self.waiting.review(entry, 7, True)
+        with self.database.transaction() as session:
+            session.delete(session.scalar(select(RoomClosure).where(RoomClosure.resource_id == 302)))
+
+        def snapshot():
+            with self.database.transaction(read_only=True) as session:
+                events = session.scalar(select(func.count()).select_from(RoomEvent))
+            return (self.totals(), events, self.waiting.detail(first, 1)['status'],
+                    self.waiting.detail(second, 4)['status'])
+
+        context = multiprocessing.get_context('spawn')
+        output = context.Queue()
+        self.addCleanup(output.close)
+
+        def compete():
+            worker = context.Process(target=process_queue, args=(self.url, 'room', self.other_faculty, output))
+            worker.start()
+            try:
+                result = output.get(timeout=45)
+                worker.join(5)
+                self.assertEqual(worker.exitcode, 0)
+                return result
+            finally:
+                if worker.is_alive():
+                    worker.terminate()
+                    worker.join(5)
+                worker.close()
+
+        before = snapshot()
+        with self.database.transaction() as session:
+            session.scalar(select(ApplicationState).where(ApplicationState.id == 1).with_for_update())
+            self.assertEqual(compete(), 'DatabaseBusy')
+        self.assertEqual(snapshot(), before)
+        self.assertEqual(compete(), [first])
+        self.assertEqual(self.totals(), (1, 1))
+        self.assertEqual(self.waiting.detail(second, 4)['status'], 'Preapproved')
+
 
 class WaitingEquipmentTests(EquipmentFixture):
     def setUp(self):

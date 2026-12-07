@@ -329,7 +329,7 @@ def rehearsal_server(args):
                 )
                 register_rehearsal(app, fixture)
                 runtime = MeetingRuntime(database, engine, fixture.engine_sha256, fixture.people,
-                                         fixture.start, fixture.end, MeetingMode.REHEARSAL, admission=fixture.admission)
+                                         fixture.start, fixture.end, MeetingMode.REHEARSAL)
                 bind_meeting_runtime(app, runtime, ownership)
                 with make_server("127.0.0.1", args.port, app, threaded=True) as server:
                     server.meeting_ownership = ownership

@@ -36,7 +36,7 @@ def restarted_server(args, ownership, info, ready):
         tuple(uid for uid, *_ in PEOPLE), start, end, (flexible,))
     register_rehearsal(app, fixture)
     bind_meeting_runtime(app, MeetingRuntime(db, fixture.engine, fixture.engine_sha256, fixture.people,
-                         fixture.start, fixture.end, MeetingMode.REHEARSAL, admission=fixture.admission), ownership)
+                         fixture.start, fixture.end, MeetingMode.REHEARSAL), ownership)
     with make_server("127.0.0.1", 0, app, threaded=True) as server:
         ready.send(server.server_port)
         ready.close()
