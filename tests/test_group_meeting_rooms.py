@@ -3,8 +3,9 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from pathlib import Path
 from time import monotonic, sleep
-from unittest import TestCase, mock
+from unittest import TestCase, mock, skipUnless
 
 from alembic import command
 from alembic.config import Config
@@ -15,11 +16,16 @@ from postgres_fixtures import ROOT
 from test_appointments import START
 from test_room_requests import RoomFixture
 from web.account_service import AccountService
+from web.backend_executable import file_sha256
+from web.cdmcs_rehearsal import RehearsalFixture, _run
+from web.group_meeting_planning import plan
+from web.group_meeting_service import decide, submit
 from web.group_meeting_rooms import (
     MeetingRoomError, meeting_room_candidates, meeting_room_choices, meeting_room_features, require_meeting_room,
 )
 from web.persistence.database import DatabaseBusy
-from web.persistence.models import GroupMeeting, GroupMeetingCommitment, GroupMeetingParticipant, Role, StudentRoomRequest, User
+from web.persistence.models import (GroupMeeting, GroupMeetingAvailability, GroupMeetingCommitment,
+    GroupMeetingParticipant, Resource, Role, StudentRoomRequest, User)
 from web.persistence.repository import state_row
 from web.personal_schedule_service import PersonalScheduleService
 from web.room_request_service import RoomRequestError
@@ -119,6 +125,137 @@ class MeetingRoomIntegrationTests(RoomFixture):
             with self.assertRaises(DatabaseBusy), self.database.transaction() as concurrent:
                 concurrent.scalar(select(StudentRoomRequest.id).where(
                     StudentRoomRequest.id == request).with_for_update(nowait=True))
+        self.assertEqual(self.totals(), (1, 1))
+
+
+@skipUnless(os.environ.get("CDMCS_REHEARSAL_TEST_ENGINE"), "Requires the native CDMCS rehearsal engine")
+class JointRoomPlanningTests(RoomFixture):
+    def setUp(self):
+        super().setUp()
+        self.database.sessions.configure(info={"group_meeting_pilot": True})
+        midnight = START - timedelta(hours=10)
+        engine = Path(os.environ["CDMCS_REHEARSAL_TEST_ENGINE"])
+        self.roster = {1: {"role": "Student"}, 2: {"role": "Instructor"}, 4: {"role": "Student"}}
+        self.fixture = RehearsalFixture(self.database, engine, file_sha256(engine), tuple(self.roster),
+            midnight, midnight + timedelta(days=3))
+        with self.database.transaction() as session:
+            for uid in self.roster:
+                session.add(GroupMeetingAvailability(owner_id=uid, revision=1, valid_from=START.date(),
+                    valid_until=START.date() + timedelta(days=2), allow_relocation=False,
+                    windows=[{"weekday": day, "start": "09:00", "end": "18:00"} for day in (1, 2, 3)]))
+
+    def search(self, session, *, end=None, preferred=None, features=("computers",), duration=15,
+               optional=(), replace_meeting=None):
+        selection = ([1, 4], list(optional), duration, self.fixture.start, end or self.fixture.end, preferred)
+        direct, moved, room = plan(session, self.fixture, 1, self.roster, selection, None, features,
+            find_room=True, replace_meeting=replace_meeting)
+        self.assertEqual((moved, room), ([], None))
+        return direct
+
+    def test_only_available_room_at_108th_participant_feasible_start(self):
+        # Three nine-hour publications give 108 quarter hours in the pilot.
+        # With default soft preferences, Wednesday 17:45 ranks last natively.
+        last = START + timedelta(days=2, hours=7, minutes=45)
+        self.rooms.close_room(6, 303, self.fixture.start, last, "Synthetic closure")
+        with self.database.transaction(read_only=True) as session:
+            self.assertEqual(session.scalar(text("SHOW transaction_read_only")), "on")
+            options = self.search(session)
+            self.assertEqual([(row["start"], row["candidate_room"].room_id) for row in options], [(last, 303)])
+            self.assertEqual((options[0]["cost"], options[0]["rank"][1], options[0]["wait"]),
+                             (80, 30, 2 * 1440 + 8 * 60 + 45))
+        self.assertEqual(self.totals(), (0, 0))
+
+    def test_online_search_retains_one_native_top_100_response(self):
+        responses = []
+
+        def record(fixture, request):
+            result = _run(fixture, request)
+            responses.append(result)
+            return result
+
+        selection = ([1, 4], [], 15, self.fixture.start, self.fixture.end, None)
+        with self.database.transaction(read_only=True) as session, mock.patch("web.group_meeting_planning._run", record):
+            options, moved, room = plan(session, self.fixture, 1, self.roster, selection, None, ())
+        self.assertEqual((moved, room), ([], None))
+        self.assertEqual([row["start"] for row in options], [START + timedelta(minutes=15 * i) for i in range(8)])
+        response, = responses
+        self.assertEqual((response["solutions_evaluated"], response["returned_count"], response["truncated"]),
+                         (108, 100, True))
+        last = 2 * 1440 + 17 * 60 + 45
+        self.assertNotIn(last, [row["start_minute"] for row in response["recommendations"]])
+
+    def test_global_order_matches_exhaustive_room_time_scores_at_native_cutoff(self):
+        first = START - timedelta(hours=1)
+        starts = [first + timedelta(days=day, minutes=15 * slot) for day in range(3) for slot in range(36)]
+        # Leave a tied group of starts on both sides of the batch boundary.
+        opening = starts[96]
+        for room in (301, 302, 303):
+            self.rooms.close_room(6 if room != 302 else 7, room, self.fixture.start, opening, "Synthetic closure")
+        with self.database.transaction(read_only=True) as session:
+            for count in (99, 100, 101, 108):
+                with self.subTest(count=count):
+                    preferred = starts[count - 1]
+                    expected = []
+                    for index, start in enumerate(starts[:count]):
+                        if start < opening:
+                            continue
+                        # Two people, no other events. Default per-minute rate
+                        # is 1 from 10:00 to 15:00 local time and 2 otherwise.
+                        burden = 15 if 4 <= index % 36 < 24 else 30
+                        cost = 2 * burden + 10 * (index // 36)
+                        rank = (cost, burden, abs((start - preferred).total_seconds()), start)
+                        wait = int((start - first).total_seconds() // 60)
+                        for capacity, room in ((8, 302), (20, 301), (32, 303)):
+                            expected.append((rank, capacity, room, wait))
+                    options = self.search(session, end=preferred + timedelta(minutes=15),
+                                          preferred=preferred, features=())
+                    actual = [(row["rank"], row["candidate_room"].capacity, row["candidate_room"].room_id,
+                               row["wait"]) for row in options]
+                    self.assertEqual(actual, sorted(expected)[:8])
+
+    def test_no_eligible_room_or_no_joint_time(self):
+        first = START - timedelta(hours=1)
+        self.rooms.close_room(6, 303, first + timedelta(minutes=15), self.fixture.end, "Synthetic closure")
+        self.service.block(4, first, first + timedelta(minutes=15), "Synthetic participant commitment")
+        with self.database.transaction(read_only=True) as session:
+            self.assertEqual(self.search(session, features=("projector", "computers")), [])
+            self.assertEqual(self.search(session), [])
+
+    def test_optional_attendee_access_and_capacity_apply_at_both_ends_of_search(self):
+        first = START - timedelta(hours=1)
+        last = START + timedelta(days=2, hours=7, minutes=45)
+        self.rooms.close_room(6, 303, first + timedelta(minutes=15), last, "Synthetic closure")
+        self.rooms.configure_room(6, 303, self.faculty, True, ["meeting"], True, [1, 4])
+        with self.database.transaction(read_only=True) as session:
+            self.assertEqual(self.search(session, optional=(2,)), [])
+            self.assertEqual([row["start"] for row in self.search(session)], [first, last])
+        self.rooms.configure_room(6, 303, self.faculty, True, ["meeting"], True, [1, 2, 4])
+        with self.database.transaction() as session:
+            session.get(Resource, 303).capacity = 2
+        with self.database.transaction(read_only=True) as session:
+            self.assertEqual(self.search(session, optional=(2,)), [])
+            self.assertEqual([row["start"] for row in self.search(session)], [first, last])
+
+    def test_physical_replacement_keeps_original_and_finds_late_room(self):
+        first = START - timedelta(hours=1)
+        last = START + timedelta(days=2, hours=7, minutes=30)
+        booking = self.request_room(room=303, category="meeting", start=first, duration=30, count=2,
+                                    features=["computers"])
+        self.rooms.decide(booking, 6, 1, True)
+        with self.database.transaction() as session:
+            meeting = submit(session, self.fixture, 1, self.roster, sides={1: "host", 4: "guest"},
+                purpose="Synthetic physical meeting", start=first, duration=30, room_id=booking, features=["computers"])
+        with self.database.transaction() as session:
+            decide(session, self.fixture, 4, self.roster, meeting, 1, "approve")
+        self.rooms.close_room(6, 303, first + timedelta(minutes=30), last, "Synthetic closure")
+        with self.database.transaction(read_only=True) as session:
+            original = session.get(GroupMeeting, meeting)
+            options = self.search(session, duration=30, replace_meeting=original)
+            self.assertEqual([(row["start"], row["candidate_room"].room_id) for row in options], [(last, 303)])
+            # The existing replacement path removes the old start before scoring.
+            # Its new earliest candidate (09:15) is still occupied by the original.
+            self.assertEqual(options[0]["wait"], int((last - first).total_seconds() // 60) - 15)
+            self.assertEqual((original.status, original.start_at, original.room_request_id), ("Confirmed", first, booking))
         self.assertEqual(self.totals(), (1, 1))
 
 

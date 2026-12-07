@@ -91,6 +91,20 @@ def _rank(fixture, selection, payload, rows, *, earliest=None, target=None):
     return result
 
 
+def _direct_requests(payload, find_room):
+    starts = payload["candidate_starts"]
+    limit = payload["limit"]
+    if not find_room or len(starts) <= limit:
+        yield payload
+        return
+
+    # Fixed-calendar search has at most one solution per start. Reserve one
+    # output slot per batch for the global delay reference, even if it is busy.
+    earliest, *remaining = sorted(starts)
+    for offset in range(0, len(remaining), limit - 1):
+        yield dict(payload, candidate_starts=[earliest, *remaining[offset:offset + limit - 1]])
+
+
 def plan(session, fixture, actor, roster, selection, room_id, features, *, replace_meeting=None, find_room=False):
     required, optional, duration, first, last, _ = selection
     future = datetime.now(timezone.utc).replace(second=0, microsecond=0) + timedelta(minutes=1)
@@ -124,9 +138,12 @@ def plan(session, fixture, actor, roster, selection, room_id, features, *, repla
         payload["candidate_starts"] = [value for value in payload["candidate_starts"] if value != original]
         if not payload["candidate_starts"]:
             return [], [], room
-    direct = _run(fixture, payload)
-    validate_cdmcs(direct, payload)
-    direct_rows = _rank(fixture, selection, payload, direct["recommendations"])
+    by_start = {}
+    for request in _direct_requests(payload, find_room):
+        direct = _run(fixture, request)
+        validate_cdmcs(direct, request)
+        by_start.update((row["start_minute"], row) for row in direct["recommendations"])
+    direct_rows = _rank(fixture, selection, payload, by_start.values())
     if find_room:
         rooms = meeting_room_candidates(session, actor, [*required, *optional],
             (item["start"] for item in direct_rows), duration, features)
