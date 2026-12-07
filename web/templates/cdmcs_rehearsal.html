@@ -97,6 +97,7 @@
                 <h2 id="rehearsal-results">Recommended times</h2>
                 {% if result.relationship %}<p>Meeting shape {{ result.relationship }}</p>{% endif %}
                 {% if result.message %}<p role="status">{{ result.message }}</p>{% endif %}
+                {% if result.direct or result.relocation %}{% include "components/_rehearsal_preference_policy.html" %}{% endif %}
                 <div class="appointment-grid">
                     {{ options(result.direct, 'Direct options', 'rehearsal-direct', 'No direct time meets the required participants’ calendar constraints.') }}
                     {{ options(result.relocation, 'Options requiring one move', 'rehearsal-relocation', 'No option with one flexible move meets the calendar constraints.', true) }}

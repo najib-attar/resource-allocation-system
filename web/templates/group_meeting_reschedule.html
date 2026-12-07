@@ -48,6 +48,7 @@
         <h2 id="replacement-options">{{ 'Room and time options' if find_room else 'Replacement options' }}</h2>
         {% if find_room %}<p>Faculty must approve the room before participants can approve the replacement. Select a time that leaves the current meeting in place.</p>{% endif %}
         {% if results %}
+        {% include "components/_rehearsal_preference_policy.html" %}
         <form action="{{ url_for('group_meeting_reschedule.create', meeting_id=meeting.id) }}" method="post">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <fieldset>

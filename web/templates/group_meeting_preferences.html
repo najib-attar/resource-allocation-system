@@ -53,6 +53,23 @@
   <div class="service-split">
     <section class="panel" aria-labelledby="meeting-preferences">
       <h2 id="meeting-preferences">Preferred schedule</h2>
+      {% if soft_state == 'applicable' %}
+      <p>Your saved preferences apply to this rehearsal.</p>
+      {% elif soft_state == 'missing' %}
+      <p>No personal preferences are saved.</p>
+      {% elif soft_state == 'deactivated' %}
+      <p>Your personal preferences are deactivated.</p>
+      {% elif soft_state == 'timezone_mismatch' %}
+      <p>Your saved preferences use a different time zone. Saved hours are shown as entered. Saving this form uses {{ zone }}.</p>
+      {% elif soft_state == 'date_mismatch' %}
+      <p>Your saved preferences do not cover the full rehearsal period.</p>
+      {% elif soft_state == 'unsupported' %}
+      <p>The rehearsal cannot use the format or time zone of your saved preferences.</p>
+      {% elif soft_state == 'unknown' %}
+      <p>The rehearsal could not interpret your saved preferences.</p>
+      {% endif %}
+      {% include "components/_rehearsal_preference_policy.html" %}
+      <p>Saved preferences must cover the full rehearsal period in {{ zone }} to apply.</p>
       <p>Preferred weekdays and hours improve the ranking of feasible times. Leave weekdays unchecked to give all days equal preference. If you select specific days, enter preferred hours on those days. Leave both times blank if you have no preferred hours for a day.</p>
       {% set submitted = attempted if action == 'preferences' else none %}
       {% set preferred_days = submitted.getlist('preferred_weekday') if submitted is not none else (soft.values.weekdays|map('string')|list if soft.values else []) %}

@@ -124,12 +124,24 @@ def _interval(start, end):
             "end": datetime.fromtimestamp(end, timezone.utc).isoformat()}
 
 
+def rehearsal_preference_state(view, first, last, zone):
+    """Describe how the latest personal revision applies to the whole rehearsal."""
+    if view.state == "missing" and view.stored_status == "deactivated":
+        return "deactivated"
+    if view.state != "configured":
+        return view.state
+    if view.values.timezone != zone.key:
+        return "timezone_mismatch"
+    if not view.values.first <= first <= last <= view.values.last:
+        return "date_mismatch"
+    return "applicable"
+
+
 def _preference(session, actor, opaque, fixture, zone):
     view = SchedulingPreferenceService._view(SchedulingPreferenceService._latest(session, actor))
     first = fixture.start.astimezone(zone).date()
     last = (fixture.end - timedelta(minutes=1)).astimezone(zone).date()
-    if (view.state == "configured" and view.values.timezone == zone.key
-            and view.values.first <= first <= last <= view.values.last):
+    if rehearsal_preference_state(view, first, last, zone) == "applicable":
         values = view.values.document()
     else:
         # Explicit fixture defaults, including for missing or inapplicable intent.

@@ -9,7 +9,7 @@ if not __package__:
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from flask import Flask, g, has_request_context, redirect, render_template, request, url_for
+from flask import Flask, current_app, g, has_request_context, redirect, render_template, request, url_for
 from werkzeug.exceptions import HTTPException
 
 from .allocation_workflow import execute_allocation
@@ -139,7 +139,7 @@ def get_repository():
         return Repository(app.extensions["allocation_database"][1])
 
 
-from web.security import init_security
+from web.security import home_endpoint, init_security
 init_security(app, lambda: get_repository().database)
 
 from web.appointment_routes import create_appointment_blueprint
@@ -198,8 +198,10 @@ def pin_database_view():
 def workspace_error_response(message, status, headers=None):
     """Present workspace failures without changing status codes or authority."""
     principal = getattr(g, "principal", None) if has_request_context() else None
-    if principal is None or (principal.role not in {"Student","Instructor"} and not principal.administrator):
+    if principal is None or not (principal.role in {"Student", "Instructor", "Staff"}
+                                 or principal.research_assistant or principal.administrator):
         return None
+    home = (home_endpoint(principal), "Home")
     recovery = {
         "appointments": ("appointments.index", "appointments"),
         "rooms": ("rooms.index", "room requests"),
@@ -209,11 +211,19 @@ def workspace_error_response(message, status, headers=None):
         "calendar": ("calendar.index", "calendar"),
         "courses": ("courses.catalog", "course catalogue"),
         "notifications": ("notifications.index", "Inbox"),
-        "professor": (("professor.pages", "academic requests") if principal.role == "Instructor" else ("student.home", "Home")),
+        "professor": (("professor.pages", "academic requests") if principal.role == "Instructor" else home),
         "eligibility": ("eligibility.index", "academic eligibility"),
-    }.get(request.blueprint, ("administration.home" if principal.administrator else "professor.home" if principal.role == "Instructor" else "student.home", "Home"))
+    }.get(request.blueprint, home)
+    if status != 403:
+        recovery = {
+            "group_meetings": ("group_meetings.index", "Group meetings"),
+            "group_meeting_preferences": ("group_meeting_preferences.index", "Meeting settings"),
+            "group_meeting_reschedule": ("group_meetings.index", "Group meetings"),
+        }.get(request.blueprint, recovery)
     if request.endpoint == "appointments.calendar":
         recovery = ("appointments.calendar", "My Schedule")
+    if recovery[0] not in current_app.view_functions:
+        recovery = home
     return render_template("workspace_error.html", message=message, status=status, recovery=recovery), status, {
         "Cache-Control": "private, no-store", **(headers or {})}
 
@@ -241,7 +251,8 @@ def database_busy(error):
 @app.errorhandler(EngineIntegrationError)
 def application_error(error):
     app.logger.error("Application operation failed: %s", error)
-    return workspace_error_response("Application operation failed. Please try again shortly.", 503) or (f"Application operation failed: {error}", 503)
+    message = "Application operation failed. Please try again shortly."
+    return workspace_error_response(message, 503) or (message, 503)
 
 
 @app.errorhandler(SQLAlchemyError)

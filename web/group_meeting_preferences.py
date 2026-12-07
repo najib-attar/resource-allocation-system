@@ -8,6 +8,7 @@ from flask import Blueprint, redirect, render_template, request, url_for
 from sqlalchemy.exc import SQLAlchemyError
 
 from .calendar_service import expand_weekly, university_zone
+from .cdmcs_rehearsal import rehearsal_preference_state
 from .group_meeting_access import group_session
 from .persistence.database import DatabaseBusy
 from .persistence.models import GroupMeetingAvailability
@@ -188,6 +189,7 @@ def create_preferences_blueprint(fixture):
         saved = request.args.get("saved") if request.method == "GET" else None
         return render_template("group_meeting_preferences.html", zone=zone.key, weekdays=WEEKDAYS,
             first=first, last=last, soft=soft, hard=hard,
+            soft_state=rehearsal_preference_state(soft, first, last, zone),
             soft_windows=_display_windows(soft.values.document()["preferred_windows"] if soft.values else []),
             hard_windows=_display_windows(hard.windows if hard else []),
             error=error, saved=saved, attempted=request.form if status == 422 else None, action=action), status
