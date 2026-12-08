@@ -18,8 +18,10 @@ def main(args):
         web = Thread(target=server.serve_forever)
         web.start()
         try:
-            subprocess.run(["node", str(ROOT / "tests/cdmcs_faculty_browser.cjs"),
-                            f"http://127.0.0.1:{server.server_port}", str(directory), args.search_date],
+            script = "cdmcs_p4_browser.cjs" if args.p4_evidence else "cdmcs_faculty_browser.cjs"
+            evidence = [str(args.p4_evidence.resolve())] if args.p4_evidence else []
+            subprocess.run(["node", str(ROOT / "tests" / script),
+                            f"http://127.0.0.1:{server.server_port}", str(directory), args.search_date, *evidence],
                            cwd=ROOT, check=True, timeout=120)
         finally:
             server.shutdown()
@@ -34,5 +36,6 @@ if __name__ == "__main__":
     parser.add_argument("--engine-sha256", required=True)
     parser.add_argument("--backend", type=Path, required=True)
     parser.add_argument("--search-date", required=True)
+    parser.add_argument("--p4-evidence", type=Path)
     parser.set_defaults(enable_cdmcs=True, port=0)
     main(parser.parse_args())

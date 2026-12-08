@@ -83,6 +83,11 @@ class FacultyWorkflow:
         ], 200)
         with self.app.test_request_context():
             candidates = [(raw, _ticket().loads(raw)) for raw in TICKET.findall(response.data)]
+        if move:
+            assert b"Current flexible meeting" in response.data and b"Proposed replacement" in response.data
+            assert b"The current meeting stays in place" in response.data
+        else:
+            assert b"modeled cost" in response.data
         return next(raw.decode() for raw, option in candidates if bool(option["move"]) == move)
 
     def meet(self, actor, day, guests, *, cohosts=(), label, room="", move=False, flexible=False):
@@ -155,6 +160,8 @@ class FacultyWorkflow:
             assert (row.status, row.location_mode) == ("Confirmed", "online")
             meetings.append(path)
         self.get(admin, meetings[0], 403)
+        assert PREFIX.encode() not in self.get(admin, "/meetings/")
+        assert b"Upcoming confirmed meetings" in self.get(teacher, "/meetings/")
         assert meetings[0].encode() in self.get(teacher, "/notifications/")
         assert meetings[0].encode() in self.get(teacher, f"/calendar/?view=day&date={d1}")
         with self.database.transaction(read_only=True) as session:
@@ -192,6 +199,8 @@ class FacultyWorkflow:
         original = self.meet(a, d2, [b], label="flexible", flexible=True)
         original_time = self.row(original).start_at
         refusal = self.meet(a, d2, [b], label="refused", move=True)
+        assert b"Review relocation consent" in self.get(b, "/meetings/")
+        assert b"Review meeting request" in self.get(b, "/meetings/")
         self.post(b, refusal + "/response", {"revision": "1", "action": "refuse-move"})
         assert self.row(refusal).status == "Declined" and self.row(original).start_at == original_time
         moved = self.meet(a, d2, [b], label="accepted move", move=True)
@@ -203,6 +212,7 @@ class FacultyWorkflow:
 
         pending = self.recommendation(a, d3, [b], room="find")
         room_path = self.post(a, "/meetings/submit", {"ticket": pending, "purpose": PREFIX + "room"}, 303).location
+        assert b"Return after faculty approval" in self.get(a, room_path)
         self.post(staff, room_path + "/decision", {"revision": "1", "decision": "approve"})
         room_id = int(room_path.rsplit("/", 1)[-1])
         physical = self.meet(a, d3, [b], label="physical", room=str(room_id))
@@ -216,6 +226,7 @@ class FacultyWorkflow:
         assert room_ref.encode() in self.get(a, f"/rooms/{replacement}")
         approved = TICKET.findall(self.post(a, route, {**search, "roomId": str(replacement)}, 200).data)[0].decode()
         self.post(a, route + "/request", {"ticket": approved})
+        assert b"Review replacement proposal" in self.get(b, "/meetings/")
         assert self.row(physical).room_request_id == room_id
         with self.database.transaction(read_only=True) as session:
             proposal = session.scalar(select(GroupMeetingReschedule).where(

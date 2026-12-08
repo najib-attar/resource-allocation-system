@@ -82,6 +82,8 @@ def _rank(fixture, selection, payload, rows, *, earliest=None, target=None):
                      if target is not None else None)
         result.append({"start": start, "display": f"{start.astimezone(zone):%a %d %b, %H:%M} – {end.astimezone(zone):%H:%M}",
             "move": (target.id, target.revision, move_time.isoformat()) if target else None,
+            "original": (f"{target.start_at.astimezone(zone):%a %d %b, %H:%M} – "
+                         f"{target.end_at.astimezone(zone):%H:%M}") if target else None,
             "replacement": (f"{move_time.astimezone(zone):%a %d %b, %H:%M} – "
                 f"{(move_time + (target.end_at - target.start_at)).astimezone(zone):%H:%M}") if target else None,
             "rank": (row["total_cost"], row["fairness_max_burden"],

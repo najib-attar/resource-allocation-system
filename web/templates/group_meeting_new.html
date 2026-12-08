@@ -8,7 +8,7 @@
 {% macro options(rows, heading, section_id, conditional, room, find_room=false) %}
 <section class="ui-card booking-section" aria-labelledby="{{ section_id }}">
     <h2 id="{{ section_id }}">{{ heading }}</h2>
-    {% if conditional %}<p>Each option moves one online meeting after everyone affected approves its replacement time.</p>{% endif %}
+    {% if conditional %}<p>These times overlap an eligible flexible meeting. The current meeting stays in place until every required participant approves the new meeting, everyone affected consents to the move, and the application rechecks conflicts.</p>{% endif %}
     {% if find_room %}<p>Request faculty approval for your room and time. Once approved, attach the booking to send the meeting for participant approval.</p>{% endif %}
     {% if rows %}
     <form method="post" action="{{ url_for('group_meetings.create') }}" class="booking-form">
@@ -19,9 +19,9 @@
             <input type="radio" name="ticket" value="{{ item.ticket }}" required>
             <span class="meeting-choice-text">
                 <strong>{{ item.display }}</strong>
+                <span>Required calendars fit. {{ item.coverage }}% preferred-time coverage across this group meeting, {{ item.wait }} min after the first candidate, {{ '%+d'|format(item.gaps) }} same-day gaps, modeled cost {{ item.cost }} units.</span>
                 {% if item.candidate_room %}<span>{{ item.candidate_room.name }} · {{ item.candidate_room.building }} · {{ item.candidate_room.capacity }} seats</span>{% endif %}
-                {% if item.replacement %}<span>Replacement for the flexible meeting {{ item.replacement }}.</span>{% endif %}
-                <span>Required calendars fit. {{ item.coverage }}% preferred-time coverage across the group, {{ item.wait }} min after the first candidate, {{ '%+d'|format(item.gaps) }} calendar gaps, cost {{ item.cost }} units.</span>
+                {% if item.replacement %}<span>Current flexible meeting {{ item.original }}. Proposed replacement {{ item.replacement }}.</span>{% endif %}
             </span>
         </label>
         {% endfor %}
@@ -47,7 +47,19 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <fieldset class="ui-card booking-section">
                     <legend>Participants</legend>
-                    <p>You are a required organizer. Co-hosts and required guests approve the same revision. Optional invitees respond separately.</p>
+                    <p>Choose at least one required guest. You, your co-hosts and required guests are included in the calendar search. Optional invitees respond separately. The limit is eight people including you.</p>
+                    <div data-participant-controls hidden>
+                        <div class="booking-fields-row meeting-filter-fields">
+                            <label class="ui-field">Find a participant <input type="search" data-name-filter placeholder="Search by name"></label>
+                            <div class="ui-field"><label for="meeting-role-filter">Role</label>
+                                <select id="meeting-role-filter" data-role-filter><option value="">All roles</option></select></div>
+                            <div class="ui-field"><label for="meeting-unit-filter">Organization</label>
+                                <select id="meeting-unit-filter" data-unit-filter><option value="">All organizations</option></select></div>
+                        </div>
+                        <p role="status" data-participant-status></p>
+                        <p role="status" data-filter-status></p>
+                        <ul class="meeting-selection" data-participant-selection aria-label="Selected participants"></ul>
+                    </div>
                     <div class="participant-picker-grid">
                         {{ participant_picker('requiredIds', 'Required guests', people, form.requiredIds, true) }}
                         {{ participant_picker('cohostIds', 'Co-hosts', people, form.cohostIds, false) }}
@@ -57,14 +69,15 @@
                 <fieldset class="ui-card booking-section">
                     <legend>When</legend>
                     <div class="booking-fields-row">
-                        <label class="ui-field">First date <input name="fromDate" type="date" required min="{{ first }}" max="{{ last }}" value="{{ form.fromDate }}"></label>
-                        <label class="ui-field">Last date <input name="untilDate" type="date" required min="{{ first }}" max="{{ last }}" value="{{ form.untilDate }}"></label>
+                        <label class="ui-field">First date <input name="fromDate" type="date" required min="{{ first }}" max="{{ last }}" value="{{ form.fromDate }}"{% if max_dates %} aria-describedby="meeting-date-limit"{% endif %}></label>
+                        <label class="ui-field">Last date <input name="untilDate" type="date" required min="{{ first }}" max="{{ last }}" value="{{ form.untilDate }}"{% if max_dates %} aria-describedby="meeting-date-limit"{% endif %}></label>
                     </div>
                     <div class="booking-fields-row">
                         <label class="ui-field">Duration (minutes) <input name="duration" type="number" min="15" max="120" step="15" required value="{{ form.duration }}"></label>
-                        <label class="ui-field">Preferred start <input name="preferredStart" type="datetime-local" value="{{ form.preferredStart }}"></label>
+                        <label class="ui-field">Preferred start (optional) <input name="preferredStart" type="datetime-local" value="{{ form.preferredStart }}"></label>
                     </div>
                     <p>Times use {{ zone }}. Preferred start breaks ties among equal-cost, equal-burden options.</p>
+                    {% if max_dates %}<p id="meeting-date-limit">Choose up to {{ max_dates }} consecutive dates within the meeting period.</p>{% endif %}
                 </fieldset>
                 <fieldset class="ui-card booking-section">
                     <legend>Where</legend>
@@ -84,11 +97,15 @@
                     {% endfor %}
                     </fieldset>
                 </fieldset>
-                {% if max_dates %}<p>Choose up to {{ max_dates }} consecutive dates within the meeting period.</p>{% endif %}
                 <div class="booking-submit"><button class="ui-button ui-button--primary" type="submit">Find times</button></div>
             </form>
             {% if result %}
             <p>Meeting shape {{ result.relationship }}</p>
+            {% if result.direct or result.moves %}
+            <details><summary>How to read the recommendations</summary>
+                <p>Waiting time is measured from the first candidate. Preferred-time coverage is the share of required participants' meeting minutes in the preferred tier. A positive gap change adds gaps between same-day commitments. Modeled cost is a ranking score measured in units.</p>
+            </details>
+            {% endif %}
             {% if result.direct or result.moves %}{% include "components/_rehearsal_preference_policy.html" %}{% endif %}
             {{ options(result.direct, 'Direct options', 'direct-options', false, result.room, form.findRoom) }}
             {% if not result.room and not form.findRoom %}{{ options(result.moves, 'Options requiring one move', 'move-options', true, none) }}{% endif %}
@@ -96,11 +113,12 @@
         </div>
         <aside class="booking-guide">
             <div class="ui-card"><h2>Plan your availability</h2>
-                <p>Hard windows gate eligibility. Preferred hours and gaps only change rank. Already confirmed appointments and teaching remain protected.</p>
+                <p>Published availability determines which times are possible. Preferred hours and gaps affect the order of suggestions. Confirmed appointments and teaching remain protected.</p>
                 <p><a href="{{ url_for('group_meeting_preferences.index') }}">Scheduling preferences</a></p>
                 <p><a href="{{ url_for('group_meetings.index') }}">Your group meetings</a></p>
             </div>
         </aside>
     </div>
 </div>
+<script defer src="{{ url_for('static', filename='group-meeting-picker.js') }}"></script>
 {% endblock %}

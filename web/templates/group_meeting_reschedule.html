@@ -19,7 +19,9 @@
         <p>Use a separate approved booking of the same duration for these participants and facilities. The replacement releases any preceding booking created for this group. An independently booked room remains on its own reservation.</p>
         {% if booking %}
         <p><a href="{{ url_for('rooms.detail', request_id=booking.id) }}">Replacement room request</a> · {{ booking.status }}</p>
-        <p>Once the room is approved, choose it below and search again to send the replacement for participant approval.</p>
+        {% if booking.status == 'Confirmed' %}<p>The room is approved. Find replacement times with this booking selected, then send a proposal to participants.</p>
+        {% elif booking.status == 'Pending Faculty Approval' %}<p>Wait for faculty approval. The current meeting stays in place.</p>
+        {% else %}<p>This booking cannot be used. Find another room and time to continue.</p>{% endif %}
         {% endif %}
         {% endif %}
         <form method="post" action="{{ url_for('group_meeting_reschedule.detail', meeting_id=meeting.id, booking=booking.id if booking else none) }}">
@@ -60,7 +62,7 @@
                     <span class="meeting-choice-text">
                         <strong>{{ option.display }}</strong>
                         {% if option.candidate_room %}<span>{{ option.candidate_room.name }} · {{ option.candidate_room.building }} · {{ option.candidate_room.capacity }} seats</span>{% endif %}
-                        <span>{{ option.coverage }}% preferred-time coverage, {{ option.wait }} min after the first option, {{ '%+d'|format(option.gaps) }} calendar gaps.</span>
+                        <span>{{ option.coverage }}% preferred-time coverage, {{ option.wait }} min after the first candidate, {{ '%+d'|format(option.gaps) }} same-day gaps, modeled cost {{ option.cost }} units.</span>
                     </span>
                 </label>
                 {% endfor %}
@@ -79,7 +81,7 @@
         {% if current %}
         <p>{{ votes|selectattr('decision', 'equalto', 'Approved')|list|length }} of {{ votes|length }} required approvals recorded. The current meeting remains in place.</p>
         {% else %}
-        <p>This proposal expired or the original meeting changed.</p>
+        <p>This proposal is no longer current. Review the current meeting before requesting another replacement.</p>
         {% endif %}
         <ul>
             {% for vote in votes %}

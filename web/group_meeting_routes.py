@@ -18,11 +18,13 @@ from .engine_gateway import EngineGateway, EngineIntegrationError
 from .group_meeting_access import ensure_search_current, group_session
 from .group_meeting_planning import plan
 from .group_meeting_rooms import meeting_room_choices, meeting_room_features
+from .group_meeting_reschedule import current_proposal
 from .group_meeting_service import (
     ACTIVE, PENDING, MeetingError, cancel, check_pending_relocation, consents_for, decide, revise, submit, visible_meeting,
 )
 from .persistence.database import DatabaseBusy
-from .persistence.models import GroupMeeting, GroupMeetingEvent, GroupMeetingParticipant, Resource, StudentRoomRequest
+from .persistence.models import (GroupMeeting, GroupMeetingConsent, GroupMeetingEvent, GroupMeetingParticipant,
+    GroupMeetingReschedule, GroupMeetingRescheduleDecision, OrganizationUnit, Resource, StudentRoomRequest, User)
 from .persistence.repository import state_row
 from .room_request_service import RoomRequestService
 
@@ -87,10 +89,39 @@ def _register_group_meeting_routes(app, fixture):
     @blueprint.get("/")
     def index():
         with group_session(fixture) as (db, actor, _):
-            meetings = db.execute(select(GroupMeeting, GroupMeetingParticipant)
-                .join(GroupMeetingParticipant).where(GroupMeetingParticipant.user_id == actor)
+            scoped = select(GroupMeeting, GroupMeetingParticipant).join(GroupMeetingParticipant).where(
+                GroupMeetingParticipant.user_id == actor)
+            meetings = db.execute(scoped
                 .order_by(GroupMeeting.start_at.desc(), GroupMeeting.id.desc()).limit(100)).all()
-            return render_template("group_meeting_list.html", meetings=meetings)
+            now = datetime.now(timezone.utc)
+            upcoming = db.execute(scoped.where(GroupMeeting.status.in_(ACTIVE), GroupMeeting.start_at > now)
+                .order_by(GroupMeeting.start_at, GroupMeeting.id)).all()
+            actions, confirmed = [], []
+            active_ids = [meeting.id for meeting, _ in upcoming]
+            consents = set(db.execute(select(GroupMeetingConsent.meeting_id, GroupMeetingConsent.revision)
+                .where(GroupMeetingConsent.meeting_id.in_(active_ids), GroupMeetingConsent.user_id == actor,
+                       GroupMeetingConsent.decision == "Pending")).tuples())
+            replacements = {proposal.meeting_id: proposal for proposal in db.scalars(
+                select(GroupMeetingReschedule).join(GroupMeetingRescheduleDecision).where(
+                    GroupMeetingReschedule.meeting_id.in_(active_ids), GroupMeetingReschedule.status == PENDING,
+                    GroupMeetingRescheduleDecision.user_id == actor, GroupMeetingRescheduleDecision.decision == "Pending"))}
+            for meeting, membership in upcoming:
+                detail = url_for("group_meetings.detail", meeting_id=meeting.id)
+                if membership.side == "optional" and membership.decision == "Invited":
+                    actions.append((meeting, "Respond to invitation", detail))
+                if meeting.status == PENDING:
+                    if membership.side != "optional" and membership.decision == "Pending":
+                        actions.append((meeting, "Review meeting request", detail))
+                    if (meeting.id, meeting.revision) in consents:
+                        actions.append((meeting, "Review relocation consent", detail))
+                    continue
+                if membership.side != "optional" or membership.decision == "Accepted":
+                    confirmed.append(meeting)
+                proposal = replacements.get(meeting.id)
+                if proposal and current_proposal(meeting, proposal):
+                    actions.append((meeting, "Review replacement proposal",
+                        url_for("group_meeting_reschedule.detail", meeting_id=meeting.id)))
+            return render_template("group_meeting_list.html", meetings=meetings, actions=actions, confirmed=confirmed)
 
     @blueprint.route("/new", methods=["GET", "POST"])
     def new():
@@ -104,7 +135,10 @@ def _register_group_meeting_routes(app, fixture):
                 "findRoom": False, "features": []}
         result = None
         with group_session(fixture) as (db, actor, roster):
-            people = sorted((person for uid, person in roster.items() if uid != actor), key=lambda value: value["name"])
+            units = dict(db.execute(select(User.id, OrganizationUnit.name).join(
+                OrganizationUnit, OrganizationUnit.id == User.primary_unit_id).where(User.id.in_(roster))).all())
+            people = sorted(({**person, "unit": units.get(uid, "")} for uid, person in roster.items() if uid != actor),
+                            key=lambda value: value["name"].casefold())
             attached = set(db.scalars(select(GroupMeeting.room_request_id).where(GroupMeeting.organizer_id == actor,
                 GroupMeeting.room_request_id.is_not(None), GroupMeeting.status.in_(ACTIVE))))
             rooms = [item for item in meeting_room_choices(db, actor) if item.request_id not in attached]

@@ -39,6 +39,13 @@
 .ui-required { color: var(--ui-primary); }
 .booking-fields-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 20px; }
 .booking-prototype .participant-picker-grid { margin: 20px 0 0; gap: 16px; }
+.booking-prototype .picker-option[hidden], .booking-prototype [data-no-participants][hidden] { display: none; }
+.booking-prototype .picker-option:has(input:disabled) { color: var(--muted); }
+.booking-prototype .meeting-selection { display: flex; flex-wrap: wrap; gap: 8px 16px; padding-inline-start: 0; list-style: none; }
+.booking-prototype .meeting-selection .button-secondary { margin-inline-start: 4px; }
+@media (min-width: 1080px) {
+    .campus-service .booking-prototype .meeting-filter-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .booking-prototype .participant-picker { border-radius: 6px; border-color: var(--ui-control-line); }
 .booking-prototype .participant-picker summary { font-size: 13px; font-weight: 400; padding: 13px 10px; color: var(--ui-ink); }
 .booking-prototype .picker-count { font-size: 10px; }

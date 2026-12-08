@@ -12,7 +12,7 @@
         <h2 id="arrangement">Arrangement</h2>
         <p>{{ meeting.start_at|university_time }} – {{ meeting.end_at|university_time }}</p>
         <p>{{ meeting.location_mode|capitalize }}{% if meeting.room_request_id %} · Approved room booking #{{ meeting.room_request_id }}{% endif %}</p>
-        {% if room_name %}<p>{{ room_name }}</p>{% endif %}
+        {% if room_name %}<p>{{ room_name }}{% if actor == meeting.organizer_id %} · <a href="{{ url_for('rooms.detail', request_id=meeting.room_request_id) }}">Open room booking</a>{% endif %}</p>{% endif %}
         {% if meeting.status == 'Confirmed' %}
         <p><a href="{{ url_for('group_meeting_reschedule.detail', meeting_id=meeting.id) }}">Rescheduling and replacement approvals</a></p>
         {% endif %}
@@ -25,6 +25,7 @@
                 <p>Current meeting <a href="{{ url_for('group_meetings.detail', meeting_id=relocation.id) }}">{{ relocation.purpose }}</a> · {{ relocation.start|university_time }} – {{ relocation.end|university_time }}</p>
                 <p>Replacement time {{ meeting.move_start_at|university_time }} – {{ relocation.replacement_end|university_time }}</p>
                 <p>{{ responses|selectattr('decision', 'equalto', 'Approved')|list|length }} of {{ responses|length }} affected people consented.</p>
+                <p>The current meeting stays in place until every affected person consents, all required participants approve, and both times pass conflict checks.</p>
             {% elif consent %}
                 <p>The original meeting or its availability changed. Ask the organizer to search again, or refuse this relocation.</p>
             {% elif affected and meeting.status == 'Confirmed' %}
@@ -71,6 +72,9 @@
     </section>
     <section class="panel" aria-labelledby="attendance">
         <h2 id="attendance">Participants and approvals</h2>
+        {% if meeting.status == 'Pending Approval' %}
+        <p>{{ members|rejectattr('side', 'equalto', 'optional')|selectattr('decision', 'equalto', 'Pending')|list|length }} required participant approvals remaining. Optional invitations are separate.</p>
+        {% endif %}
         <ul>{% for person in members %}
             <li>{{ roster[person.user_id].name if person.user_id in roster else 'Unavailable participant' }} ·
                 {{ 'Organizer' if person.user_id == meeting.organizer_id else 'Co-host' if person.side == 'host' else 'Required guest' if person.side == 'guest' else 'Optional invitee' }} ·

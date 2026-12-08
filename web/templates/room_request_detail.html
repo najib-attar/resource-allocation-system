@@ -7,7 +7,14 @@
 {% block service_intro %}{{ item.roomName }} &middot; {{ item.facultyName }}{% endblock %}
 {% block service_actions %}<a class="service-button" href="{{ url_for('rooms.index') }}">All room requests</a>{% endblock %}
 {% block service_content %}<section class="panel"><p class="eyebrow">{{ item.category }} &middot; Revision {{ item.revision }}</p><h2>Reservation and faculty review</h2>{{ status('Waiting list: ' ~ waiting.status if waiting_active else (item.recurrence.summary if item.recurrence else item.status)) }}<p>{{ item.roomName }} ({{ item.roomType }}) &middot; {{ item.building }} &middot; {{ item.facultyName }}</p><p>{{ item.start|university_time }} &ndash; {{ item.end|university_time }} &middot; {{ zone }}</p><div class="service-metrics"><div><span>Total attendees</span><strong>{{ item.count }}</strong></div><div><span>Room capacity</span><strong>{{ item.capacity }}</strong></div><div><span>Revision</span><strong>{{ item.revision }}</strong></div></div><p>Required facilities: {{ item.features|join(', ') or 'None' }}</p><p>Organizer: {{ item.organizerName|person_name }} &middot; Assigned faculty approver: {{ item.approverName|person_name }}</p><p>{{ item.description }}</p>{% if item.club %}<p>Declared club affiliation: {{ item.club }}. Membership has not been verified.</p>{% endif %}<p role="status">{{ item.explanation }}</p><p class="student-card-note">Only Confirmed reserves this exact room and interval. Professor invitations are optional attendance, not a veto or an exclusive personal reservation.</p>
-{% if item.groupRoom %}<p>This faculty decision covers the room and time for the submitted group. Participant approvals are collected through Group meetings.</p>
+{% if item.groupRoom %}<p>Faculty reviews the room and time. Required participants approve the meeting separately in Group meetings.</p>
+{% if item.organizerId == g.principal.user_id and group_meetings_enabled %}
+{% if item.status == 'Pending Faculty Approval' %}
+<p>Return after faculty approval to use this booking{% if item.replacementRoom %} for your replacement proposal. The existing meeting stays in place{% endif %}.</p>
+{% elif item.status in ['Rejected', 'Needs Revision', 'Cancelled'] %}
+<p>This room cannot be used for the group meeting. Open <a href="{{ url_for('group_meetings.index') }}">Group meetings</a> to find another arrangement.</p>
+{% endif %}
+{% endif %}
 {% if item.status == 'Confirmed' and item.organizerId == g.principal.user_id and group_meetings_enabled %}
 {% if item.groupMeetingId %}
 <p><a class="button-secondary" href="{{ url_for('group_meetings.detail', meeting_id=item.groupMeetingId) }}">View linked group meeting</a></p>
