@@ -1,0 +1,45 @@
+{
+  "main_seed_start": 760061000,
+  "smoke_seed_start": 760062000,
+  "scale_seed_start": 760063000,
+  "order_seed": 760064000,
+  "anchor_monday": "2026-11-16",
+  "zone": "Europe/Istanbul",
+  "horizon_minutes": 2880,
+  "duration_minutes": 30,
+  "shape_party_sizes": {
+    "1:1": [[1, 1], [1, 1], [1, 1], [1, 1]],
+    "1:N": [[1, 2], [1, 3], [1, 5], [1, 7]],
+    "N:1": [[2, 1], [3, 1], [5, 1], [7, 1]],
+    "N:N": [[2, 2], [2, 3], [3, 3], [4, 4]]
+  },
+  "occupancy_events_per_person": {"low": 3, "medium": 8, "high": 14},
+  "regimes": ["direct", "move_required", "move_optional", "infeasible"],
+  "public_replicate": 3,
+  "public_sha256": "cd32c1628bca856d70609f79b98afbe589884c9e6f4049bda9b36a3f845cc0b5",
+  "policy": {
+    "preferred_rate": 1,
+    "outside_window_rate": 2,
+    "outside_day_rate": 4,
+    "gap_weight": 1,
+    "nearby_limit": 120,
+    "exception_fee": 0,
+    "move_fixed_cost": 25,
+    "move_participant_cost": 50,
+    "delay_per_day": 10
+  },
+  "scale": {
+    "participants": [2, 4, 6, 8],
+    "candidate_counts": [16, 64, 128, 256],
+    "occupancies": ["low", "high"],
+    "modes": ["direct", "one_move"],
+    "warmups": 1,
+    "repeats": 8,
+    "directory_sizes": [7, 220],
+    "directory_selected": 6,
+    "directory_warmups": 5,
+    "directory_repeats": 40
+  },
+  "native_sha256": "3cccc1c373393c8fc4acf0f36d9e80edc787a613b27cf8143bd7a0884be55b5f",
+  "timing_sha256": "262785281874202bc1203cd92cdd0df32816232382fec5c492342e50dfd5e861"
+}

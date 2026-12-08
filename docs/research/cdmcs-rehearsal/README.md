@@ -9,6 +9,8 @@ remain available. [Architecture, role matrix and diagrams](group-meeting-archite
 
 [Software evaluation, traceability and reproduction commands](software-evaluation.md)
 
+[Scientific evaluation of baselines, fairness and scalability](scientific-evaluation.md)
+
 The [weight evaluation](weight-analysis.md) compares all 18 configurations
 on common metrics. Use rates 1/2/4, gap weight 1, a 120-minute hard cutoff,
 delay 10 per local day, and relocation costs of 25 fixed plus 50 per affected
