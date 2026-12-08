@@ -211,7 +211,11 @@ def itu_inputs(directory=DATA, seed=42):
 
 
 def seed_itu_demo(database, directory=DATA, seed=42):
-    snapshot, units, accounts, admin, manifest = itu_inputs(directory, seed)
+    return seed_itu_snapshot(database, itu_inputs(directory, seed), seed=seed)
+
+
+def seed_itu_snapshot(database, inputs, *, seed, room_approver=None):
+    snapshot, units, accounts, admin, manifest = inputs
     period = manifest["academicPeriod"]
     starts, ends = date.fromisoformat(period["startDate"]), date.fromisoformat(period["endDate"])
     excluded = period["recessDates"]
@@ -245,7 +249,7 @@ def seed_itu_demo(database, directory=DATA, seed=42):
         state_row(session, True).calendar_revision += 1
 
     rooms = RoomRequestService(database, EngineGateway(ROOT))
-    rooms.configure_approver(admin, faculty_id, admin)
+    rooms.configure_approver(admin, faculty_id, room_approver if room_approver is not None else admin)
     equipment = seed_equipment_demo(database, admin, seed=seed)
     summary = dict(seed=seed, counts={key: len(snapshot[key]) for key in ("users", "spaces", "requests", "busySlots")},
                    accounts=accounts, equipment=equipment, officeHours="simulated")

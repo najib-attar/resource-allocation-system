@@ -244,6 +244,72 @@ $profile = '.\build\local-demos\itu-bbf-fall-2026'
 
 [Official academic calendar](https://www.takvim.sis.itu.edu.tr/AkademikTakvim/TR/akademik-takvim/AkademikTakvimTablo.php) · [ITU OBS course schedules](https://obs.itu.edu.tr/public/DersProgram)
 
+## Persistent fictional faculty meetings
+
+The dedicated faculty launcher opens the regular Campus Space workspaces and
+adds **Group meetings** for fictional Student, Instructor, Research Assistant,
+Staff, and Administrator accounts. It uses its own local PostgreSQL cluster
+and leaves the existing ITU demo separate. The disposable research rehearsal
+has its own launcher.
+
+Supply Python with the application dependencies, PostgreSQL tools, the
+verified regular scheduler, and the pinned native CDMCS executable. Point the
+first command at the approved local directory containing the ITU roster,
+schedule, resources, Fall 2026 course archive, and both room schedules. The
+launcher checks all six hashes before importing. It masks the public roster's
+identities and creates independent fictional sign-ins.
+
+```powershell
+$profile = 'faculty-fall-2026'
+$pg = 'C:\path\to\pgsql\bin'
+$inputs = 'C:\path\to\approved\data\itu_demo'
+$native = 'C:\path\to\cdmcs_i1.exe'
+$nativeSha = '3cccc1c373393c8fc4acf0f36d9e80edc787a613b27cf8143bd7a0884be55b5f'
+python scripts/run_cdmcs_faculty.py --profile $profile --postgres-bin $pg initialize --academic-inputs $inputs --engine $native --engine-sha256 $nativeSha
+python scripts/run_cdmcs_faculty.py --profile $profile --postgres-bin $pg serve --enable-cdmcs --engine $native --engine-sha256 $nativeSha
+```
+
+Open `http://127.0.0.1:55547`. Retrieve the fictional login for the desired role
+from `faculty-profile.json` and `fictional-logins.json` under the protected
+`build/cdmcs-faculty-profiles/<profile>` directory. Keep the database,
+configuration, credentials, and backups local. Use Ctrl+C in the launcher
+console to shut down the web app and its owned PostgreSQL process. Run the
+same serve command to restart without reseeding. An incomplete initialization
+stays on disk for inspection. Choose a new profile name for a fresh attempt.
+Serving a stale schema is rejected. Treat migrations as a separate,
+reviewed maintenance operation.
+
+While the server is stopped, create a named custom-format backup.
+
+```powershell
+python scripts/run_cdmcs_faculty.py --profile $profile --postgres-bin $pg backup --name before-review
+```
+
+Restore backups only into newly provisioned isolated infrastructure for
+verification. The launcher binds the live profile to its original cluster,
+so a restored copy has a different ownership identity.
+
+The academic calendar uses 28 September through 31 December 2026 in
+Europe/Istanbul, including the published recess. The launcher keeps the
+course, classroom, and enrollment timetable on those dates. Search for future
+dates within the term, up to three consecutive dates per search. After the
+term ends, its history remains viewable. A later term needs new approved
+academic inputs.
+
+The demonstration publishes weekday meeting availability from 09:00 to 17:00.
+Teaching, enrollment, existing appointments, room occupancy, and private
+blocks still constrain feasibility. Initial soft preferences use weekday
+10:00–16:00 or 11:00–16:00 windows, depending on fictional account number,
+and a 15-minute desired break. The settings page identifies the initialized
+revision. Each person may edit their own settings. Relocation starts disabled
+and requires explicit opt-in plus affected participants' consent for each move.
+These hours and preferences are synthetic demonstration inputs.
+
+This profile is for loopback use. Deployment work still includes active
+native child cleanup after abrupt Linux worker termination, Linux resource and
+admission verification, cloud database timeout compatibility, and HTTPS
+and deployment security.
+
 ## Research Assistant workspace
 
 A freshly seeded fictional profile prints an `assistant1` sign-in. Sign in

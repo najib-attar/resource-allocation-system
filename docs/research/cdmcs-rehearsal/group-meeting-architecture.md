@@ -165,33 +165,38 @@ own lifecycle. Empty pilot additions can be downgraded. With pilot history,
 the migration guards refuse loss of proposal and scoped booking records.
 
 Revision `0051i` protects decisions attached to resolved replacement
-proposals from mutation. It governs the synthetic pilot. A regular profile
-at `0051h` can still use the regular launcher and calendar. Confirmed group
+proposals from mutation. It governs the synthetic pilot. The current launcher
+requires the repository's schema head. Confirmed group
 holds stay part of conflict checks if the pilot interface is disabled.
 
-### Proposed persistent synthetic profile
+### Persistent fictional faculty profile
 
-The current native launcher creates a fresh synthetic fixture. A persistent
-deployment would require a separate launcher and operator approval.
+The [dedicated faculty launcher](../../demo-walkthrough.md#persistent-fictional-faculty-meetings)
+verifies the six local academic files before provisioning a separate cluster.
+The existing ITU database is independent of this workflow. Fictional teaching
+identities are resolved against the public roster in memory. The provisioned
+catalog retains section IDs, teaching and room intervals, and academic dates.
+Unmapped instructors remain unresolved in the catalog.
 
-1. Export the approved public academic reference fields from the imported
-   İTÜ dataset in a read-only transaction. Include term and teaching dates,
-   course and section labels, meeting intervals and room identifiers.
-   Review and hash the export. Create new teaching and enrollment links
-   using fictional identities. Transfer public reference fields only.
-2. Initialize and migrate a new owned PostgreSQL cluster on loopback with a
-   separate data directory, port, database credentials and session secret.
-   Seed the reviewed export and fictional accounts once. Keep its manifest,
-   logs, credentials and backups outside Git.
-3. Require an explicit synthetic-profile selection and opt-in on launch.
-   Validate the profile marker, database identity and data directory, schema
-   head, exact roster of two to eight fictional accounts and native executable
-   checksum before registering rehearsal routes. Ensure regular conflict checks honor
-   confirmed group holds when the pilot is off.
-4. Verify rejection of the existing regular profile, an unapproved roster
-   and an external listener. Exercise booking conflicts, relocation
-   consent, calendar synchronization and a restart on the new profile.
-   Activate only after reviewing those results.
+Initialization publishes a completion manifest last. Its digest is anchored
+in a PostgreSQL database comment, alongside the persisted cluster system
+identifier in the manifest. Activation checks the manifest, current process
+and data directory, loopback endpoint, schema head, academic import hashes,
+full roster mapping, and native executable digest. The profile's stable
+database identity and session secret survive orderly restarts. The regular
+application and generalized routes share one verified database binding.
+Meeting participation is still limited to eight people. The standalone
+rehearsal keeps its own runtime and registration.
+
+Search admission uses a fresh PostgreSQL connection and a transaction
+advisory lock. The connection disables idle-in-transaction and transaction-wide
+timeouts while holding the lease, with a bounded SQL statement timeout. It
+verifies the same backend owns the lock before each native invocation and
+before releasing results. If the server drops the lease during an invocation,
+that invocation can continue up to its process budget. Its response is
+discarded once the loss is observed. A second worker may acquire admission
+in that interval. Cloud database compatibility and Linux verification remain
+deployment blockers.
 
 ## Confirmation and relocation
 

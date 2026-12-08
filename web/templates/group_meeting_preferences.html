@@ -53,8 +53,11 @@
   <div class="service-split">
     <section class="panel" aria-labelledby="meeting-preferences">
       <h2 id="meeting-preferences">Preferred schedule</h2>
+      {% if seeded_soft %}
+      <p>The demonstration initialized these fictional preferences. Saving changes creates your own preference revision.</p>
+      {% endif %}
       {% if soft_state == 'applicable' %}
-      {% if soft_bounds %}<p>Your saved preferences can apply when their effective dates cover the calculation period.</p>
+      {% if soft_bounds %}<p>{{ 'These preferences' if seeded_soft else 'Your saved preferences' }} can apply when their effective dates cover the calculation period.</p>
       {% else %}
       <p>Your saved preferences apply to this rehearsal.</p>
       {% endif %}
@@ -101,6 +104,7 @@
     </section>
     <section class="panel" aria-labelledby="meeting-availability">
       <h2 id="meeting-availability">Meeting availability</h2>
+      {% if seeded_hard %}<p>The demonstration published these weekday hours. Review them before using this account for a meeting.</p>{% endif %}
       <p>When you are a required participant, new proposals must use these hours. Leave both times blank to withhold availability on that day. Confirmed commitments, teaching and private calendar blocks still take priority.</p>
       {% set submitted = attempted if action == 'availability' else none %}
       <form method="post">

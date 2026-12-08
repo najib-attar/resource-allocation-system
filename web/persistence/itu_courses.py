@@ -131,7 +131,7 @@ def _retire_old_course_projections(session, term, resources):
     return dict(personalSlots=len(bound), roomHolds=holds)
 
 
-def install_itu_courses(database, directory=DATA, seed=42):
+def install_itu_courses(database, directory=DATA, seed=42, *, fictional_teachers=None):
     schedule = load_itu_schedule(directory)
     period = schedule["academicPeriod"]
     attachment = directory / COURSE_SEED
@@ -161,7 +161,11 @@ def install_itu_courses(database, directory=DATA, seed=42):
         staff = [dict(id=identifier, name=name) for identifier, name in session.execute(
             select(User.id, User.name).join(Role, User.primary_role_id == Role.id)
             .where(Role.name.in_(("Instructor", "TeachingAssistant"))))]
-        parsed = course_inputs(attachment, staff, {code: room.id for code, room in rooms.items()}, supplemental)
+        display_names = {row["id"]: row["name"] for row in staff}
+        if fictional_teachers is not None and display_names.keys() != {row["id"] for row in fictional_teachers}:
+            raise ValueError("The fictional teaching directory does not match the approved reference mapping.")
+        parsed = course_inputs(attachment, staff if fictional_teachers is None else fictional_teachers,
+                               {code: room.id for code, room in rooms.items()}, supplemental)
         if parsed["sourceSha256"] != source_hash or (supplemental and hashlib.sha256(
                 supplemental.read_bytes()).hexdigest() != supplemental_hash):
             raise ValueError("A source file changed during import. Retry with stable input files.")
@@ -176,20 +180,25 @@ def install_itu_courses(database, directory=DATA, seed=42):
                 course = courses[code] = Course(code=code, title=row["course_name"])
                 session.add(course)
                 session.flush()
+            published = row["published_schedule"]
+            if fictional_teachers is not None:
+                published = {key: value for key, value in published.items() if key != "instructor"}
             section = CourseSection(course_id=course.id, academic_period_id=term.id, crn=crn,
                 published_title=row["course_name"], branch=row["branch"], academic_level=row["academic_level"],
                 instruction_method=row["instruction_method"] or "", quota=row["quota"],
                 source_kind="archive" if row["source_kind"] == "archive" else "obs", source_url=row["source_url"],
                 publication_status="scheduled" if row["sessions"] else "unpublished",
-                published_schedule=row["published_schedule"], excluded_dates=period["recessDates"])
+                published_schedule=published, excluded_dates=period["recessDates"])
             session.add(section)
             session.flush()
             persisted[crn] = section.id
             for ordinal, person in enumerate(row["instructors"], 1):
+                name = person["name"] if fictional_teachers is None else display_names.get(
+                    person["user_id"], "Unmapped instructor")
                 session.add(TeachingAssignment(section_id=section.id, ordinal=ordinal,
-                    published_name=person["name"], user_id=person["user_id"]))
+                    published_name=name, user_id=person["user_id"]))
                 if person["user_id"] is None:
-                    unresolved_names[person["name"]] += 1
+                    unresolved_names[name] += 1
             for slot in row["sessions"]:
                 session.add(CourseSession(section_id=section.id, ordinal=slot["ordinal"],
                     resource_id=slot["resource_id"], building_code=slot["building"], room_code=slot["room"],
@@ -217,7 +226,7 @@ def install_itu_courses(database, directory=DATA, seed=42):
             weeklySessions=sum(len(row["sessions"]) for row in sections), supplementalSections=parsed["supplementalCount"],
             unresolvedTeachers=dict(unresolved_names), enrollment=students, retiredProjections=retired,
             quotaDiscrepancies=mismatches, supplementalConflicts=parsed["supplementalConflicts"],
-            instructorAliases=parsed.get("instructorAliases", {}),
+            instructorAliases=parsed.get("instructorAliases", {}) if fictional_teachers is None else {},
             resourceCount=session.scalar(select(func.count()).select_from(Resource)),
             addedClassrooms={code: dict(id=rooms[code].id, capacity=seats, provisional=not enabled)
                              for code, (seats, enabled) in ADDITIONAL_ROOMS.items()})

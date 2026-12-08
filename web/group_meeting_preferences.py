@@ -9,7 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from .calendar_service import expand_weekly, university_zone
 from .cdmcs_rehearsal import rehearsal_preference_state
-from .cdmcs_runtime import SEARCH_CONTEXT_DAYS, bounded_search
+from .cdmcs_runtime import SEARCH_CONTEXT_DAYS, MeetingMode, bounded_search
 from .group_meeting_access import group_session
 from .persistence.database import DatabaseBusy
 from .persistence.models import GroupMeetingAvailability
@@ -204,12 +204,14 @@ def create_preferences_blueprint(fixture):
             soft_dates = ((soft.values.first, soft.values.last) if soft.values
                           else (soft_bounds[0], min(soft_bounds[1], first + timedelta(days=SEARCH_CONTEXT_DAYS))))
         saved = request.args.get("saved") if request.method == "GET" else None
+        seeded = getattr(fixture, "mode", None) is MeetingMode.FACULTY_LOCAL
         return render_template("group_meeting_preferences.html", zone=zone.key, weekdays=WEEKDAYS,
             first=first, last=last, soft=soft, hard=hard,
             soft_state=rehearsal_preference_state(soft, *soft_dates, zone), soft_bounds=soft_bounds,
             soft_dates=soft_dates, context_days=SEARCH_CONTEXT_DAYS,
             soft_windows=_display_windows(soft.values.document()["preferred_windows"] if soft.values else []),
             hard_windows=_display_windows(hard.windows if hard else []),
+            seeded_soft=seeded and soft.revision == 1, seeded_hard=seeded and hard is not None and hard.revision == 1,
             error=error, saved=saved, attempted=request.form if status == 422 else None, action=action), status
 
     @blueprint.after_request

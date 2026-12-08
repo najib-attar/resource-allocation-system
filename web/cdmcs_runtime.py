@@ -1,4 +1,4 @@
-"""Activation for owned disposable CDMCS databases. Persistent deployment is disabled."""
+"""Activation and native admission for owned local synthetic CDMCS databases."""
 
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -38,6 +38,10 @@ _ADMISSION_EXTENSION = "cdmcs_search_admission"
 # Advisory lock space is local to a PostgreSQL database. Use the two-key
 # namespace, separate from the application's other advisory locks.
 _TRY_ADMISSION = text("SELECT pg_try_advisory_xact_lock(1128553795, 1)")
+_HAS_ADMISSION = text("""SELECT EXISTS (
+    SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()
+    AND classid = 1128553795 AND objid = 1 AND objsubid = 2 AND granted
+)""")
 
 
 class SearchBusy(RuntimeError):
@@ -45,9 +49,12 @@ class SearchBusy(RuntimeError):
 
 
 def native_timeout():
-    deadline = _deadline.get()
-    if deadline is None:
+    budget = _deadline.get()
+    if budget is None:
         return NATIVE_TIMEOUT
+    deadline, verify = budget
+    if verify is not None:
+        verify()
     remaining = deadline - monotonic()
     if remaining <= 0:
         raise ProcessFailure("SEARCH_TIMEOUT")
@@ -64,9 +71,9 @@ def search_admission(fixture, busy_message="Another search is running. Retry sho
     elif current_app.testing:
         lease = _local_admission(fixture, busy_message)
     else:
-        raise DatabaseConfigurationError("Search requires a verified disposable runtime.")
-    with lease:
-        token = _deadline.set(monotonic() + SEARCH_TIMEOUT)
+        raise DatabaseConfigurationError("Search requires a verified synthetic runtime.")
+    with lease as verify:
+        token = _deadline.set((monotonic() + SEARCH_TIMEOUT, verify))
         try:
             yield
             native_timeout()
@@ -88,10 +95,11 @@ def _local_admission(fixture, busy_message):
 class MeetingMode(Enum):
     REHEARSAL = "rehearsal"
     FACULTY_TEST = "faculty_test"
+    FACULTY_LOCAL = "faculty_local"
 
 
 def bounded_search(fixture):
-    return getattr(fixture, "mode", None) is MeetingMode.FACULTY_TEST
+    return getattr(fixture, "mode", None) in (MeetingMode.FACULTY_TEST, MeetingMode.FACULTY_LOCAL)
 
 
 @dataclass(frozen=True, repr=False)
@@ -140,13 +148,20 @@ def bind_meeting_runtime(app, runtime, ownership):
     from alembic.script import ScriptDirectory
     from .group_meeting_routes import _register_group_meeting_routes
 
-    if (type(runtime) is not MeetingRuntime or type(ownership) is not DisposableOwnership
-            or runtime.mode not in (MeetingMode.REHEARSAL, MeetingMode.FACULTY_TEST)
+    persistent = type(runtime) is MeetingRuntime and runtime.mode is MeetingMode.FACULTY_LOCAL
+    if persistent:
+        from .cdmcs_faculty_profile import FACULTY_DATABASE, FACULTY_USER, TERM, FacultyOwnership
+
+        owner_type, expected_database = FacultyOwnership, FACULTY_DATABASE
+    else:
+        owner_type, expected_database = DisposableOwnership, DISPOSABLE_DATABASE
+    if (type(runtime) is not MeetingRuntime or type(ownership) is not owner_type
+            or not isinstance(runtime.mode, MeetingMode)
             or runtime.mode is MeetingMode.FACULTY_TEST and not app.testing
             or runtime.flexible or RUNTIME_EXTENSION in app.extensions or app._got_first_request
             or {"group_meetings", "group_meeting_preferences", "group_meeting_reschedule"} & app.blueprints.keys()
             or runtime.database._runtime_check is not None):
-        raise DatabaseConfigurationError("Meeting runtime activation requires an unused, owned disposable profile.")
+        raise DatabaseConfigurationError("Meeting runtime activation requires an unused, owned synthetic profile.")
     max_roster, max_days = (8, 3) if runtime.mode is MeetingMode.REHEARSAL else (256, 366)
     if (not 2 <= len(runtime.people) <= max_roster or len(set(runtime.people)) != len(runtime.people)
             or any(type(uid) is not int or uid <= 0 for uid in runtime.people)
@@ -157,9 +172,17 @@ def bind_meeting_runtime(app, runtime, ownership):
     if any(value.astimezone(zone).time() != time() for value in (runtime.start, runtime.end)):
         raise DatabaseConfigurationError("Meeting runtime dates must use local midnight boundaries.")
     url = runtime.database.engine.url
-    if (url != ownership.url or url.host != "127.0.0.1" or url.database != DISPOSABLE_DATABASE
+    if (url != ownership.url or url.host != "127.0.0.1" or url.database != expected_database
             or not url.port or url.query or ownership.data.name != "postgres-data"):
-        raise DatabaseConfigurationError("The meeting runtime database differs from the owned disposable cluster.")
+        raise DatabaseConfigurationError("The meeting runtime database differs from the owned synthetic cluster.")
+    if persistent:
+        manifest = ownership.manifest
+        dates = [runtime.start.astimezone(zone).date().isoformat(),
+                 (runtime.end.astimezone(zone) - timedelta(days=1)).date().isoformat(), zone.key]
+        if (url.username != FACULTY_USER or url.port != manifest["postgres_port"] or dates != TERM
+                or runtime.engine_sha256 != manifest["native_sha256"]
+                or runtime.people != tuple(row[0] for row in manifest["roster"])):
+            raise DatabaseConfigurationError("The persistent runtime differs from its approved profile.")
     try:
         valid_engine = secrets.compare_digest(file_sha256(runtime.engine), runtime.engine_sha256)
     except OSError:
@@ -187,16 +210,20 @@ def bind_meeting_runtime(app, runtime, ownership):
         if session.scalar(text("SELECT to_regclass('public.alembic_version')")):
             revisions = frozenset(session.scalars(text("SELECT version_num FROM public.alembic_version")))
         if revisions != heads:
-            raise DatabaseConfigurationError("The disposable meeting database requires the current schema.")
-        if set(session.scalars(select(User.id))) != set(runtime.people):
+            raise DatabaseConfigurationError("The meeting database requires the current schema.")
+        if persistent:
+            ownership.check_database(session)
+        elif set(session.scalars(select(User.id))) != set(runtime.people):
             raise DatabaseConfigurationError("The database roster differs from the approved fictional roster.")
         return identity
 
     ownership.check_files()
     with runtime.database.transaction(read_only=True) as session:
         identity = check(session)
-    admission_engine = create_engine(url, poolclass=NullPool,
-        connect_args={"connect_timeout": 5, "options": "-c statement_timeout=1000"})
+    connect_args = {"connect_timeout": 5, "options": "-c statement_timeout=1000 -c idle_in_transaction_session_timeout=0"}
+    if persistent:
+        connect_args["hostaddr"] = "127.0.0.1"
+    admission_engine = create_engine(url, poolclass=NullPool, connect_args=connect_args)
 
     @contextmanager
     def admit(busy_message):
@@ -206,11 +233,24 @@ def bind_meeting_runtime(app, runtime, ownership):
         with admission_engine.connect() as connection, connection.begin():
             if _database_identity(connection) != identity:
                 raise DatabaseConfigurationError("The search database identity changed.")
+            # PostgreSQL 17 added a transaction-wide timeout. A lease must
+            # remain alive between native calls even with a server default.
+            if connection.scalar(text("SELECT current_setting('transaction_timeout', true)")) is not None:
+                connection.execute(text("SET LOCAL transaction_timeout = 0"))
+            if (connection.scalar(text("SHOW idle_in_transaction_session_timeout")) != "0"
+                    or connection.scalar(text("SELECT current_setting('transaction_timeout', true)")) not in (None, "0")):
+                raise DatabaseConfigurationError("The database cannot hold a search admission lease.")
             if not connection.scalar(_TRY_ADMISSION):
                 raise SearchBusy(busy_message)
-            yield
+
+            def verify():
+                if not connection.scalar(_HAS_ADMISSION):
+                    raise ProcessFailure("SEARCH_LEASE_LOST")
+
+            yield verify
 
     runtime.database._runtime_check = lambda session: check(session, identity)
     app.extensions[RUNTIME_EXTENSION] = runtime
     app.extensions[_ADMISSION_EXTENSION] = admit
+    app.jinja_env.globals["cdmcs_faculty_enabled"] = persistent
     _register_group_meeting_routes(app, runtime)
