@@ -5,15 +5,15 @@ const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_NODE_MODULE || 'playwright-core');
 
 async function main() {
-    const [base, directory, day, output] = process.argv.slice(2);
-    const purpose = `P4 browser flexible meeting ${day}`;
+    const [base, directory, day, output, replacementDate, channel = 'msedge'] = process.argv.slice(2);
+    const purpose = `${replacementDate ? 'P5' : 'P4'} browser flexible meeting ${day}`;
     assert.equal(new URL(base).hostname, '127.0.0.1');
-    assert.ok(path.basename(directory).startsWith('p4-'));
+    assert.ok(path.basename(directory).startsWith(replacementDate ? 'p5-' : 'p4-'));
     const { roster } = JSON.parse(await fs.readFile(path.join(directory, 'faculty-profile.json'), 'utf8'));
     const passwords = JSON.parse(await fs.readFile(path.join(directory, 'fictional-logins.json'), 'utf8'));
     const students = roster.filter(row => row[2] === 'Student' && row[5]);
     const [student, guest, invitee] = students;
-    const browser = await chromium.launch({ channel: 'msedge', headless: true });
+    const browser = await chromium.launch({ channel, headless: true });
     const errors = [];
 
     async function login(person) {
@@ -50,6 +50,82 @@ async function main() {
     async function capture(page, filename) {
         assert.notEqual(new URL(page.url()).pathname, '/login');
         await page.screenshot({ path: path.join(output, filename), animations: 'disabled', fullPage: true });
+    }
+
+    async function verifyRelocation(organizer, required, original) {
+        const arrangementTime = page => page.getByRole('region', { name: 'Arrangement' }).locator('p').first().innerText();
+        await organizer.goto(original);
+        const previous = await arrangementTime(organizer);
+        async function propose(label) {
+            await organizer.goto(base + '/meetings/new');
+            await choose(organizer, 'requiredIds', guest);
+            await search(organizer);
+            const options = organizer.getByRole('region', { name: 'Options requiring one move' });
+            await options.getByRole('radio').first().check();
+            await options.getByLabel('Purpose').fill(`P5 browser ${label} move ${day}`);
+            await click(organizer, options.getByRole('button', { name: 'Request meeting' }));
+            return organizer.url();
+        }
+
+        const refused = await propose('refused');
+        await required.goto(refused);
+        await click(required, required.getByRole('button', { name: 'Refuse relocation' }));
+        assert.match(await required.getByRole('main').innerText(), /original meeting remains in place/);
+        await organizer.goto(original);
+        assert.equal(await arrangementTime(organizer), previous);
+
+        const accepted = await propose('consented');
+        await click(organizer, organizer.getByRole('button', { name: 'Consent to replacement' }));
+        await required.goto(accepted);
+        await click(required, required.getByRole('button', { name: 'Approve revision' }));
+        assert.match(await required.getByRole('main').innerText(), /1 of 2 affected people consented/);
+        await capture(required, '06-relocation-awaiting-consent.png');
+        await organizer.goto(original);
+        assert.equal(await arrangementTime(organizer), previous);
+        await click(required, required.getByRole('button', { name: 'Consent to replacement' }));
+        await organizer.goto(original);
+        assert.notEqual(await arrangementTime(organizer), previous);
+        await required.goto(base + '/calendar/?view=day&date=' + day);
+        assert.ok(await required.locator(`a[href="${new URL(accepted).pathname}"]`).count());
+        await required.goto(base + '/notifications/');
+        assert.ok(await required.locator(`a[href="${new URL(accepted).pathname}"]`).count());
+    }
+
+    async function verifyPhysicalReplacement(organizer, required) {
+        await organizer.goto(base + '/meetings/');
+        await click(organizer, organizer.getByRole('link', { name: 'P3 fictional integration physical', exact: true }).first());
+        const originalRoom = await organizer.getByRole('link', { name: 'Open room booking' }).getAttribute('href');
+        await click(organizer, organizer.getByRole('link', { name: 'Rescheduling and replacement approvals' }));
+        const arrangement = page => page.getByRole('region', { name: 'Current meeting' }).locator('p').first().innerText();
+        const before = await arrangement(organizer);
+        const reschedule = organizer.url();
+        await organizer.getByLabel('First date').fill(replacementDate);
+        await organizer.getByLabel('Last date').fill(replacementDate);
+        await click(organizer, organizer.getByRole('button', { name: 'Find replacement times' }));
+        const options = organizer.getByRole('region', { name: 'Room and time options' });
+        await options.getByRole('radio').first().check();
+        await click(organizer, options.getByRole('button', { name: 'Request replacement room approval' }));
+        assert.equal(await arrangement(organizer), before);
+        assert.match(await organizer.getByRole('main').innerText(), /Wait for faculty approval/);
+        const booking = await organizer.getByRole('link', { name: 'Replacement room request' }).getAttribute('href');
+
+        const staff = await login(roster.find(row => row[2] === 'Staff' && row[5]));
+        await staff.goto(base + booking);
+        await click(staff, staff.getByRole('button', { name: 'Recheck and approve' }));
+        await organizer.goto(base + booking);
+        await click(organizer, organizer.getByRole('link', { name: 'Continue rescheduling the group meeting' }));
+        await click(organizer, organizer.getByRole('button', { name: 'Find replacement times' }));
+        const replacement = organizer.getByRole('region', { name: 'Replacement options' });
+        await replacement.getByRole('radio').first().check();
+        await click(organizer, replacement.getByRole('button', { name: 'Propose replacement' }));
+        assert.equal(await arrangement(organizer), before);
+        await required.goto(reschedule);
+        await click(required, required.getByRole('button', { name: 'Approve replacement' }));
+        assert.notEqual(await arrangement(required), before);
+        assert.match(await required.getByRole('region', { name: 'Rescheduling history' }).innerText(), /Applied/);
+        await capture(required, '07-physical-replacement-confirmed.png');
+        await organizer.goto(base + originalRoom);
+        assert.match(await organizer.getByRole('main').innerText(), /Cancelled/);
     }
 
     try {
@@ -116,6 +192,10 @@ async function main() {
         assert.match(await conditional.textContent(), /Current flexible meeting.*Proposed replacement/s);
         await conditional.screenshot({ path: path.join(output, '04-conditional-options.png'), animations: 'disabled' });
 
+        if (replacementDate) {
+            await verifyRelocation(page, required, meeting);
+            await verifyPhysicalReplacement(page, required);
+        }
         await page.goto(base + '/meetings/');
         await click(page, page.getByRole('link', { name: 'P3 fictional integration physical', exact: true }).first());
         await click(page, page.getByRole('link', { name: 'Rescheduling and replacement approvals' }));
@@ -126,12 +206,20 @@ async function main() {
             await click(other, other.locator('a[href="/meetings/"]:visible').first());
             assert.ok(await other.getByRole('heading', { name: 'Needs your response' }).isVisible());
             assert.equal((await other.goto(meeting)).status(), 403);
+            assert.ok(!(await other.getByRole('main').innerText()).includes(purpose));
             await other.goto(base + '/meetings/');
             await click(other, other.getByRole('link', { name: 'Availability and preferences', exact: true }));
             assert.ok(await other.getByRole('heading', { name: 'Meeting availability' }).isVisible());
         }
         assert.deepEqual(errors, []);
-        console.log('P4 Edge acceptance passed for filtering, keyboard controls, 390px layout, invitations, direct and conditional results, replacement navigation and five workspace roles.');
+        if (replacementDate) {
+            const result = { browser: channel, version: browser.version(), passed: true, viewportWidths: [320, 390, 768, 1380],
+                roles: 5, pageErrors: errors.length, relocationRefusedAndConfirmed: true, physicalReplacementApplied: true };
+            await fs.writeFile(path.join(output, 'summary.json'), JSON.stringify(result, null, 2) + '\n');
+            console.log(`P5 ${channel} journey passed for picker, invitations, refusal and consent, physical replacement, five roles, keyboard and responsive layout.`);
+        } else {
+            console.log('P4 Edge acceptance passed for filtering, keyboard controls, 390px layout, invitations, direct and conditional results, replacement navigation and five workspace roles.');
+        }
     } finally {
         await browser.close();
     }
