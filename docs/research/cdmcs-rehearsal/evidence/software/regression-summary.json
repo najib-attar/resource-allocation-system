@@ -1,0 +1,48 @@
+{
+  "discovered": 923,
+  "modules": 81,
+  "jobs": 3,
+  "seconds": 2505.25,
+  "exit_codes": [
+    0,
+    0,
+    0
+  ],
+  "shards": [
+    {
+      "total": 275,
+      "passed": 274,
+      "failures": [],
+      "errors": [],
+      "skips": [
+        "test_backend_executable.BackendExecutableTests.test_linux_execute_permission_is_checked"
+      ],
+      "failure_records": 0,
+      "error_records": 0,
+      "skip_records": 1,
+      "seconds": 2197.66
+    },
+    {
+      "total": 323,
+      "passed": 323,
+      "failures": [],
+      "errors": [],
+      "skips": [],
+      "failure_records": 0,
+      "error_records": 0,
+      "skip_records": 0,
+      "seconds": 2347.56
+    },
+    {
+      "total": 325,
+      "passed": 325,
+      "failures": [],
+      "errors": [],
+      "skips": [],
+      "failure_records": 0,
+      "error_records": 0,
+      "skip_records": 0,
+      "seconds": 2471.31
+    }
+  ]
+}

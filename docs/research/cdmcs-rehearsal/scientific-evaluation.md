@@ -25,7 +25,7 @@ The final replicate in each stratum uses a protected afternoon class, for 48 req
 
 E and F preserve the archived fairness-first strategy and its two-replacement bounded baseline as supplementary comparisons. The archived earliest strategy searched the supplied relocation universe and corresponds to C. A and C stop after the first feasible placement and score it with the same objective. B and D use the pinned native executable. E and F select from the independent exhaustive scores for the stated universes. Every method uses the same new-meeting candidate starts, required participants, resources, protected commitments and hard constraints. B disables replacement starts and keeps the same original commitments. A move must remove the sole conflicting eligible commitment, place it without any new conflict, and fit all affected parties' published hard windows.
 
-The finite comparison is exhaustive **within its supplied one-blocking-move universe**. The prototype application limits a search to three selected dates with neighboring calendar context, samples up to three eligible meeting targets, and takes the first two and last two unique replacement openings per target. Production search quality cannot be inferred for alternatives outside those bounds, multiple moves, or an unrestricted timetable.
+The finite comparison is exhaustive **within its supplied one-blocking-move universe**. The application gates relocation eligibility, examines at most three candidate targets before the full eligibility check, and takes the first two and last two unique replacement openings per target. Its three selected dates and neighboring scoring context bound the search. The [post-hoc scope check](#post-hoc-application-scope-check) measures two eligibility rules that can be reconstructed from the archive.
 
 The shared rubric matches `web/cdmcs_rehearsal.py::TIER_POLICY`. For each required attendee or person on the relocated commitment, the signed personal burden is the change in summed time costs and nearby-gap costs from the original calendar, plus 50 points if on the relocated commitment. Time rates are 1 point/minute in a preferred band, 2 on a preferred day outside its bands, and 4 on a nonpreferred day. Nearby-gap cost is 1 times the absolute deviation, in minutes, from the preferred break for adjacent same-local-start-date events no more than 120 minutes apart. Total cost is the sum of personal burdens plus 25 points for a move and 10 points per local civil day from the original earliest candidate. Extra availability is disabled in the design. Negative component values and negative total costs are meaningful. Maximum burden is the largest positive personal burden, floored at zero. It is a secondary native ranking objective and does not guarantee equal treatment.
 
@@ -107,6 +107,37 @@ Across cells, median index + search ranged from 0.054 to 15.49 ms, and median ca
 
 In an offline directory scan with 40 measured repetitions per size, filtering 7 or 220 fictional IDs to the same six selected participants took median/p90 4.10/4.70 or 12.15/14.20 µs. Both produced the same native input checksum. The directory measurement excludes database access, authentication and browser work. End-to-end application search, concurrent throughput and real faculty deployment performance were outside this study.
 
+## Post-hoc application scope check
+
+P8 reused the scores and original 192 requests from P6. The analysis checked the archived A–F selections and metrics against the saved inputs, and cross-checked the original D selections and affected voter sets with the archived native rows. Of 65 standalone D proposals involving a move, 35 involved someone outside the new meeting's required set, 36 involved a room resource on the new request, and 35 met both conditions. The union is 36. These counts are about the originally selected proposals, while the filter applies across **all** 919 scored arrangements.
+
+The service requires the old meeting's required set to be a subset of the new meeting's required set. The planner and service permit only direct recommendations for a new group meeting tied to a room reservation, and the planner's find-room path uses direct rows. The replay uses the P6 `fictional-room` resource as the marker for a new physical request. It keeps its direct rows as scored, without assuming a real approved reservation. V15 already excludes moves of protected commitments. Two filters removed 328 move arrangements, leaving 591 arrangements across 120 requests. Exactly 24 of the 48 original move-required requests lost all feasibility. The other 24 remain feasible only with a move. The 96 requests with direct feasibility and the original 48 infeasible requests remain in their respective groups.
+
+| Post-hoc method | Feasible / 192 | Move proposals | Median wait (min) | Median maximum burden (points) | Median displacement (min, moves only) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 96 | 0 | 30 | 120 | — |
+| B | 96 | 0 | 90 | 120 | — |
+| C | 120 | 48 | 0 | 150 | 165 |
+| D | 120 | 29 | 37.5 | 120 | 225 |
+| E | 120 | 29 | 37.5 | 120 | 1,230 |
+| F | 120 | 28 | 60 | 120 | 195 |
+
+| Paired total cost, left minus right | Matched n | Lower / equal / higher | Median [p10, p90], points | Mean, points |
+| --- | ---: | ---: | ---: | ---: |
+| B − A | 96 | 34 / 62 / 0 | 0 [−120, 0] | −36.56 |
+| C − A | 96 | 1 / 72 / 23 | 0 [0, +210] | +54.79 |
+| D − A | 96 | 39 / 57 / 0 | 0 [−125, 0] | −40.05 |
+| D − B | 96 | 5 / 91 / 0 | 0 [0, 0] | −3.49 |
+| D − C | 120 | 75 / 45 / 0 | −30 [−270, 0] | −101.83 |
+| D − E | 120 | 14 / 106 / 0 | 0 [−10, 0] | −5.83 |
+| D − F | 120 | 11 / 109 / 0 | 0 [0, 0] | −14.38 |
+
+On the 120 matched D–C requests, the median paired change in wait was zero minutes [0, 1,440] and the median change in maximum burden was −15 points [−140, 0]. Among D's 29 move proposals, the displacement p10/p90 was 180/1,650 minutes. Absolute relocation displacement has no direct cost term. On the 120 requests still feasible for D, filtering raised the mean minimum cost by 7.67 points relative to the original D selections. Zero-cost ties, negative deltas and the infeasible cases retain their original interpretation.
+
+The archive lacks application organizer and membership role records, per-person relocation opt-in, verified active identity/roster state, meeting status/type/revision details beyond synthetic flexibility and resource labels, the history of relocation-dependent targets, and live future eligibility. It also lacks real room approval, room capacities and participant access checks, exact UI search bounds and target-query ordering context, the full calendar used to generate and sample replacement openings, and live calendar/preference ticket freshness. Those constraints are not inferred from the supplied score lists. The replay also retains the original score keys and earliest anchor. It does not reproduce application re-ranking, proposal rendering, consent votes, final transactional validation or any resulting calendar writes. This is a post-hoc restricted universe on the same observations, with no new holdout or application execution.
+
+The [restricted machine-readable summary](evidence/scientific/restricted/summary.json) and [per-request, per-method selections](evidence/scientific/restricted/selections.csv) accompany the unchanged [P6 archive](evidence/scientific/p6-evidence.zip).
+
 ## Validity and reproduction
 
 Regime balance and reserved intervals set the expected feasibility rates. The study explores contrast magnitude under a designed mix, not success prevalence in practice. The time horizon, synthetic calendar patterns, placement durations, eligible targets and provisional coefficients constrain generalization. Costs and fairness are model outputs. The study gives no evidence of human satisfaction, willingness to consent, or institutional fairness. Hardware, process launch and local system load can move latency estimates. There are no claims about unsupported sizes or production service levels.
@@ -130,4 +161,10 @@ $common = @('--binary', "$fv/build/cdmcs-final/native/cdmcs_i1.exe",
 & $python -m research.cdmcs.p6.summarize --raw build/cdmcs-p6-evaluation --output build/cdmcs-p6-evaluation/tables
 ~~~
 
-The review evidence is under `build/cdmcs-p6-evaluation`. The three JSONL files preserve selected results, synthetic inputs and native/oracle rows, scale repetitions, and directory scans. `design.json` and `manifest.json` identify the frozen design and seed, environment and binary provenance. `tables/` holds the aggregate JSON, three CSVs and four thesis figures in SVG and PNG. Run only the last command with a new output directory to recreate tables and figures from the same raw inputs. New timing runs will vary. The reproduced outputs from the preserved raw data matched all 12 files byte for byte in the recorded environment.
+The [portable P6 archive](evidence/scientific/p6-evidence.zip) contains the three original JSONL files, design and provenance manifests, four aggregate tables and four thesis figures in SVG and PNG. Its internal checksum list covers every evidence member. To recreate the original tables and figures from the preserved raw inputs, extract the archive and point the last command at that directory. All 12 reproduced output files matched byte for byte in the recorded environment. New timing runs will vary.
+
+Use the archived scores directly for the post-hoc analysis. Python with the `Europe/Istanbul` timezone data is sufficient for this command.
+
+~~~powershell
+& $python -m research.cdmcs.p8.restricted --raw docs/research/cdmcs-rehearsal/evidence/scientific/p6-evidence.zip --output build/cdmcs-p8-restricted
+~~~

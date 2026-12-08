@@ -30,7 +30,7 @@ The faculty profile retains the published period of 28 September to 31 December 
 | Prior | Reviewed evidence carried forward from P1–P4 |
 | Open | Outside the verified scope |
 
-The prior record includes P1 exact rehearsal parity and bounded search, P2 native response and execution safety, P3 owned-profile persistence and restore, and P4 targeted browser and workspace coverage. These are separate observations from the current runs. [P1 report](../../../build/cdmcs-p1-report.txt) · [P2 report](../../../build/cdmcs-p2-report.txt) · [P3 report](../../../build/cdmcs-p3-report.txt) · [P4 report](../../../build/cdmcs-p4-report.txt).
+The prior record includes P1 exact rehearsal parity and bounded search, P2 native response and execution safety, P3 owned-profile persistence and restore, and P4 targeted browser and workspace coverage. These are separate observations from the P5 runs. [Acceptance checklist](final-acceptance.md) · [Portable software evidence](evidence/README.md).
 
 ## Requirements-to-verification matrix
 
@@ -65,12 +65,12 @@ The prior record includes P1 exact rehearsal parity and bounded search, P2 nativ
 
 | Witness | Result | Evidence |
 | --- | --- | --- |
-| P5 provisioning and signed-in functional workflows | 1 profile provisioned and 1 scenario sequence passed, with all four shapes and five roles, declined and unanimously approved moves, and a confirmed physical replacement. | `build/cdmcs-p5-initialize.log`, `build/cdmcs-p5-functional.log` |
-| Managed restart | 1 passed. Session reauthentication, academic counts and published teaching occupancy, meeting state, votes, reservations, revisions and notifications were checked. | `build/cdmcs-p5-restart.log` |
-| Edge 158.0.4370.61 | 1 full journey and its database checks passed. Zero uncaught page JavaScript errors. | `build/cdmcs-p5-edge.log`, `build/cdmcs-p5-browser/edge/summary.json` |
-| Chrome 158.0.8127.108 | 1 full journey and its database checks passed. Zero uncaught page JavaScript errors. | `build/cdmcs-p5-chrome.log`, `build/cdmcs-p5-browser/chrome/summary.json` |
-| Owned runtime isolation and account checks | 1 passed, zero failures, errors or skips. | `build/cdmcs-p5-owned-runtime.log` |
-| Cross-process native execution safety | 1 passed, zero failures, errors or skips. Independent workers ran and recovered admission after termination. The test injected malformed transport or protocol outcomes, exhausted search time, stale calendars and preference revisions, and an unexpected exception as controlled negative cases. | `build/cdmcs-p5-execution.log` |
+| P5 provisioning and signed-in functional workflows | 1 profile provisioned and 1 scenario sequence passed, with all four shapes and five roles, declined and unanimously approved moves, and a confirmed physical replacement. | [Acceptance witnesses](evidence/software/acceptance-witnesses.json) |
+| Managed restart | 1 passed. Session reauthentication, academic counts and published teaching occupancy, meeting state, votes, reservations, revisions and notifications were checked. | [Acceptance witnesses](evidence/software/acceptance-witnesses.json) |
+| Edge 158.0.4370.61 | 1 full journey and its database checks passed. Zero uncaught page JavaScript errors. | [Edge summary](evidence/software/edge-summary.json) |
+| Chrome 158.0.8127.108 | 1 full journey and its database checks passed. Zero uncaught page JavaScript errors. | [Chrome summary](evidence/software/chrome-summary.json) |
+| Owned runtime isolation and account checks | 1 passed, zero failures, errors or skips. | [Acceptance witnesses](evidence/software/acceptance-witnesses.json) |
+| Cross-process native execution safety | 1 passed, zero failures, errors or skips. Independent workers ran and recovered admission after termination. The test injected malformed transport or protocol outcomes, exhausted search time, stale calendars and preference revisions, and an unexpected exception as controlled negative cases. | [Acceptance witnesses](evidence/software/acceptance-witnesses.json) |
 
 The reported browser roles are Student, Instructor, Research Assistant, Staff and Administrator. A Student organized the browser journeys and other Students made required and optional decisions. Four unrelated signed-in roles were denied the organizer's detail route. The application suite also checks unrelated Student access and private Calendar and Inbox scope.
 
@@ -78,10 +78,10 @@ The reported browser roles are Student, Instructor, Research Assistant, Staff an
 
 | Figure | Evidence |
 | --- | --- |
-| Participant filtering and selection | [Edge picker](../../../build/cdmcs-p5-browser/edge/01-participant-picker.png) |
-| Native options on a 390 px viewport | [Chrome direct recommendations](../../../build/cdmcs-p5-browser/chrome/02-direct-mobile.png) |
-| Decision still pending after required approval | [Edge relocation awaiting last consent](../../../build/cdmcs-p5-browser/edge/06-relocation-awaiting-consent.png) |
-| Faculty-approved physical replacement applied | [Edge meeting replacement history](../../../build/cdmcs-p5-browser/edge/07-physical-replacement-confirmed.png) |
+| Participant filtering and selection | [Edge picker](evidence/software/edge-01-participant-picker.png) |
+| Native options on a 390 px viewport | [Chrome direct recommendations](evidence/software/chrome-02-direct-mobile.png) |
+| Decision still pending after required approval | [Edge relocation awaiting last consent](evidence/software/edge-06-relocation-awaiting-consent.png) |
+| Faculty-approved physical replacement applied | [Edge meeting replacement history](evidence/software/edge-07-physical-replacement-confirmed.png) |
 
 ### Full application regression
 
@@ -94,7 +94,7 @@ One complete run executed all 923 discovered test methods in 81 modules on the P
 | 3 | 325 | 325 | 0 | 0 | 0 |
 | **Total** | **923** | **922** | **0** | **0** | **1** |
 
-The run took about 42 minutes including shard startup and shutdown. This is elapsed test wall time. No new implementation defect was reproduced. [Machine-readable regression summary](../../../build/cdmcs-p5-regression/summary.json).
+The run took about 42 minutes including shard startup and shutdown. No new implementation defect was reproduced. [Machine-readable regression summary](evidence/software/regression-summary.json).
 
 The browser witness uses actual sign-in, CSRF-protected browser forms and the pinned native planner. It checks the original time immediately after refusal and again before final consent. The physical workflow verifies the current arrangement before application, resumes through the approved room link, applies the replacement after the participant decision, and observes cancellation of the superseded booking. Its read-only PostgreSQL checks verify final meeting states, affected consent and reschedule votes, exact commitment starts, absence of commitments for the refused proposal, and a single surviving room reservation. Browser report JSON records only tool metadata and outcome counts. Screenshots depict the fictional application with rendered UI only.
 

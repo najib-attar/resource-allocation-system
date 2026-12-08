@@ -252,32 +252,48 @@ Staff, and Administrator accounts. It uses its own local PostgreSQL cluster
 and leaves the existing ITU demo separate. The disposable research rehearsal
 has its own launcher.
 
-Supply Python with the application dependencies, PostgreSQL tools, the
-verified regular scheduler, and the pinned native CDMCS executable. Point the
-first command at the approved local directory containing the ITU roster,
-schedule, resources, Fall 2026 course archive, and both room schedules. The
-launcher checks all six hashes before importing. It masks the public roster's
-identities and creates independent fictional sign-ins.
+Run in the checkout that owns the fictional profile. Use the application
+Python environment, PostgreSQL 17 tools, the verified regular scheduler
+and the pinned native CDMCS executable. The working profile must be complete,
+match the pinned academic and executable inputs, and be at schema `0051j`.
+The verified local environment used Python 3.12.14 and PostgreSQL 17.11.
+Replace the example tool paths with the local verified paths.
 
 ```powershell
-$profile = 'faculty-fall-2026'
+$py = 'C:\path\to\venv\Scripts\python.exe'
+$profile = 'p5-evaluation'
 $pg = 'C:\path\to\pgsql\bin'
-$inputs = 'C:\path\to\approved\data\itu_demo'
 $native = 'C:\path\to\cdmcs_i1.exe'
+$backend = 'build/backend/allocation_system.exe'
 $nativeSha = '3cccc1c373393c8fc4acf0f36d9e80edc787a613b27cf8143bd7a0884be55b5f'
-python scripts/run_cdmcs_faculty.py --profile $profile --postgres-bin $pg initialize --academic-inputs $inputs --engine $native --engine-sha256 $nativeSha
-python scripts/run_cdmcs_faculty.py --profile $profile --postgres-bin $pg serve --enable-cdmcs --engine $native --engine-sha256 $nativeSha
+$env:PYTHONTZPATH = ''
+& $py -B -u scripts/run_cdmcs_faculty.py --profile $profile --postgres-bin $pg serve --enable-cdmcs --port 55547 --backend $backend --engine $native --engine-sha256 $nativeSha
 ```
 
-Open `http://127.0.0.1:55547`. Retrieve the fictional login for the desired role
-from `faculty-profile.json` and `fictional-logins.json` under the protected
-`build/cdmcs-faculty-profiles/<profile>` directory. Keep the database,
-configuration, credentials, and backups local. Use Ctrl+C in the launcher
-console to shut down the web app and its owned PostgreSQL process. Run the
-same serve command to restart without reseeding. An incomplete initialization
-stays on disk for inspection. Choose a new profile name for a fresh attempt.
-Serving a stale schema is rejected. Treat migrations as a separate,
-reviewed maintenance operation.
+The command shape was exercised in prior persistent acceptance. The
+read-only CLI help was checked in P8. For an interactive walkthrough that
+creates meetings, choose a dedicated presentation profile. Preserve the
+reviewed evaluation profiles. To provision a new profile, set a fresh name
+and use the approved directory containing the roster, schedule, resources,
+Fall 2026 course archive and both room schedules. Initialization checks
+all six hashes and creates independent fictional identities and sign-ins.
+
+```powershell
+$profile = 'faculty-presentation'
+$inputs = 'C:\path\to\approved\data\itu_demo'
+& $py -B -u scripts/run_cdmcs_faculty.py --profile $profile --postgres-bin $pg initialize --academic-inputs $inputs --engine $native --engine-sha256 $nativeSha
+& $py -B -u scripts/run_cdmcs_faculty.py --profile $profile --postgres-bin $pg serve --enable-cdmcs --port 55547 --backend $backend --engine $native --engine-sha256 $nativeSha
+```
+
+1. Open `http://127.0.0.1:55547`. Privately locate the role and fictional sign-in in `faculty-profile.json` and `fictional-logins.json` under `build/cdmcs-faculty-profiles/<profile>`. Keep credentials out of slides and screen sharing. Use separate browser contexts for each organizer, required participant and faculty reviewer.
+2. Open **Group meetings → Find meeting times** from the role workspace or **Appointments**. Select a required guest. Add co-hosts and more required guests to show the four shapes. Optional invitees respond separately. Pick a duration and future dates within the term. Choose a direct option and submit it with a clearly fictional purpose.
+3. Open the pending invitation in each required participant's **Inbox** and approve the current revision. Check that the meeting becomes confirmed in **Calendar** and **Group meetings**.
+4. For relocation, enable consideration in each affected person's own scheduling settings. Confirm an online meeting marked flexible. As a required attendee, search for a new online meeting whose required group includes the entire old required group. Choose a range that contains the confirmed target and alternative openings. Select a proposal explicitly labeled as a possible move.
+5. Demonstrate refusal by having an affected participant choose **Refuse relocation**. Confirm the old meeting still occupies its original time and the new proposal is declined.
+6. Search again and submit another conditional proposal. Record each required new-meeting approval and each separate move consent, including explicit consent from the organizer when affected. Before the last consent, check that the original time is still reserved. After the final consent, verify the old meeting moved and the new one is confirmed.
+7. Use **Find a room** for a physical meeting. Submit the room/time pair to its designated faculty reviewer, then approve it from that reviewer's own workspace. As organizer, open the approved room's **Use this room for the group meeting** link. Submit and collect the required meeting approvals.
+8. Open the confirmed meeting's **Rescheduling and replacement approvals**. Request a replacement room and have the designated reviewer approve it. Resume the original meeting from the approved room details, then collect the required replacement votes. Verify that the old arrangement remains active until the final vote and that the superseded room is released when the replacement applies.
+9. Check Calendar entries, private Inbox updates and the persisted revision or reschedule history. Use Ctrl+C in the launch terminal for orderly shutdown of the app and its owned PostgreSQL process. Use the same serve command to verify history after restart and reauthenticate if needed.
 
 While the server is stopped, create a named custom-format backup.
 
@@ -292,9 +308,14 @@ so a restored copy has a different ownership identity.
 The academic calendar uses 28 September through 31 December 2026 in
 Europe/Istanbul, including the published recess. The launcher keeps the
 course, classroom, and enrollment timetable on those dates. Search for future
-dates within the term, up to three consecutive dates per search. After the
-term ends, its history remains viewable. A later term needs new approved
-academic inputs.
+dates within the term, up to three consecutive dates per search. The last
+day is December 31, 2026, Istanbul time. After that, the pinned profile
+supports historical review. It has no future term dates for new bookings.
+For a later graduation demonstration, use the archived screenshots or
+recorded workflows. A later live scenario would need a separately approved
+fictional future-dated fixture and owned profile, or verified inputs for a
+real later publication. Keep the official Fall 2026 dates and reviewed
+profiles intact. This package adds no future-term provisioning path.
 
 The demonstration publishes weekday meeting availability from 09:00 to 17:00.
 Teaching, enrollment, existing appointments, room occupancy, and private
@@ -307,8 +328,8 @@ These hours and preferences are synthetic demonstration inputs.
 
 This profile is for loopback use. Deployment work still includes active
 native child cleanup after abrupt Linux worker termination, Linux resource and
-admission verification, cloud database timeout compatibility, and HTTPS
-and deployment security.
+admission verification, database lease connection-loss behavior, managed
+PostgreSQL compatibility, production WSGI/HTTPS and secrets management.
 
 ## Research Assistant workspace
 

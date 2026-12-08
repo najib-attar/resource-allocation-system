@@ -1,0 +1,15 @@
+{
+  "browser": "msedge",
+  "version": "158.0.4370.61",
+  "passed": true,
+  "viewportWidths": [
+    320,
+    390,
+    768,
+    1380
+  ],
+  "roles": 5,
+  "pageErrors": 0,
+  "relocationRefusedAndConfirmed": true,
+  "physicalReplacementApplied": true
+}

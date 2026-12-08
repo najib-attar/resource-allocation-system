@@ -90,7 +90,7 @@ and [engine protocol](docs/engine-protocol.md).
 | `scripts/` | Backend build, trusted account provisioning, import and local demo tools |
 | `tests/` | C++, Python/PostgreSQL, security and real-browser regression tests |
 | `docs/` | Requirements, architecture, operations, portal coverage and historical reports |
-| `research/cdmcs/` | Standalone scheduling research and the opt-in group meeting pilot guide |
+| `research/cdmcs/` | Standalone scheduling research, oracles and evaluation scripts |
 | `data/` | Offline CSV inputs for import/CLI demonstrations |
 
 ## Run locally
@@ -168,7 +168,10 @@ and authorized appointment cancellation are implemented. Weekly academic inputs
 need explicit date bindings for calendar use; enrollment and teaching assignments
 are not inferred from participant counts or course declarations.
 
-**CDMCS runs in the opt-in synthetic group meeting pilot.** Ordinary appointment
-scheduling uses the existing solver. The synthetic weight selection remains
-provisional until human calibration. [Pilot guide](docs/research/cdmcs-rehearsal/README.md) ·
-[Research guide](research/cdmcs/README.md)
+**CDMCS supports persistent group meetings on the locally owned fictional
+faculty profile.** It ranks direct times and conditional one-move proposals.
+Ordinary appointments use the existing solver. Human calibration of the
+provisional weights remains deferred.
+[CDMCS guide](docs/research/cdmcs-rehearsal/README.md) ·
+[Local walkthrough](docs/demo-walkthrough.md#persistent-fictional-faculty-meetings) ·
+[Final acceptance](docs/research/cdmcs-rehearsal/final-acceptance.md)

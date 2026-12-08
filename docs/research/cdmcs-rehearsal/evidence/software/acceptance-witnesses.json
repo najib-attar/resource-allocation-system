@@ -1,0 +1,22 @@
+{
+  "source": "Reviewed P3 and P5 verification reports",
+  "scope": "Owned Windows loopback fictional faculty profile and disposable PostgreSQL",
+  "p3": {
+    "commit": "5031855f079d95e0eabea1f0ea275554851fb1a1",
+    "logical_restore": {"matched_public_tables": 78, "matched_public_sequences": 44},
+    "profile_gates_passed": 4
+  },
+  "p5": {
+    "runtime_baseline": "155a328eeec7c72cb51b5a93cf8071c227b5fd9a",
+    "evaluation_commit": "a6afbecc4ddff70f95e090a72048865aa1427d62",
+    "fictional_identities": 239,
+    "enabled_fictional_logins": 220,
+    "authenticated_workflow_journeys_passed": 1,
+    "meeting_shapes_exercised": ["1:1", "1:N", "N:1", "N:N"],
+    "workspace_roles_exercised": ["Student", "Instructor", "Research Assistant", "Staff", "Administrator"],
+    "managed_restart_journeys_passed": 1,
+    "owned_runtime_acceptance_passed": 1,
+    "cross_process_execution_acceptance_passed": 1,
+    "windows_browser_journeys_passed": 2
+  }
+}

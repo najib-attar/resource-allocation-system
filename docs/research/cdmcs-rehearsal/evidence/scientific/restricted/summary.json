@@ -1,0 +1,1323 @@
+{
+  "source_sha256": "8e34a216a67b71a6bb78a46d7817c9dc55130fed4be9b0eb98419ee42969c029",
+  "requests": 192,
+  "original_selected_cd_moved": 65,
+  "original_selected_cd_exclusions": {
+    "outside_required_set": 35,
+    "new_room_resource": 36,
+    "both": 35
+  },
+  "original_selected_cd_excluded": 36,
+  "original_arrangements": 919,
+  "restricted_arrangements": 591,
+  "excluded_arrangements": {
+    "outside_required_set": 308,
+    "new_room_resource": 328,
+    "both": 308
+  },
+  "newly_infeasible_seeds": [
+    760061005,
+    760061007,
+    760061021,
+    760061023,
+    760061037,
+    760061039,
+    760061053,
+    760061055,
+    760061069,
+    760061071,
+    760061085,
+    760061087,
+    760061101,
+    760061103,
+    760061117,
+    760061119,
+    760061133,
+    760061135,
+    760061149,
+    760061151,
+    760061165,
+    760061167,
+    760061181,
+    760061183
+  ],
+  "restricted_newly_feasible_via_move": [
+    760061004,
+    760061006,
+    760061020,
+    760061022,
+    760061036,
+    760061038,
+    760061052,
+    760061054,
+    760061068,
+    760061070,
+    760061084,
+    760061086,
+    760061100,
+    760061102,
+    760061116,
+    760061118,
+    760061132,
+    760061134,
+    760061148,
+    760061150,
+    760061164,
+    760061166,
+    760061180,
+    760061182
+  ],
+  "restricted_vs_original_cd_cost_retained": {
+    "n": 120,
+    "min": 0,
+    "p10": 0,
+    "median": 0.0,
+    "p90": 0,
+    "max": 180,
+    "mean": 7.666666666666667
+  },
+  "methods": {
+    "A": {
+      "requests": 192,
+      "feasible": 96,
+      "success_rate": 0.5,
+      "conditional_relocations": 0,
+      "proposal_share": 0.0,
+      "preferred_minutes": 5370,
+      "required_meeting_minutes": 13140,
+      "preferred_coverage": 0.408675799086758,
+      "metrics": {
+        "total_cost": {
+          "n": 96,
+          "min": -15,
+          "p10": 120,
+          "median": 307.5,
+          "p90": 660,
+          "max": 945,
+          "mean": 353.75
+        },
+        "wait_minutes": {
+          "n": 96,
+          "min": 0,
+          "p10": 0,
+          "median": 30.0,
+          "p90": 90,
+          "max": 90,
+          "mean": 39.375
+        },
+        "gap_cost_delta": {
+          "n": 96,
+          "min": -135,
+          "p10": -15,
+          "median": 75.0,
+          "p90": 225,
+          "max": 480,
+          "mean": 84.0625
+        },
+        "added_same_day_gaps": {
+          "n": 96,
+          "min": -2,
+          "p10": 0,
+          "median": 3.0,
+          "p90": 6,
+          "max": 8,
+          "mean": 2.65625
+        },
+        "max_positive_burden": {
+          "n": 96,
+          "min": 15,
+          "p10": 75,
+          "median": 120.0,
+          "p90": 180,
+          "max": 270,
+          "mean": 127.65625
+        },
+        "affected_move_people": {
+          "n": 0,
+          "min": null,
+          "p10": null,
+          "median": null,
+          "p90": null,
+          "max": null,
+          "mean": null
+        },
+        "affected_new_required_people": {
+          "n": 0,
+          "min": null,
+          "p10": null,
+          "median": null,
+          "p90": null,
+          "max": null,
+          "mean": null
+        },
+        "displacement_minutes": {
+          "n": 0,
+          "min": null,
+          "p10": null,
+          "median": null,
+          "p90": null,
+          "max": null,
+          "mean": null
+        }
+      },
+      "individual_burden": {
+        "n": 438,
+        "min": -30,
+        "p10": 30,
+        "median": 75.0,
+        "p90": 150,
+        "max": 270,
+        "mean": 77.53424657534246
+      },
+      "negative_individual_burdens": 8,
+      "zero_individual_burdens": 15,
+      "positive_individual_burdens": 415,
+      "latency_ms": {}
+    },
+    "B": {
+      "requests": 192,
+      "feasible": 96,
+      "success_rate": 0.5,
+      "conditional_relocations": 0,
+      "proposal_share": 0.0,
+      "preferred_minutes": 5690,
+      "required_meeting_minutes": 13140,
+      "preferred_coverage": 0.4330289193302892,
+      "metrics": {
+        "total_cost": {
+          "n": 96,
+          "min": -15,
+          "p10": 75,
+          "median": 285.0,
+          "p90": 615,
+          "max": 945,
+          "mean": 317.1875
+        },
+        "wait_minutes": {
+          "n": 96,
+          "min": 0,
+          "p10": 0,
+          "median": 90.0,
+          "p90": 1440,
+          "max": 1515,
+          "mean": 257.8125
+        },
+        "gap_cost_delta": {
+          "n": 96,
+          "min": -135,
+          "p10": -30,
+          "median": 37.5,
+          "p90": 195,
+          "max": 345,
+          "mean": 59.375
+        },
+        "added_same_day_gaps": {
+          "n": 96,
+          "min": -2,
+          "p10": 0,
+          "median": 3.0,
+          "p90": 6,
+          "max": 8,
+          "mean": 2.7291666666666665
+        },
+        "max_positive_burden": {
+          "n": 96,
+          "min": 15,
+          "p10": 50,
+          "median": 120.0,
+          "p90": 180,
+          "max": 240,
+          "mean": 111.875
+        },
+        "affected_move_people": {
+          "n": 0,
+          "min": null,
+          "p10": null,
+          "median": null,
+          "p90": null,
+          "max": null,
+          "mean": null
+        },
+        "affected_new_required_people": {
+          "n": 0,
+          "min": null,
+          "p10": null,
+          "median": null,
+          "p90": null,
+          "max": null,
+          "mean": null
+        },
+        "displacement_minutes": {
+          "n": 0,
+          "min": null,
+          "p10": null,
+          "median": null,
+          "p90": null,
+          "max": null,
+          "mean": null
+        }
+      },
+      "individual_burden": {
+        "n": 438,
+        "min": -30,
+        "p10": 15,
+        "median": 60.0,
+        "p90": 135,
+        "max": 240,
+        "mean": 69.20091324200914
+      },
+      "negative_individual_burdens": 11,
+      "zero_individual_burdens": 18,
+      "positive_individual_burdens": 409,
+      "latency_ms": {}
+    },
+    "C": {
+      "requests": 192,
+      "feasible": 120,
+      "success_rate": 0.625,
+      "conditional_relocations": 48,
+      "proposal_share": 0.4,
+      "preferred_minutes": 6910,
+      "required_meeting_minutes": 16020,
+      "preferred_coverage": 0.4313358302122347,
+      "metrics": {
+        "total_cost": {
+          "n": 120,
+          "min": -15,
+          "p10": 150,
+          "median": 390.0,
+          "p90": 810,
+          "max": 1190,
+          "mean": 441.3333333333333
+        },
+        "wait_minutes": {
+          "n": 120,
+          "min": 0,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 90,
+          "max": 90,
+          "mean": 16
+        },
+        "gap_cost_delta": {
+          "n": 120,
+          "min": -135,
+          "p10": 15,
+          "median": 105.0,
+          "p90": 270,
+          "max": 555,
+          "mean": 127.625
+        },
+        "added_same_day_gaps": {
+          "n": 120,
+          "min": -1,
+          "p10": 0,
+          "median": 3.0,
+          "p90": 6,
+          "max": 8,
+          "mean": 2.8916666666666666
+        },
+        "max_positive_burden": {
+          "n": 120,
+          "min": 15,
+          "p10": 75,
+          "median": 150.0,
+          "p90": 270,
+          "max": 380,
+          "mean": 167.79166666666666
+        },
+        "affected_move_people": {
+          "n": 48,
+          "min": 1,
+          "p10": 1,
+          "median": 1.5,
+          "p90": 3,
+          "max": 3,
+          "mean": 1.875
+        },
+        "affected_new_required_people": {
+          "n": 48,
+          "min": 1,
+          "p10": 1,
+          "median": 1.5,
+          "p90": 3,
+          "max": 3,
+          "mean": 1.875
+        },
+        "displacement_minutes": {
+          "n": 48,
+          "min": 150,
+          "p10": 150,
+          "median": 165.0,
+          "p90": 180,
+          "max": 180,
+          "mean": 166.5625
+        }
+      },
+      "individual_burden": {
+        "n": 534,
+        "min": -30,
+        "p10": 30,
+        "median": 75.0,
+        "p90": 195,
+        "max": 380,
+        "mean": 96.92883895131087
+      },
+      "negative_individual_burdens": 8,
+      "zero_individual_burdens": 13,
+      "positive_individual_burdens": 513,
+      "latency_ms": {}
+    },
+    "D": {
+      "requests": 192,
+      "feasible": 120,
+      "success_rate": 0.625,
+      "conditional_relocations": 29,
+      "proposal_share": 0.24166666666666667,
+      "preferred_minutes": 7010,
+      "required_meeting_minutes": 16020,
+      "preferred_coverage": 0.43757802746566793,
+      "metrics": {
+        "total_cost": {
+          "n": 120,
+          "min": -15,
+          "p10": 80,
+          "median": 292.5,
+          "p90": 675,
+          "max": 970,
+          "mean": 339.5
+        },
+        "wait_minutes": {
+          "n": 120,
+          "min": 0,
+          "p10": 0,
+          "median": 37.5,
+          "p90": 1440,
+          "max": 1515,
+          "mean": 227.875
+        },
+        "gap_cost_delta": {
+          "n": 120,
+          "min": -135,
+          "p10": -30,
+          "median": 45.0,
+          "p90": 195,
+          "max": 345,
+          "mean": 66.125
+        },
+        "added_same_day_gaps": {
+          "n": 120,
+          "min": -2,
+          "p10": 0,
+          "median": 3.0,
+          "p90": 6,
+          "max": 10,
+          "mean": 2.8666666666666667
+        },
+        "max_positive_burden": {
+          "n": 120,
+          "min": 15,
+          "p10": 50,
+          "median": 120.0,
+          "p90": 180,
+          "max": 305,
+          "mean": 122.16666666666667
+        },
+        "affected_move_people": {
+          "n": 29,
+          "min": 1,
+          "p10": 1,
+          "median": 1,
+          "p90": 3,
+          "max": 3,
+          "mean": 1.793103448275862
+        },
+        "affected_new_required_people": {
+          "n": 29,
+          "min": 1,
+          "p10": 1,
+          "median": 1,
+          "p90": 3,
+          "max": 3,
+          "mean": 1.793103448275862
+        },
+        "displacement_minutes": {
+          "n": 29,
+          "min": 165,
+          "p10": 180,
+          "median": 225,
+          "p90": 1650,
+          "max": 1665,
+          "mean": 814.1379310344828
+        }
+      },
+      "individual_burden": {
+        "n": 534,
+        "min": -50,
+        "p10": 15,
+        "median": 60.0,
+        "p90": 150,
+        "max": 305,
+        "mean": 74.63483146067416
+      },
+      "negative_individual_burdens": 14,
+      "zero_individual_burdens": 21,
+      "positive_individual_burdens": 499,
+      "latency_ms": {}
+    },
+    "E": {
+      "requests": 192,
+      "feasible": 120,
+      "success_rate": 0.625,
+      "conditional_relocations": 29,
+      "proposal_share": 0.24166666666666667,
+      "preferred_minutes": 6830,
+      "required_meeting_minutes": 16020,
+      "preferred_coverage": 0.4263420724094881,
+      "metrics": {
+        "total_cost": {
+          "n": 120,
+          "min": -15,
+          "p10": 80,
+          "median": 300.0,
+          "p90": 675,
+          "max": 970,
+          "mean": 345.3333333333333
+        },
+        "wait_minutes": {
+          "n": 120,
+          "min": 0,
+          "p10": 0,
+          "median": 37.5,
+          "p90": 1440,
+          "max": 1515,
+          "mean": 217.625
+        },
+        "gap_cost_delta": {
+          "n": 120,
+          "min": -135,
+          "p10": -30,
+          "median": 45.0,
+          "p90": 195,
+          "max": 480,
+          "mean": 70.75
+        },
+        "added_same_day_gaps": {
+          "n": 120,
+          "min": -2,
+          "p10": 0,
+          "median": 3.0,
+          "p90": 6,
+          "max": 10,
+          "mean": 2.8666666666666667
+        },
+        "max_positive_burden": {
+          "n": 120,
+          "min": 15,
+          "p10": 50,
+          "median": 120.0,
+          "p90": 180,
+          "max": 305,
+          "mean": 118.16666666666667
+        },
+        "affected_move_people": {
+          "n": 29,
+          "min": 1,
+          "p10": 1,
+          "median": 1,
+          "p90": 3,
+          "max": 3,
+          "mean": 1.793103448275862
+        },
+        "affected_new_required_people": {
+          "n": 29,
+          "min": 1,
+          "p10": 1,
+          "median": 1,
+          "p90": 3,
+          "max": 3,
+          "mean": 1.793103448275862
+        },
+        "displacement_minutes": {
+          "n": 29,
+          "min": 165,
+          "p10": 180,
+          "median": 1230,
+          "p90": 1665,
+          "max": 1665,
+          "mean": 911.8965517241379
+        }
+      },
+      "individual_burden": {
+        "n": 534,
+        "min": -40,
+        "p10": 30,
+        "median": 60.0,
+        "p90": 150,
+        "max": 305,
+        "mean": 75.96441947565543
+      },
+      "negative_individual_burdens": 12,
+      "zero_individual_burdens": 19,
+      "positive_individual_burdens": 503,
+      "latency_ms": {}
+    },
+    "F": {
+      "requests": 192,
+      "feasible": 120,
+      "success_rate": 0.625,
+      "conditional_relocations": 28,
+      "proposal_share": 0.23333333333333334,
+      "preferred_minutes": 6995,
+      "required_meeting_minutes": 16020,
+      "preferred_coverage": 0.43664169787765295,
+      "metrics": {
+        "total_cost": {
+          "n": 120,
+          "min": -15,
+          "p10": 80,
+          "median": 312.5,
+          "p90": 675,
+          "max": 970,
+          "mean": 353.875
+        },
+        "wait_minutes": {
+          "n": 120,
+          "min": 0,
+          "p10": 0,
+          "median": 60.0,
+          "p90": 1440,
+          "max": 1515,
+          "mean": 228.625
+        },
+        "gap_cost_delta": {
+          "n": 120,
+          "min": -135,
+          "p10": -30,
+          "median": 45.0,
+          "p90": 210,
+          "max": 345,
+          "mean": 69.625
+        },
+        "added_same_day_gaps": {
+          "n": 120,
+          "min": -2,
+          "p10": 0,
+          "median": 3.0,
+          "p90": 6,
+          "max": 10,
+          "mean": 2.8833333333333333
+        },
+        "max_positive_burden": {
+          "n": 120,
+          "min": 15,
+          "p10": 60,
+          "median": 120.0,
+          "p90": 210,
+          "max": 350,
+          "mean": 130.83333333333334
+        },
+        "affected_move_people": {
+          "n": 28,
+          "min": 1,
+          "p10": 1,
+          "median": 1.0,
+          "p90": 3,
+          "max": 3,
+          "mean": 1.8214285714285714
+        },
+        "affected_new_required_people": {
+          "n": 28,
+          "min": 1,
+          "p10": 1,
+          "median": 1.0,
+          "p90": 3,
+          "max": 3,
+          "mean": 1.8214285714285714
+        },
+        "displacement_minutes": {
+          "n": 28,
+          "min": 165,
+          "p10": 165,
+          "median": 195.0,
+          "p90": 225,
+          "max": 1245,
+          "mean": 268.39285714285717
+        }
+      },
+      "individual_burden": {
+        "n": 534,
+        "min": -50,
+        "p10": 15,
+        "median": 60.0,
+        "p90": 150,
+        "max": 350,
+        "mean": 77.9119850187266
+      },
+      "negative_individual_burdens": 14,
+      "zero_individual_burdens": 21,
+      "positive_individual_burdens": 499,
+      "latency_ms": {}
+    }
+  },
+  "matched": {
+    "B-A": {
+      "n": 96,
+      "wins": 34,
+      "ties": 62,
+      "losses": 0,
+      "absolute_cost_difference": {
+        "n": 96,
+        "min": 0,
+        "p10": 0,
+        "median": 0.0,
+        "p90": 120,
+        "max": 350,
+        "mean": 36.5625
+      },
+      "differences": {
+        "total_cost": {
+          "n": 96,
+          "min": -350,
+          "p10": -120,
+          "median": 0.0,
+          "p90": 0,
+          "max": 0,
+          "mean": -36.5625
+        },
+        "wait_minutes": {
+          "n": 96,
+          "min": 0,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 1440,
+          "max": 1515,
+          "mean": 218.4375
+        },
+        "gap_cost_delta": {
+          "n": 96,
+          "min": -255,
+          "p10": -90,
+          "median": 0.0,
+          "p90": 0,
+          "max": 45,
+          "mean": -24.6875
+        },
+        "added_same_day_gaps": {
+          "n": 96,
+          "min": -3,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 1,
+          "max": 3,
+          "mean": 0.07291666666666667
+        },
+        "max_positive_burden": {
+          "n": 96,
+          "min": -180,
+          "p10": -70,
+          "median": 0.0,
+          "p90": 0,
+          "max": 45,
+          "mean": -15.78125
+        },
+        "preferred_coverage_points": {
+          "n": 96,
+          "min": -50.0,
+          "p10": -16.666666666666668,
+          "median": 0.0,
+          "p90": 37.5,
+          "max": 100.0,
+          "mean": 4.08275462962963
+        }
+      },
+      "worsened": {
+        "total_cost": 0,
+        "wait_minutes": 34,
+        "gap_cost_delta": 2,
+        "added_same_day_gaps": 17,
+        "max_positive_burden": 4,
+        "preferred_coverage_points": 12
+      },
+      "left_only": 0,
+      "right_only": 0,
+      "cost_loss_seeds": [],
+      "fairness_loss_seeds": [
+        760061027,
+        760061098,
+        760061099,
+        760061115
+      ]
+    },
+    "C-A": {
+      "n": 96,
+      "wins": 1,
+      "ties": 72,
+      "losses": 23,
+      "absolute_cost_difference": {
+        "n": 96,
+        "min": 0,
+        "p10": 0,
+        "median": 0.0,
+        "p90": 210,
+        "max": 625,
+        "mean": 55.416666666666664
+      },
+      "differences": {
+        "total_cost": {
+          "n": 96,
+          "min": -30,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 210,
+          "max": 625,
+          "mean": 54.791666666666664
+        },
+        "wait_minutes": {
+          "n": 96,
+          "min": -90,
+          "p10": -90,
+          "median": 0.0,
+          "p90": 0,
+          "max": 0,
+          "mean": -19.375
+        },
+        "gap_cost_delta": {
+          "n": 96,
+          "min": -105,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 120,
+          "max": 450,
+          "mean": 29.53125
+        },
+        "added_same_day_gaps": {
+          "n": 96,
+          "min": -1,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 1,
+          "max": 5,
+          "mean": 0.25
+        },
+        "max_positive_burden": {
+          "n": 96,
+          "min": 0,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 95,
+          "max": 260,
+          "mean": 22.5
+        },
+        "preferred_coverage_points": {
+          "n": 96,
+          "min": -83.33333333333333,
+          "p10": 0.0,
+          "median": 0.0,
+          "p90": 25.0,
+          "max": 66.66666666666667,
+          "mean": 2.965856481481482
+        }
+      },
+      "worsened": {
+        "total_cost": 23,
+        "wait_minutes": 0,
+        "gap_cost_delta": 21,
+        "added_same_day_gaps": 16,
+        "max_positive_burden": 22,
+        "preferred_coverage_points": 6
+      },
+      "left_only": 24,
+      "right_only": 0,
+      "cost_loss_seeds": [
+        760061008,
+        760061010,
+        760061024,
+        760061026,
+        760061040,
+        760061042,
+        760061058,
+        760061072,
+        760061074,
+        760061088,
+        760061090,
+        760061104,
+        760061106,
+        760061120,
+        760061122,
+        760061136,
+        760061138,
+        760061152,
+        760061154,
+        760061168,
+        760061170,
+        760061184,
+        760061186
+      ],
+      "fairness_loss_seeds": [
+        760061008,
+        760061010,
+        760061024,
+        760061026,
+        760061040,
+        760061042,
+        760061056,
+        760061058,
+        760061074,
+        760061088,
+        760061090,
+        760061104,
+        760061106,
+        760061120,
+        760061122,
+        760061136,
+        760061138,
+        760061152,
+        760061154,
+        760061170,
+        760061184,
+        760061186
+      ]
+    },
+    "D-A": {
+      "n": 96,
+      "wins": 39,
+      "ties": 57,
+      "losses": 0,
+      "absolute_cost_difference": {
+        "n": 96,
+        "min": 0,
+        "p10": 0,
+        "median": 0.0,
+        "p90": 125,
+        "max": 350,
+        "mean": 40.052083333333336
+      },
+      "differences": {
+        "total_cost": {
+          "n": 96,
+          "min": -350,
+          "p10": -125,
+          "median": 0.0,
+          "p90": 0,
+          "max": 0,
+          "mean": -40.052083333333336
+        },
+        "wait_minutes": {
+          "n": 96,
+          "min": -90,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 1440,
+          "max": 1515,
+          "mean": 244.21875
+        },
+        "gap_cost_delta": {
+          "n": 96,
+          "min": -255,
+          "p10": -90,
+          "median": 0.0,
+          "p90": 0,
+          "max": 45,
+          "mean": -26.71875
+        },
+        "added_same_day_gaps": {
+          "n": 96,
+          "min": -3,
+          "p10": -1,
+          "median": 0.0,
+          "p90": 1,
+          "max": 3,
+          "mean": 0.08333333333333333
+        },
+        "max_positive_burden": {
+          "n": 96,
+          "min": -180,
+          "p10": -70,
+          "median": 0.0,
+          "p90": 0,
+          "max": 45,
+          "mean": -16.354166666666668
+        },
+        "preferred_coverage_points": {
+          "n": 96,
+          "min": -50.0,
+          "p10": -16.666666666666668,
+          "median": 0.0,
+          "p90": 50.0,
+          "max": 100.0,
+          "mean": 5.081018518518518
+        }
+      },
+      "worsened": {
+        "total_cost": 0,
+        "wait_minutes": 36,
+        "gap_cost_delta": 3,
+        "added_same_day_gaps": 19,
+        "max_positive_burden": 4,
+        "preferred_coverage_points": 13
+      },
+      "left_only": 24,
+      "right_only": 0,
+      "cost_loss_seeds": [],
+      "fairness_loss_seeds": [
+        760061027,
+        760061098,
+        760061099,
+        760061115
+      ]
+    },
+    "D-B": {
+      "n": 96,
+      "wins": 5,
+      "ties": 91,
+      "losses": 0,
+      "absolute_cost_difference": {
+        "n": 96,
+        "min": 0,
+        "p10": 0,
+        "median": 0.0,
+        "p90": 0,
+        "max": 200,
+        "mean": 3.4895833333333335
+      },
+      "differences": {
+        "total_cost": {
+          "n": 96,
+          "min": -200,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 0,
+          "max": 0,
+          "mean": -3.4895833333333335
+        },
+        "wait_minutes": {
+          "n": 96,
+          "min": -90,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 0,
+          "max": 1380,
+          "mean": 25.78125
+        },
+        "gap_cost_delta": {
+          "n": 96,
+          "min": -90,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 0,
+          "max": 45,
+          "mean": -2.03125
+        },
+        "added_same_day_gaps": {
+          "n": 96,
+          "min": -2,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 0,
+          "max": 3,
+          "mean": 0.010416666666666666
+        },
+        "max_positive_burden": {
+          "n": 96,
+          "min": -15,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 0,
+          "max": 0,
+          "mean": -0.5729166666666666
+        },
+        "preferred_coverage_points": {
+          "n": 96,
+          "min": -25.0,
+          "p10": 0.0,
+          "median": 0.0,
+          "p90": 0.0,
+          "max": 50.0,
+          "mean": 0.998263888888889
+        }
+      },
+      "worsened": {
+        "total_cost": 0,
+        "wait_minutes": 2,
+        "gap_cost_delta": 1,
+        "added_same_day_gaps": 2,
+        "max_positive_burden": 0,
+        "preferred_coverage_points": 1
+      },
+      "left_only": 24,
+      "right_only": 0,
+      "cost_loss_seeds": [],
+      "fairness_loss_seeds": []
+    },
+    "D-C": {
+      "n": 120,
+      "wins": 75,
+      "ties": 45,
+      "losses": 0,
+      "absolute_cost_difference": {
+        "n": 120,
+        "min": 0,
+        "p10": 0,
+        "median": 30.0,
+        "p90": 270,
+        "max": 825,
+        "mean": 101.83333333333333
+      },
+      "differences": {
+        "total_cost": {
+          "n": 120,
+          "min": -825,
+          "p10": -270,
+          "median": -30.0,
+          "p90": 0,
+          "max": 0,
+          "mean": -101.83333333333333
+        },
+        "wait_minutes": {
+          "n": 120,
+          "min": 0,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 1440,
+          "max": 1515,
+          "mean": 211.875
+        },
+        "gap_cost_delta": {
+          "n": 120,
+          "min": -540,
+          "p10": -195,
+          "median": -30.0,
+          "p90": 0,
+          "max": 45,
+          "mean": -61.5
+        },
+        "added_same_day_gaps": {
+          "n": 120,
+          "min": -5,
+          "p10": -1,
+          "median": 0.0,
+          "p90": 1,
+          "max": 6,
+          "mean": -0.025
+        },
+        "max_positive_burden": {
+          "n": 120,
+          "min": -275,
+          "p10": -140,
+          "median": -15.0,
+          "p90": 0,
+          "max": 45,
+          "mean": -45.625
+        },
+        "preferred_coverage_points": {
+          "n": 120,
+          "min": -100.0,
+          "p10": -25.0,
+          "median": 0.0,
+          "p90": 33.333333333333336,
+          "max": 100.0,
+          "mean": 1.3449074074074072
+        }
+      },
+      "worsened": {
+        "total_cost": 0,
+        "wait_minutes": 58,
+        "gap_cost_delta": 2,
+        "added_same_day_gaps": 29,
+        "max_positive_burden": 4,
+        "preferred_coverage_points": 19
+      },
+      "left_only": 0,
+      "right_only": 0,
+      "cost_loss_seeds": [],
+      "fairness_loss_seeds": [
+        760061027,
+        760061098,
+        760061099,
+        760061115
+      ]
+    },
+    "D-E": {
+      "n": 120,
+      "wins": 14,
+      "ties": 106,
+      "losses": 0,
+      "absolute_cost_difference": {
+        "n": 120,
+        "min": 0,
+        "p10": 0,
+        "median": 0.0,
+        "p90": 10,
+        "max": 245,
+        "mean": 5.833333333333333
+      },
+      "differences": {
+        "total_cost": {
+          "n": 120,
+          "min": -245,
+          "p10": -10,
+          "median": 0.0,
+          "p90": 0,
+          "max": 0,
+          "mean": -5.833333333333333
+        },
+        "wait_minutes": {
+          "n": 120,
+          "min": -1440,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 0,
+          "max": 1440,
+          "mean": 10.25
+        },
+        "gap_cost_delta": {
+          "n": 120,
+          "min": -135,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 0,
+          "max": 60,
+          "mean": -4.625
+        },
+        "added_same_day_gaps": {
+          "n": 120,
+          "min": -3,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 0,
+          "max": 3,
+          "mean": 0
+        },
+        "max_positive_burden": {
+          "n": 120,
+          "min": 0,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 15,
+          "max": 120,
+          "mean": 4
+        },
+        "preferred_coverage_points": {
+          "n": 120,
+          "min": -50.0,
+          "p10": 0.0,
+          "median": 0.0,
+          "p90": 0.0,
+          "max": 66.66666666666667,
+          "mean": 1.0416666666666667
+        }
+      },
+      "worsened": {
+        "total_cost": 0,
+        "wait_minutes": 4,
+        "gap_cost_delta": 2,
+        "added_same_day_gaps": 5,
+        "max_positive_burden": 14,
+        "preferred_coverage_points": 3
+      },
+      "left_only": 0,
+      "right_only": 0,
+      "cost_loss_seeds": [],
+      "fairness_loss_seeds": [
+        760061006,
+        760061027,
+        760061038,
+        760061098,
+        760061099,
+        760061102,
+        760061114,
+        760061115,
+        760061144,
+        760061146,
+        760061152,
+        760061178,
+        760061182,
+        760061186
+      ]
+    },
+    "D-F": {
+      "n": 120,
+      "wins": 11,
+      "ties": 109,
+      "losses": 0,
+      "absolute_cost_difference": {
+        "n": 120,
+        "min": 0,
+        "p10": 0,
+        "median": 0.0,
+        "p90": 0,
+        "max": 255,
+        "mean": 14.375
+      },
+      "differences": {
+        "total_cost": {
+          "n": 120,
+          "min": -255,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 0,
+          "max": 0,
+          "mean": -14.375
+        },
+        "wait_minutes": {
+          "n": 120,
+          "min": -90,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 0,
+          "max": 0,
+          "mean": -0.75
+        },
+        "gap_cost_delta": {
+          "n": 120,
+          "min": -195,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 0,
+          "max": 45,
+          "mean": -3.5
+        },
+        "added_same_day_gaps": {
+          "n": 120,
+          "min": -1,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 0,
+          "max": 1,
+          "mean": -0.016666666666666666
+        },
+        "max_positive_burden": {
+          "n": 120,
+          "min": -240,
+          "p10": 0,
+          "median": 0.0,
+          "p90": 0,
+          "max": 0,
+          "mean": -8.666666666666666
+        },
+        "preferred_coverage_points": {
+          "n": 120,
+          "min": 0.0,
+          "p10": 0.0,
+          "median": 0.0,
+          "p90": 0.0,
+          "max": 12.5,
+          "mean": 0.10416666666666667
+        }
+      },
+      "worsened": {
+        "total_cost": 0,
+        "wait_minutes": 0,
+        "gap_cost_delta": 3,
+        "added_same_day_gaps": 1,
+        "max_positive_burden": 0,
+        "preferred_coverage_points": 0
+      },
+      "left_only": 0,
+      "right_only": 0,
+      "cost_loss_seeds": [],
+      "fairness_loss_seeds": []
+    }
+  }
+}

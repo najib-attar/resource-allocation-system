@@ -1,0 +1,6 @@
+# Keep portable evidence checksums stable across Windows and Linux checkouts.
+*.csv text eol=lf
+*.json text eol=lf
+*.txt text eol=lf
+*.png binary
+*.zip binary

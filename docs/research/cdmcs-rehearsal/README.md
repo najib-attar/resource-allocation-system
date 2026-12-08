@@ -1,54 +1,39 @@
-# CDMCS group meeting pilot
+# CDMCS on the persistent fictional faculty profile
 
-The opt-in Campus Space pilot supports persistent one-to-one, one-to-many,
-many-to-one, and many-to-many meetings among fictional students,
-instructors, research assistants, staff and administrators. It shares
-the application session, PostgreSQL calendar, Inbox, and room approval
-services. Standard appointments and the original **Meeting rehearsal**
-remain available. [Architecture, role matrix and diagrams](group-meeting-architecture.md)
+The dedicated Campus Space launcher enables persistent one-to-one, one-to-many,
+many-to-one and many-to-many meetings among fictional students, instructors,
+research assistants, staff and administrators. It shares authentication,
+the PostgreSQL calendar, Inbox and room approval services with the regular app.
+Ordinary appointments use the standard scheduler. The original disposable
+Meeting rehearsal has its own launcher.
 
-[Software evaluation, traceability and reproduction commands](software-evaluation.md)
+## Current operator and research guides
 
-[Scientific evaluation of baselines, fairness and scalability](scientific-evaluation.md)
+- [Persistent Windows demonstration and launch commands](../../demo-walkthrough.md#persistent-fictional-faculty-meetings)
+- [Runtime architecture, role matrix, persistence and consent](group-meeting-architecture.md)
+- [Software evaluation and reproduction commands](software-evaluation.md)
+- [Scientific evaluation and post-hoc scope check](scientific-evaluation.md)
+- [Final acceptance and integration preparation](final-acceptance.md)
+- [Portable thesis evidence and executable checksums](evidence/README.md)
 
-The [weight evaluation](weight-analysis.md) compares all 18 configurations
-on common metrics. Use rates 1/2/4, gap weight 1, a 120-minute hard cutoff,
-delay 10 per local day, and relocation costs of 25 fixed plus 50 per affected
-participant. The weight comparison is provisional and applies to the
-rehearsal. [Raw comparison data](weight-observations.csv) ·
+The [weight evaluation](weight-analysis.md) compares 18 configurations on
+common metrics. Time rates 1/2/4, gap weight 1 and a 120-minute cutoff, delay
+10 per local day, and relocation costs of 25 fixed plus 50 per affected
+participant remain provisional synthetic coefficients. Absolute relocation
+displacement has no direct cost term. Human calibration is deferred.
+[Raw comparison data](weight-observations.csv) ·
 [Machine-readable summary](weight-summary.json) · [Comparison export](weight-comparison.csv) ·
 [Preliminary W0–W5 record](preliminary-w0-w5.md)
 
-## Existing İTÜ demonstration profile
+## Separate regular İTÜ profile
 
-The persistent deployment uses `ras_itu_demo` on PostgreSQL port `55546`.
-Point the verification launcher to the existing
-`build/local-demos/itu-bbf-fall-2026` directory in the checkout that owns it.
-With its PostgreSQL listener running, omit `--serve` to verify profile ownership
-and schema in read-only transactions.
+The original İTÜ demonstration uses the regular scheduler and its own
+launcher. Its historical 0051h serving exception applied while the checkout
+head was 0051i. The current head is 0051j and the launcher rejects serving
+a stale 0051h schema. The walkthrough uses the separately owned fictional
+faculty profile.
 
-~~~powershell
-$python = 'C:\path\to\venv\Scripts\python.exe'
-$postgresBin = 'C:\path\to\PostgreSQL\17\bin'
-$profile = 'C:\path\to\owning-checkout\build\local-demos\itu-bbf-fall-2026'
-& $python -B scripts/run_itu_cdmcs.py --state-dir $profile
-~~~
-
-The same launcher can serve the existing regular Campus Space profile at
-`0051h`. The `0051i` migration adds pilot-only audit guards and is required
-for a new CDMCS rehearsal.
-
-~~~powershell
-& $python -B scripts/build_backend.py --if-needed
-& $python -B scripts/run_itu_cdmcs.py --state-dir $profile --serve --postgres-bin $postgresBin
-~~~
-
-The launcher can start the existing owned PostgreSQL cluster. It reuses
-the profile's credentials and server settings, and has no initialization or
-migration path. The persistent profile continues using the regular
-scheduler. Native CDMCS recommendations use the separate opt-in pilot below.
-
-## Run on Windows
+## Historical disposable rehearsal
 
 Run from the application integration checkout with the repository's Python
 dependencies, PostgreSQL tools, a matching production C++ executable and
@@ -86,7 +71,7 @@ Only the public slot and its source metadata are mirrored. The instructor
 and enrollment are fictional. Omit the optional archive if the available
 fixture dates do not contain a matching session inside the academic term.
 
-## Demonstration
+### Original workflow sequence
 
 1. Sign in as any organizer and open **Group meetings → Find meeting times**.
    Choose required guests, any co-hosts, and optional invitees. Direct options
@@ -129,14 +114,14 @@ accounts for teaching schedules, existing reservations, capacity and access
 for everyone invited. The existing room lifecycle approves and owns the
 reservation. The meeting finalizes its participant commitments separately.
 An automatic relocation candidate can move at most one confirmed flexible
-online meeting. Search is bounded to three eligible flexible targets and four
+online meeting. Search is bounded to three potential flexible targets and up to four
 replacement starts per target. Ordinary academic commitments stay protected.
 Explicit rescheduling of a confirmed meeting uses a standalone approval
 proposal instead of moving another meeting. A standalone proposal preserves
 the duration, participants and location mode. Activation on real private
 calendars still requires agreed participant consent and disclosure policy.
 
-## Verification commands
+### Historical rehearsal verification commands
 
 ~~~powershell
 $env:CDMCS_REHEARSAL_TEST_ENGINE = $cdmcs
@@ -172,7 +157,7 @@ retained CRN 12367 and its normalized 27 November interval of
 14:00–17:00 Istanbul time. A date-scoped browser search excluded that
 interval.
 
-## Persistent pilot verification
+## Historical persistent pilot verification
 
 Verified on 26 November 2026 with disposable PostgreSQL, the verified
 standalone CDMCS executable and the existing production C++ executable.

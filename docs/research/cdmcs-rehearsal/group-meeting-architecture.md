@@ -45,8 +45,8 @@ move still requires explicit consent.
 
 ## Pilot permission matrix
 
-All actions require one of the provisioned, active fictional identities
-and an authenticated session on the disposable pilot database.
+All actions require a provisioned, active fictional identity and an
+authenticated session on an owned fictional profile.
 
 | Fictional identity | Start as organizer and select participants | Respond as a member | Physical booking authority |
 | --- | --- | --- | --- |
@@ -75,7 +75,8 @@ meetings, preferences, or approvals.
 
 The generalized meeting routes can be installed without the research
 rehearsal routes. Ordinary application startup installs neither. The
-disposable launcher issues ownership evidence from the cluster it created.
+dedicated faculty launcher verifies ownership of a persisted profile. The
+research launcher issues ownership evidence for the disposable cluster it creates.
 Activation checks the local listener, database and schema identity, data
 directory, postmaster generation, ownership marker, Alembic head, exact
 fictional roster and pinned executable. Runtime transactions recheck the
@@ -87,17 +88,21 @@ apply.
 
 Rehearsal mode retains the original short fixture and scoring context.
 Faculty test mode requires an owned disposable database and a testing
-application. It supports up to 256 approved fictional identities and an
-academic period of up to 366 elapsed days. Selection remains limited to
-eight participants. There is no persistent activation mode in this package.
+application. The faculty modes support up to 256 approved fictional
+identities and an academic period of up to 366 elapsed days. A selection
+contains at most eight people, including the organizer and optional invitees.
+Persistent local mode uses its pinned academic inputs and explicit
+`serve --enable-cdmcs` activation.
 
-Faculty test mode allows selection of up to three consecutive local dates
+Both faculty modes allow selection of up to three consecutive local dates
 within the academic period. Each computation reads those dates and two
 local dates on each side, including at an academic-period boundary.
 Hard publications determine candidate eligibility within the selected
 range. The academic bounds continue to govern booking and consent actions.
 For one-move alternatives, replacement starts come from the selected
-range. The existing bounded sample of replacement starts still applies.
+range on a 15-minute grid. The planner examines at most three candidate
+targets before full eligibility validation and keeps the first two and
+last two distinct free replacements for each eligible target.
 
 The extra local dates keep nearby commitments and the native start-date
 comparison intact. Even an eligible old arrangement crossing into the
@@ -108,11 +113,14 @@ and unresolved facts within scope remain protected. The compiler keeps its
 256-candidate ceiling. The native batches share the earliest candidate
 and identical context, which preserves the local-day delay reference.
 Over-budget selections must be narrowed before any recommendation is
-returned.
+returned. The process runner pins the executable, caps each invocation at
+five seconds within the shared 35-second search budget, and applies
+256 MiB memory, 4 MiB input and 512 KiB per-stream output limits. A
+PostgreSQL advisory transaction lease gates search admission per owned database.
 
 Each search uses the newest personal preference revision when its timezone
 and effective dates cover the whole calculation period. The short
-rehearsal uses its original fixture-wide rule. Faculty test participants
+rehearsal uses its original fixture-wide rule. Faculty participants
 can save one effective range without covering the academic term. Missing,
 deactivated, unreadable or inapplicable revisions use the same synthetic
 defaults. The public policy notice stays independent of participants'
@@ -120,11 +128,10 @@ private states.
 
 ## Persistent profile and migration
 
-The existing İTÜ profile and the native pilot have separate launch paths.
-The profile verification launcher reads the owner marker, confirms the
-listener's cluster directory and checks the actual database revision. It
-serves the regular app after operator-approved migration. It does not enable
-the synthetic authorization boundary on that profile.
+The original İTÜ profile serves the regular app through its separate
+verification launcher. The dedicated faculty launcher verifies the local
+fictional profile independently and requires current Alembic head `0051j`.
+The following migration observations are historical.
 
 On 26 November 2026 the owned PostgreSQL 17.11 profile at `0051e` held
 239 identities, 220 enabled logins, 117 courses, 147 sections, 132 scheduled
@@ -168,6 +175,10 @@ Revision `0051i` protects decisions attached to resolved replacement
 proposals from mutation. It governs the synthetic pilot. The current launcher
 requires the repository's schema head. Confirmed group
 holds stay part of conflict checks if the pilot interface is disabled.
+Revision `0051j` binds replacement room requests to their intended confirmed
+meeting and source revision. The approved-room link resumes rescheduling
+that meeting. The original remains in place until required participants
+approve and a final transaction validates and applies the replacement.
 
 ### Persistent fictional faculty profile
 
@@ -235,6 +246,14 @@ new group and writes both sets of notifications in one transaction.
 A failed recheck rolls the whole operation back. Refusal preserves the
 original reservation. Protected teaching, ordinary confirmed appointments,
 and physical group meetings stay fixed.
+
+The native objective sums signed personal time and nearby-gap deltas, 10
+points per local civil day from the earliest start, and 25 fixed plus 50 per
+affected required participant for a move. It uses time rates 1/2/4, gap
+weight 1 and a 120-minute cutoff. Maximum positive individual burden
+breaks cost ties before chronological ordering. Absolute relocation
+displacement has no direct cost term. The [weight study](weight-analysis.md)
+records the synthetic selection of coefficients.
 
 ## Persistence diagram
 

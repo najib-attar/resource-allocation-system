@@ -1,0 +1,28 @@
+Approved CDMCS ancestry at the P8 baseline (December 8, 2026)
+Original integration tip and live PR #30 head: a773d4c5c79a23bedd62343d74cea5e3740d49f1
+Observed live main and branch root: 6ee8cf6a34970c843df19d087c621a5f9cbc166a
+P8 baseline (approved P6): c92481c3fd4bcf2f183b01dc8cf098e6547507a9
+
+Original integration sequence (11 commits)
+00b7939aab9f20e3a6dd652c9ac679ad225a6209 research: compare CDMCS weights on common calendar metrics
+2f740063ab260aef54f4c8627df391275eaf6cf6 feat: add opt-in CDMCS meeting rehearsal
+bf80996c3a59e85953aa7469030cc367d5936170 docs: finalize CDMCS weight comparison and preserve preliminary results
+f7b80d5232bdbf47fc21a048f7dcaaa6e80bafc1 feat: persist CDMCS group meetings in the opt-in pilot
+b74bee16aca7998367b3f3ecdb4bf9029cb4ec86 Add a verified launcher for the existing ITU profile
+9121637102429a67ecb63dd9a054a8fd4524180f Complete consent-based meeting changes and faculty-reviewed group rooms
+6d8c5516ebf2f0426817139fc75ecf220fe1336e Run native meeting regressions in hosted application CI
+230f60f43a2f5ac642c7e2c4df5db6d7f3b60f57 Persist calendar test participants before their commitments
+b97e4b93e15f4d069dad6e5574624e0bf8e20514 Index group meeting foreign keys and verify migration guards
+1a45c2d9b234561a7f04e85d585e7bdb85302376 Fix Windows startup for the owned ITU PostgreSQL cluster
+a773d4c5c79a23bedd62343d74cea5e3740d49f1 Harden CDMCS consent history and booking boundaries
+
+Approved completion sequence (9 commits)
+3ab99aeb2539ab0fbbf1f8ab49063220429a6f46 Fix complete joint room and time search in CDMCS
+7764c33d29d39d31f8084466f8bd448b6ba8a3ff Bind replacement room requests to confirmed meeting revisions
+d1fdb3e030984ff44f797df0ecc102ea0de43b69 Clarify rehearsal preference policy and workspace error recovery
+a8095aba8dfb88b6b2af75afafc6167368252b8a Separate CDMCS runtime and support bounded academic-period searches
+293c9496fde076f1b4abeff2e1faf7d646f97541 Harden CDMCS cross-process admission and native response validation
+5031855f079d95e0eabea1f0ea275554851fb1a1 Integrate persistent fictional faculty CDMCS profile
+155a328eeec7c72cb51b5a93cf8071c227b5fd9a Complete CDMCS participant selection and meeting workspace experience
+a6afbecc4ddff70f95e090a72048865aa1427d62 Document and verify CDMCS software acceptance
+c92481c3fd4bcf2f183b01dc8cf098e6547507a9 Evaluate CDMCS against independent scheduling baselines

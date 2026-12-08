@@ -1,0 +1,1153 @@
+seed,shape,occupancy,regime,feasible_direct,feasible_relocation,original_cd_restrictions,method,feasible,total_cost,wait_minutes,max_positive_burden,conditional_relocation,moved_id,displacement_minutes,affected_move_people
+760061000,1:1,low,direct,5,0,,A,True,150,0,90,False,,,0
+760061000,1:1,low,direct,5,0,,B,True,120,60,60,False,,,0
+760061000,1:1,low,direct,5,0,,C,True,150,0,90,False,,,0
+760061000,1:1,low,direct,5,0,,D,True,120,60,60,False,,,0
+760061000,1:1,low,direct,5,0,,E,True,120,60,60,False,,,0
+760061000,1:1,low,direct,5,0,,F,True,120,60,60,False,,,0
+760061001,1:1,low,direct,4,0,,A,True,90,0,60,False,,,0
+760061001,1:1,low,direct,4,0,,B,True,80,60,50,False,,,0
+760061001,1:1,low,direct,4,0,,C,True,90,0,60,False,,,0
+760061001,1:1,low,direct,4,0,,D,True,80,60,50,False,,,0
+760061001,1:1,low,direct,4,0,,E,True,80,60,50,False,,,0
+760061001,1:1,low,direct,4,0,,F,True,80,60,50,False,,,0
+760061002,1:1,low,direct,6,0,,A,True,90,0,60,False,,,0
+760061002,1:1,low,direct,6,0,,B,True,90,0,60,False,,,0
+760061002,1:1,low,direct,6,0,,C,True,90,0,60,False,,,0
+760061002,1:1,low,direct,6,0,,D,True,90,0,60,False,,,0
+760061002,1:1,low,direct,6,0,,E,True,90,0,60,False,,,0
+760061002,1:1,low,direct,6,0,,F,True,90,0,60,False,,,0
+760061003,1:1,low,direct,3,0,,A,True,165,0,120,False,,,0
+760061003,1:1,low,direct,3,0,,B,True,150,15,120,False,,,0
+760061003,1:1,low,direct,3,0,,C,True,165,0,120,False,,,0
+760061003,1:1,low,direct,3,0,,D,True,150,15,120,False,,,0
+760061003,1:1,low,direct,3,0,,E,True,150,15,120,False,,,0
+760061003,1:1,low,direct,3,0,,F,True,150,15,120,False,,,0
+760061004,1:1,low,move_required,0,8,,A,False,,,,,,,
+760061004,1:1,low,move_required,0,8,,B,False,,,,,,,
+760061004,1:1,low,move_required,0,8,,C,True,330,0,185,True,eligible-primary,165,1
+760061004,1:1,low,move_required,0,8,,D,True,180,0,120,True,eligible-primary,1605,1
+760061004,1:1,low,move_required,0,8,,E,True,180,0,120,True,eligible-primary,1605,1
+760061004,1:1,low,move_required,0,8,,F,True,330,0,185,True,eligible-primary,165,1
+760061005,1:1,low,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061005,1:1,low,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061005,1:1,low,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061005,1:1,low,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061005,1:1,low,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061005,1:1,low,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061006,1:1,low,move_required,0,8,,A,False,,,,,,,
+760061006,1:1,low,move_required,0,8,,B,False,,,,,,,
+760061006,1:1,low,move_required,0,8,,C,True,495,0,290,True,eligible-primary,150,2
+760061006,1:1,low,move_required,0,8,,D,True,260,0,170,True,eligible-primary,195,2
+760061006,1:1,low,move_required,0,8,,E,True,300,0,155,True,eligible-primary,1635,2
+760061006,1:1,low,move_required,0,8,,F,True,260,0,170,True,eligible-primary,195,2
+760061007,1:1,low,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061007,1:1,low,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061007,1:1,low,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061007,1:1,low,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061007,1:1,low,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061007,1:1,low,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061008,1:1,low,move_optional,3,8,,A,True,165,60,120,False,,,0
+760061008,1:1,low,move_optional,3,8,,B,True,165,60,120,False,,,0
+760061008,1:1,low,move_optional,3,8,,C,True,345,0,200,True,eligible-primary,150,1
+760061008,1:1,low,move_optional,3,8,,D,True,165,60,120,False,,,0
+760061008,1:1,low,move_optional,3,8,,E,True,165,60,120,False,,,0
+760061008,1:1,low,move_optional,3,8,,F,True,165,60,120,False,,,0
+760061009,1:1,low,move_optional,2,0,,A,True,180,90,150,False,,,0
+760061009,1:1,low,move_optional,2,0,,B,True,70,1515,30,False,,,0
+760061009,1:1,low,move_optional,2,0,,C,True,180,90,150,False,,,0
+760061009,1:1,low,move_optional,2,0,,D,True,70,1515,30,False,,,0
+760061009,1:1,low,move_optional,2,0,,E,True,70,1515,30,False,,,0
+760061009,1:1,low,move_optional,2,0,,F,True,70,1515,30,False,,,0
+760061010,1:1,low,move_optional,3,12,,A,True,210,60,135,False,,,0
+760061010,1:1,low,move_optional,3,12,,B,True,40,1515,30,False,,,0
+760061010,1:1,low,move_optional,3,12,,C,True,440,0,275,True,eligible-primary,165,2
+760061010,1:1,low,move_optional,3,12,,D,True,40,1515,30,False,,,0
+760061010,1:1,low,move_optional,3,12,,E,True,40,1515,30,False,,,0
+760061010,1:1,low,move_optional,3,12,,F,True,40,1515,30,False,,,0
+760061011,1:1,low,move_optional,4,0,,A,True,120,60,75,False,,,0
+760061011,1:1,low,move_optional,4,0,,B,True,120,60,75,False,,,0
+760061011,1:1,low,move_optional,4,0,,C,True,120,60,75,False,,,0
+760061011,1:1,low,move_optional,4,0,,D,True,120,60,75,False,,,0
+760061011,1:1,low,move_optional,4,0,,E,True,120,60,75,False,,,0
+760061011,1:1,low,move_optional,4,0,,F,True,120,60,75,False,,,0
+760061012,1:1,low,infeasible,0,0,,A,False,,,,,,,
+760061012,1:1,low,infeasible,0,0,,B,False,,,,,,,
+760061012,1:1,low,infeasible,0,0,,C,False,,,,,,,
+760061012,1:1,low,infeasible,0,0,,D,False,,,,,,,
+760061012,1:1,low,infeasible,0,0,,E,False,,,,,,,
+760061012,1:1,low,infeasible,0,0,,F,False,,,,,,,
+760061013,1:1,low,infeasible,0,0,,A,False,,,,,,,
+760061013,1:1,low,infeasible,0,0,,B,False,,,,,,,
+760061013,1:1,low,infeasible,0,0,,C,False,,,,,,,
+760061013,1:1,low,infeasible,0,0,,D,False,,,,,,,
+760061013,1:1,low,infeasible,0,0,,E,False,,,,,,,
+760061013,1:1,low,infeasible,0,0,,F,False,,,,,,,
+760061014,1:1,low,infeasible,0,0,,A,False,,,,,,,
+760061014,1:1,low,infeasible,0,0,,B,False,,,,,,,
+760061014,1:1,low,infeasible,0,0,,C,False,,,,,,,
+760061014,1:1,low,infeasible,0,0,,D,False,,,,,,,
+760061014,1:1,low,infeasible,0,0,,E,False,,,,,,,
+760061014,1:1,low,infeasible,0,0,,F,False,,,,,,,
+760061015,1:1,low,infeasible,0,0,,A,False,,,,,,,
+760061015,1:1,low,infeasible,0,0,,B,False,,,,,,,
+760061015,1:1,low,infeasible,0,0,,C,False,,,,,,,
+760061015,1:1,low,infeasible,0,0,,D,False,,,,,,,
+760061015,1:1,low,infeasible,0,0,,E,False,,,,,,,
+760061015,1:1,low,infeasible,0,0,,F,False,,,,,,,
+760061016,1:1,medium,direct,4,0,,A,True,150,0,75,False,,,0
+760061016,1:1,medium,direct,4,0,,B,True,120,60,75,False,,,0
+760061016,1:1,medium,direct,4,0,,C,True,150,0,75,False,,,0
+760061016,1:1,medium,direct,4,0,,D,True,120,60,75,False,,,0
+760061016,1:1,medium,direct,4,0,,E,True,120,60,75,False,,,0
+760061016,1:1,medium,direct,4,0,,F,True,120,60,75,False,,,0
+760061017,1:1,medium,direct,4,0,,A,True,210,0,210,False,,,0
+760061017,1:1,medium,direct,4,0,,B,True,115,1515,60,False,,,0
+760061017,1:1,medium,direct,4,0,,C,True,210,0,210,False,,,0
+760061017,1:1,medium,direct,4,0,,D,True,115,1515,60,False,,,0
+760061017,1:1,medium,direct,4,0,,E,True,115,1515,60,False,,,0
+760061017,1:1,medium,direct,4,0,,F,True,115,1515,60,False,,,0
+760061018,1:1,medium,direct,5,0,,A,True,375,0,195,False,,,0
+760061018,1:1,medium,direct,5,0,,B,True,115,1440,90,False,,,0
+760061018,1:1,medium,direct,5,0,,C,True,375,0,195,False,,,0
+760061018,1:1,medium,direct,5,0,,D,True,115,1440,90,False,,,0
+760061018,1:1,medium,direct,5,0,,E,True,115,1440,90,False,,,0
+760061018,1:1,medium,direct,5,0,,F,True,115,1440,90,False,,,0
+760061019,1:1,medium,direct,4,0,,A,True,120,0,120,False,,,0
+760061019,1:1,medium,direct,4,0,,B,True,50,60,50,False,,,0
+760061019,1:1,medium,direct,4,0,,C,True,120,0,120,False,,,0
+760061019,1:1,medium,direct,4,0,,D,True,50,60,50,False,,,0
+760061019,1:1,medium,direct,4,0,,E,True,50,60,50,False,,,0
+760061019,1:1,medium,direct,4,0,,F,True,50,60,50,False,,,0
+760061020,1:1,medium,move_required,0,4,,A,False,,,,,,,
+760061020,1:1,medium,move_required,0,4,,B,False,,,,,,,
+760061020,1:1,medium,move_required,0,4,,C,True,360,0,290,True,eligible-primary,180,1
+760061020,1:1,medium,move_required,0,4,,D,True,120,0,50,True,eligible-primary,1620,1
+760061020,1:1,medium,move_required,0,4,,E,True,120,0,50,True,eligible-primary,1620,1
+760061020,1:1,medium,move_required,0,4,,F,True,360,0,290,True,eligible-primary,180,1
+760061021,1:1,medium,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061021,1:1,medium,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061021,1:1,medium,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061021,1:1,medium,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061021,1:1,medium,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061021,1:1,medium,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061022,1:1,medium,move_required,0,8,,A,False,,,,,,,
+760061022,1:1,medium,move_required,0,8,,B,False,,,,,,,
+760061022,1:1,medium,move_required,0,8,,C,True,575,0,320,True,eligible-primary,180,2
+760061022,1:1,medium,move_required,0,8,,D,True,305,15,155,True,eligible-primary,1665,2
+760061022,1:1,medium,move_required,0,8,,E,True,305,15,155,True,eligible-primary,1665,2
+760061022,1:1,medium,move_required,0,8,,F,True,560,15,305,True,eligible-primary,180,2
+760061023,1:1,medium,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061023,1:1,medium,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061023,1:1,medium,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061023,1:1,medium,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061023,1:1,medium,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061023,1:1,medium,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061024,1:1,medium,move_optional,3,8,,A,True,180,60,120,False,,,0
+760061024,1:1,medium,move_optional,3,8,,B,True,70,1440,60,False,,,0
+760061024,1:1,medium,move_optional,3,8,,C,True,345,0,180,True,eligible-primary,180,1
+760061024,1:1,medium,move_optional,3,8,,D,True,70,1440,60,False,,,0
+760061024,1:1,medium,move_optional,3,8,,E,True,70,1440,60,False,,,0
+760061024,1:1,medium,move_optional,3,8,,F,True,70,1440,60,False,,,0
+760061025,1:1,medium,move_optional,2,0,outside_required_set new_room_resource,A,True,300,60,165,False,,,0
+760061025,1:1,medium,move_optional,2,0,outside_required_set new_room_resource,B,True,270,90,135,False,,,0
+760061025,1:1,medium,move_optional,2,0,outside_required_set new_room_resource,C,True,300,60,165,False,,,0
+760061025,1:1,medium,move_optional,2,0,outside_required_set new_room_resource,D,True,270,90,135,False,,,0
+760061025,1:1,medium,move_optional,2,0,outside_required_set new_room_resource,E,True,270,90,135,False,,,0
+760061025,1:1,medium,move_optional,2,0,outside_required_set new_room_resource,F,True,270,90,135,False,,,0
+760061026,1:1,medium,move_optional,2,12,,A,True,85,60,50,False,,,0
+760061026,1:1,medium,move_optional,2,12,,B,True,85,60,50,False,,,0
+760061026,1:1,medium,move_optional,2,12,,C,True,260,0,125,True,eligible-primary,165,2
+760061026,1:1,medium,move_optional,2,12,,D,True,85,60,50,False,,,0
+760061026,1:1,medium,move_optional,2,12,,E,True,85,60,50,False,,,0
+760061026,1:1,medium,move_optional,2,12,,F,True,85,60,50,False,,,0
+760061027,1:1,medium,move_optional,3,0,,A,True,240,60,150,False,,,0
+760061027,1:1,medium,move_optional,3,0,,B,True,220,1440,180,False,,,0
+760061027,1:1,medium,move_optional,3,0,,C,True,240,60,150,False,,,0
+760061027,1:1,medium,move_optional,3,0,,D,True,220,1440,180,False,,,0
+760061027,1:1,medium,move_optional,3,0,,E,True,240,90,120,False,,,0
+760061027,1:1,medium,move_optional,3,0,,F,True,220,1440,180,False,,,0
+760061028,1:1,medium,infeasible,0,0,,A,False,,,,,,,
+760061028,1:1,medium,infeasible,0,0,,B,False,,,,,,,
+760061028,1:1,medium,infeasible,0,0,,C,False,,,,,,,
+760061028,1:1,medium,infeasible,0,0,,D,False,,,,,,,
+760061028,1:1,medium,infeasible,0,0,,E,False,,,,,,,
+760061028,1:1,medium,infeasible,0,0,,F,False,,,,,,,
+760061029,1:1,medium,infeasible,0,0,,A,False,,,,,,,
+760061029,1:1,medium,infeasible,0,0,,B,False,,,,,,,
+760061029,1:1,medium,infeasible,0,0,,C,False,,,,,,,
+760061029,1:1,medium,infeasible,0,0,,D,False,,,,,,,
+760061029,1:1,medium,infeasible,0,0,,E,False,,,,,,,
+760061029,1:1,medium,infeasible,0,0,,F,False,,,,,,,
+760061030,1:1,medium,infeasible,0,0,,A,False,,,,,,,
+760061030,1:1,medium,infeasible,0,0,,B,False,,,,,,,
+760061030,1:1,medium,infeasible,0,0,,C,False,,,,,,,
+760061030,1:1,medium,infeasible,0,0,,D,False,,,,,,,
+760061030,1:1,medium,infeasible,0,0,,E,False,,,,,,,
+760061030,1:1,medium,infeasible,0,0,,F,False,,,,,,,
+760061031,1:1,medium,infeasible,0,0,,A,False,,,,,,,
+760061031,1:1,medium,infeasible,0,0,,B,False,,,,,,,
+760061031,1:1,medium,infeasible,0,0,,C,False,,,,,,,
+760061031,1:1,medium,infeasible,0,0,,D,False,,,,,,,
+760061031,1:1,medium,infeasible,0,0,,E,False,,,,,,,
+760061031,1:1,medium,infeasible,0,0,,F,False,,,,,,,
+760061032,1:1,high,direct,2,0,,A,True,120,0,120,False,,,0
+760061032,1:1,high,direct,2,0,,B,True,120,0,120,False,,,0
+760061032,1:1,high,direct,2,0,,C,True,120,0,120,False,,,0
+760061032,1:1,high,direct,2,0,,D,True,120,0,120,False,,,0
+760061032,1:1,high,direct,2,0,,E,True,120,0,120,False,,,0
+760061032,1:1,high,direct,2,0,,F,True,120,0,120,False,,,0
+760061033,1:1,high,direct,2,0,,A,True,0,0,15,False,,,0
+760061033,1:1,high,direct,2,0,,B,True,0,0,15,False,,,0
+760061033,1:1,high,direct,2,0,,C,True,0,0,15,False,,,0
+760061033,1:1,high,direct,2,0,,D,True,0,0,15,False,,,0
+760061033,1:1,high,direct,2,0,,E,True,0,0,15,False,,,0
+760061033,1:1,high,direct,2,0,,F,True,0,0,15,False,,,0
+760061034,1:1,high,direct,2,0,,A,True,150,0,150,False,,,0
+760061034,1:1,high,direct,2,0,,B,True,150,0,150,False,,,0
+760061034,1:1,high,direct,2,0,,C,True,150,0,150,False,,,0
+760061034,1:1,high,direct,2,0,,D,True,150,0,150,False,,,0
+760061034,1:1,high,direct,2,0,,E,True,150,0,150,False,,,0
+760061034,1:1,high,direct,2,0,,F,True,150,0,150,False,,,0
+760061035,1:1,high,direct,3,0,,A,True,375,0,195,False,,,0
+760061035,1:1,high,direct,3,0,,B,True,25,1515,15,False,,,0
+760061035,1:1,high,direct,3,0,,C,True,375,0,195,False,,,0
+760061035,1:1,high,direct,3,0,,D,True,25,1515,15,False,,,0
+760061035,1:1,high,direct,3,0,,E,True,25,1515,15,False,,,0
+760061035,1:1,high,direct,3,0,,F,True,25,1515,15,False,,,0
+760061036,1:1,high,move_required,0,4,,A,False,,,,,,,
+760061036,1:1,high,move_required,0,4,,B,False,,,,,,,
+760061036,1:1,high,move_required,0,4,,C,True,510,0,350,True,eligible-primary,180,1
+760061036,1:1,high,move_required,0,4,,D,True,270,0,135,True,eligible-primary,1620,1
+760061036,1:1,high,move_required,0,4,,E,True,270,0,135,True,eligible-primary,1620,1
+760061036,1:1,high,move_required,0,4,,F,True,510,0,350,True,eligible-primary,180,1
+760061037,1:1,high,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061037,1:1,high,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061037,1:1,high,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061037,1:1,high,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061037,1:1,high,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061037,1:1,high,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061038,1:1,high,move_required,0,8,,A,False,,,,,,,
+760061038,1:1,high,move_required,0,8,,B,False,,,,,,,
+760061038,1:1,high,move_required,0,8,,C,True,320,0,290,True,eligible-primary,180,2
+760061038,1:1,high,move_required,0,8,,D,True,205,15,230,True,eligible-primary,225,2
+760061038,1:1,high,move_required,0,8,,E,True,215,15,110,True,eligible-primary,1665,2
+760061038,1:1,high,move_required,0,8,,F,True,205,15,230,True,eligible-primary,225,2
+760061039,1:1,high,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061039,1:1,high,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061039,1:1,high,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061039,1:1,high,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061039,1:1,high,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061039,1:1,high,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061040,1:1,high,move_optional,1,4,,A,True,135,90,135,False,,,0
+760061040,1:1,high,move_optional,1,4,,B,True,135,90,135,False,,,0
+760061040,1:1,high,move_optional,1,4,,C,True,220,0,165,True,eligible-primary,150,1
+760061040,1:1,high,move_optional,1,4,,D,True,135,90,135,False,,,0
+760061040,1:1,high,move_optional,1,4,,E,True,135,90,135,False,,,0
+760061040,1:1,high,move_optional,1,4,,F,True,135,90,135,False,,,0
+760061041,1:1,high,move_optional,1,0,,A,True,165,90,90,False,,,0
+760061041,1:1,high,move_optional,1,0,,B,True,165,90,90,False,,,0
+760061041,1:1,high,move_optional,1,0,,C,True,165,90,90,False,,,0
+760061041,1:1,high,move_optional,1,0,,D,True,165,90,90,False,,,0
+760061041,1:1,high,move_optional,1,0,,E,True,165,90,90,False,,,0
+760061041,1:1,high,move_optional,1,0,,F,True,165,90,90,False,,,0
+760061042,1:1,high,move_optional,2,12,,A,True,90,60,45,False,,,0
+760061042,1:1,high,move_optional,2,12,,B,True,90,60,45,False,,,0
+760061042,1:1,high,move_optional,2,12,,C,True,260,0,200,True,eligible-primary,165,2
+760061042,1:1,high,move_optional,2,12,,D,True,25,1440,30,True,eligible-secondary,1230,1
+760061042,1:1,high,move_optional,2,12,,E,True,25,1440,30,True,eligible-secondary,1230,1
+760061042,1:1,high,move_optional,2,12,,F,True,25,1440,30,True,eligible-secondary,1230,1
+760061043,1:1,high,move_optional,2,0,,A,True,130,60,125,False,,,0
+760061043,1:1,high,move_optional,2,0,,B,True,30,90,30,False,,,0
+760061043,1:1,high,move_optional,2,0,,C,True,130,60,125,False,,,0
+760061043,1:1,high,move_optional,2,0,,D,True,30,90,30,False,,,0
+760061043,1:1,high,move_optional,2,0,,E,True,30,90,30,False,,,0
+760061043,1:1,high,move_optional,2,0,,F,True,30,90,30,False,,,0
+760061044,1:1,high,infeasible,0,0,,A,False,,,,,,,
+760061044,1:1,high,infeasible,0,0,,B,False,,,,,,,
+760061044,1:1,high,infeasible,0,0,,C,False,,,,,,,
+760061044,1:1,high,infeasible,0,0,,D,False,,,,,,,
+760061044,1:1,high,infeasible,0,0,,E,False,,,,,,,
+760061044,1:1,high,infeasible,0,0,,F,False,,,,,,,
+760061045,1:1,high,infeasible,0,0,,A,False,,,,,,,
+760061045,1:1,high,infeasible,0,0,,B,False,,,,,,,
+760061045,1:1,high,infeasible,0,0,,C,False,,,,,,,
+760061045,1:1,high,infeasible,0,0,,D,False,,,,,,,
+760061045,1:1,high,infeasible,0,0,,E,False,,,,,,,
+760061045,1:1,high,infeasible,0,0,,F,False,,,,,,,
+760061046,1:1,high,infeasible,0,0,,A,False,,,,,,,
+760061046,1:1,high,infeasible,0,0,,B,False,,,,,,,
+760061046,1:1,high,infeasible,0,0,,C,False,,,,,,,
+760061046,1:1,high,infeasible,0,0,,D,False,,,,,,,
+760061046,1:1,high,infeasible,0,0,,E,False,,,,,,,
+760061046,1:1,high,infeasible,0,0,,F,False,,,,,,,
+760061047,1:1,high,infeasible,0,0,,A,False,,,,,,,
+760061047,1:1,high,infeasible,0,0,,B,False,,,,,,,
+760061047,1:1,high,infeasible,0,0,,C,False,,,,,,,
+760061047,1:1,high,infeasible,0,0,,D,False,,,,,,,
+760061047,1:1,high,infeasible,0,0,,E,False,,,,,,,
+760061047,1:1,high,infeasible,0,0,,F,False,,,,,,,
+760061048,1:N,low,direct,4,0,,A,True,270,0,120,False,,,0
+760061048,1:N,low,direct,4,0,,B,True,160,60,60,False,,,0
+760061048,1:N,low,direct,4,0,,C,True,270,0,120,False,,,0
+760061048,1:N,low,direct,4,0,,D,True,160,60,60,False,,,0
+760061048,1:N,low,direct,4,0,,E,True,160,60,60,False,,,0
+760061048,1:N,low,direct,4,0,,F,True,160,60,60,False,,,0
+760061049,1:N,low,direct,6,0,,A,True,300,0,120,False,,,0
+760061049,1:N,low,direct,6,0,,B,True,190,1440,60,False,,,0
+760061049,1:N,low,direct,6,0,,C,True,300,0,120,False,,,0
+760061049,1:N,low,direct,6,0,,D,True,190,1440,60,False,,,0
+760061049,1:N,low,direct,6,0,,E,True,190,1440,60,False,,,0
+760061049,1:N,low,direct,6,0,,F,True,190,1440,60,False,,,0
+760061050,1:N,low,direct,2,0,,A,True,390,0,120,False,,,0
+760061050,1:N,low,direct,2,0,,B,True,390,0,120,False,,,0
+760061050,1:N,low,direct,2,0,,C,True,390,0,120,False,,,0
+760061050,1:N,low,direct,2,0,,D,True,390,0,120,False,,,0
+760061050,1:N,low,direct,2,0,,E,True,390,0,120,False,,,0
+760061050,1:N,low,direct,2,0,,F,True,390,0,120,False,,,0
+760061051,1:N,low,direct,4,0,,A,True,660,0,120,False,,,0
+760061051,1:N,low,direct,4,0,,B,True,660,0,120,False,,,0
+760061051,1:N,low,direct,4,0,,C,True,660,0,120,False,,,0
+760061051,1:N,low,direct,4,0,,D,True,660,0,120,False,,,0
+760061051,1:N,low,direct,4,0,,E,True,660,0,120,False,,,0
+760061051,1:N,low,direct,4,0,,F,True,660,0,120,False,,,0
+760061052,1:N,low,move_required,0,8,,A,False,,,,,,,
+760061052,1:N,low,move_required,0,8,,B,False,,,,,,,
+760061052,1:N,low,move_required,0,8,,C,True,450,0,230,True,eligible-primary,165,1
+760061052,1:N,low,move_required,0,8,,D,True,405,0,185,True,eligible-primary,210,1
+760061052,1:N,low,move_required,0,8,,E,True,405,0,185,True,eligible-primary,210,1
+760061052,1:N,low,move_required,0,8,,F,True,405,0,185,True,eligible-primary,210,1
+760061053,1:N,low,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061053,1:N,low,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061053,1:N,low,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061053,1:N,low,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061053,1:N,low,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061053,1:N,low,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061054,1:N,low,move_required,0,8,,A,False,,,,,,,
+760061054,1:N,low,move_required,0,8,,B,False,,,,,,,
+760061054,1:N,low,move_required,0,8,,C,True,670,0,200,True,eligible-primary,180,3
+760061054,1:N,low,move_required,0,8,,D,True,550,0,170,True,eligible-primary,225,3
+760061054,1:N,low,move_required,0,8,,E,True,550,0,170,True,eligible-primary,225,3
+760061054,1:N,low,move_required,0,8,,F,True,550,0,170,True,eligible-primary,225,3
+760061055,1:N,low,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061055,1:N,low,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061055,1:N,low,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061055,1:N,low,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061055,1:N,low,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061055,1:N,low,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061056,1:N,low,move_optional,4,4,,A,True,270,60,135,False,,,0
+760061056,1:N,low,move_optional,4,4,,B,True,225,90,90,False,,,0
+760061056,1:N,low,move_optional,4,4,,C,True,240,0,140,True,eligible-primary,180,1
+760061056,1:N,low,move_optional,4,4,,D,True,225,90,90,False,,,0
+760061056,1:N,low,move_optional,4,4,,E,True,225,90,90,False,,,0
+760061056,1:N,low,move_optional,4,4,,F,True,225,90,90,False,,,0
+760061057,1:N,low,move_optional,3,0,,A,True,230,60,75,False,,,0
+760061057,1:N,low,move_optional,3,0,,B,True,210,90,60,False,,,0
+760061057,1:N,low,move_optional,3,0,,C,True,230,60,75,False,,,0
+760061057,1:N,low,move_optional,3,0,,D,True,210,90,60,False,,,0
+760061057,1:N,low,move_optional,3,0,,E,True,210,90,60,False,,,0
+760061057,1:N,low,move_optional,3,0,,F,True,210,90,60,False,,,0
+760061058,1:N,low,move_optional,2,8,,A,True,375,60,75,False,,,0
+760061058,1:N,low,move_optional,2,8,,B,True,375,60,75,False,,,0
+760061058,1:N,low,move_optional,2,8,,C,True,625,0,185,True,eligible-primary,180,3
+760061058,1:N,low,move_optional,2,8,,D,True,375,60,75,False,,,0
+760061058,1:N,low,move_optional,2,8,,E,True,375,60,75,False,,,0
+760061058,1:N,low,move_optional,2,8,,F,True,375,60,75,False,,,0
+760061059,1:N,low,move_optional,3,0,,A,True,535,60,135,False,,,0
+760061059,1:N,low,move_optional,3,0,,B,True,535,60,135,False,,,0
+760061059,1:N,low,move_optional,3,0,,C,True,535,60,135,False,,,0
+760061059,1:N,low,move_optional,3,0,,D,True,535,60,135,False,,,0
+760061059,1:N,low,move_optional,3,0,,E,True,535,60,135,False,,,0
+760061059,1:N,low,move_optional,3,0,,F,True,535,60,135,False,,,0
+760061060,1:N,low,infeasible,0,0,,A,False,,,,,,,
+760061060,1:N,low,infeasible,0,0,,B,False,,,,,,,
+760061060,1:N,low,infeasible,0,0,,C,False,,,,,,,
+760061060,1:N,low,infeasible,0,0,,D,False,,,,,,,
+760061060,1:N,low,infeasible,0,0,,E,False,,,,,,,
+760061060,1:N,low,infeasible,0,0,,F,False,,,,,,,
+760061061,1:N,low,infeasible,0,0,,A,False,,,,,,,
+760061061,1:N,low,infeasible,0,0,,B,False,,,,,,,
+760061061,1:N,low,infeasible,0,0,,C,False,,,,,,,
+760061061,1:N,low,infeasible,0,0,,D,False,,,,,,,
+760061061,1:N,low,infeasible,0,0,,E,False,,,,,,,
+760061061,1:N,low,infeasible,0,0,,F,False,,,,,,,
+760061062,1:N,low,infeasible,0,0,,A,False,,,,,,,
+760061062,1:N,low,infeasible,0,0,,B,False,,,,,,,
+760061062,1:N,low,infeasible,0,0,,C,False,,,,,,,
+760061062,1:N,low,infeasible,0,0,,D,False,,,,,,,
+760061062,1:N,low,infeasible,0,0,,E,False,,,,,,,
+760061062,1:N,low,infeasible,0,0,,F,False,,,,,,,
+760061063,1:N,low,infeasible,0,0,,A,False,,,,,,,
+760061063,1:N,low,infeasible,0,0,,B,False,,,,,,,
+760061063,1:N,low,infeasible,0,0,,C,False,,,,,,,
+760061063,1:N,low,infeasible,0,0,,D,False,,,,,,,
+760061063,1:N,low,infeasible,0,0,,E,False,,,,,,,
+760061063,1:N,low,infeasible,0,0,,F,False,,,,,,,
+760061064,1:N,medium,direct,3,0,,A,True,285,0,150,False,,,0
+760061064,1:N,medium,direct,3,0,,B,True,270,15,135,False,,,0
+760061064,1:N,medium,direct,3,0,,C,True,285,0,150,False,,,0
+760061064,1:N,medium,direct,3,0,,D,True,270,15,135,False,,,0
+760061064,1:N,medium,direct,3,0,,E,True,270,15,135,False,,,0
+760061064,1:N,medium,direct,3,0,,F,True,270,15,135,False,,,0
+760061065,1:N,medium,direct,3,0,,A,True,300,0,120,False,,,0
+760061065,1:N,medium,direct,3,0,,B,True,300,0,120,False,,,0
+760061065,1:N,medium,direct,3,0,,C,True,300,0,120,False,,,0
+760061065,1:N,medium,direct,3,0,,D,True,300,0,120,False,,,0
+760061065,1:N,medium,direct,3,0,,E,True,300,0,120,False,,,0
+760061065,1:N,medium,direct,3,0,,F,True,300,0,120,False,,,0
+760061066,1:N,medium,direct,2,0,,A,True,315,0,120,False,,,0
+760061066,1:N,medium,direct,2,0,,B,True,315,0,120,False,,,0
+760061066,1:N,medium,direct,2,0,,C,True,315,0,120,False,,,0
+760061066,1:N,medium,direct,2,0,,D,True,315,0,120,False,,,0
+760061066,1:N,medium,direct,2,0,,E,True,315,0,120,False,,,0
+760061066,1:N,medium,direct,2,0,,F,True,315,0,120,False,,,0
+760061067,1:N,medium,direct,2,0,,A,True,435,0,120,False,,,0
+760061067,1:N,medium,direct,2,0,,B,True,435,0,120,False,,,0
+760061067,1:N,medium,direct,2,0,,C,True,435,0,120,False,,,0
+760061067,1:N,medium,direct,2,0,,D,True,435,0,120,False,,,0
+760061067,1:N,medium,direct,2,0,,E,True,435,0,120,False,,,0
+760061067,1:N,medium,direct,2,0,,F,True,435,0,120,False,,,0
+760061068,1:N,medium,move_required,0,8,,A,False,,,,,,,
+760061068,1:N,medium,move_required,0,8,,B,False,,,,,,,
+760061068,1:N,medium,move_required,0,8,,C,True,465,0,215,True,eligible-primary,180,1
+760061068,1:N,medium,move_required,0,8,,D,True,375,15,155,True,eligible-primary,225,1
+760061068,1:N,medium,move_required,0,8,,E,True,375,15,155,True,eligible-primary,225,1
+760061068,1:N,medium,move_required,0,8,,F,True,375,15,155,True,eligible-primary,225,1
+760061069,1:N,medium,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061069,1:N,medium,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061069,1:N,medium,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061069,1:N,medium,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061069,1:N,medium,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061069,1:N,medium,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061070,1:N,medium,move_required,0,4,,A,False,,,,,,,
+760061070,1:N,medium,move_required,0,4,,B,False,,,,,,,
+760061070,1:N,medium,move_required,0,4,,C,True,595,0,170,True,eligible-primary,180,3
+760061070,1:N,medium,move_required,0,4,,D,True,595,0,170,True,eligible-primary,180,3
+760061070,1:N,medium,move_required,0,4,,E,True,595,0,170,True,eligible-primary,180,3
+760061070,1:N,medium,move_required,0,4,,F,True,595,0,170,True,eligible-primary,180,3
+760061071,1:N,medium,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061071,1:N,medium,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061071,1:N,medium,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061071,1:N,medium,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061071,1:N,medium,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061071,1:N,medium,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061072,1:N,medium,move_optional,2,8,,A,True,470,60,270,False,,,0
+760061072,1:N,medium,move_optional,2,8,,B,True,240,90,135,False,,,0
+760061072,1:N,medium,move_optional,2,8,,C,True,510,0,270,True,eligible-primary,165,1
+760061072,1:N,medium,move_optional,2,8,,D,True,240,90,135,False,,,0
+760061072,1:N,medium,move_optional,2,8,,E,True,240,90,135,False,,,0
+760061072,1:N,medium,move_optional,2,8,,F,True,240,90,135,False,,,0
+760061073,1:N,medium,move_optional,1,0,,A,True,390,90,165,False,,,0
+760061073,1:N,medium,move_optional,1,0,,B,True,390,90,165,False,,,0
+760061073,1:N,medium,move_optional,1,0,,C,True,390,90,165,False,,,0
+760061073,1:N,medium,move_optional,1,0,,D,True,390,90,165,False,,,0
+760061073,1:N,medium,move_optional,1,0,,E,True,390,90,165,False,,,0
+760061073,1:N,medium,move_optional,1,0,,F,True,390,90,165,False,,,0
+760061074,1:N,medium,move_optional,1,8,,A,True,615,90,135,False,,,0
+760061074,1:N,medium,move_optional,1,8,,B,True,615,90,135,False,,,0
+760061074,1:N,medium,move_optional,1,8,,C,True,1190,0,210,True,eligible-primary,150,3
+760061074,1:N,medium,move_optional,1,8,,D,True,615,90,135,False,,,0
+760061074,1:N,medium,move_optional,1,8,,E,True,615,90,135,False,,,0
+760061074,1:N,medium,move_optional,1,8,,F,True,615,90,135,False,,,0
+760061075,1:N,medium,move_optional,1,0,outside_required_set new_room_resource,A,True,870,90,180,False,,,0
+760061075,1:N,medium,move_optional,1,0,outside_required_set new_room_resource,B,True,870,90,180,False,,,0
+760061075,1:N,medium,move_optional,1,0,outside_required_set new_room_resource,C,True,870,90,180,False,,,0
+760061075,1:N,medium,move_optional,1,0,outside_required_set new_room_resource,D,True,870,90,180,False,,,0
+760061075,1:N,medium,move_optional,1,0,outside_required_set new_room_resource,E,True,870,90,180,False,,,0
+760061075,1:N,medium,move_optional,1,0,outside_required_set new_room_resource,F,True,870,90,180,False,,,0
+760061076,1:N,medium,infeasible,0,0,,A,False,,,,,,,
+760061076,1:N,medium,infeasible,0,0,,B,False,,,,,,,
+760061076,1:N,medium,infeasible,0,0,,C,False,,,,,,,
+760061076,1:N,medium,infeasible,0,0,,D,False,,,,,,,
+760061076,1:N,medium,infeasible,0,0,,E,False,,,,,,,
+760061076,1:N,medium,infeasible,0,0,,F,False,,,,,,,
+760061077,1:N,medium,infeasible,0,0,,A,False,,,,,,,
+760061077,1:N,medium,infeasible,0,0,,B,False,,,,,,,
+760061077,1:N,medium,infeasible,0,0,,C,False,,,,,,,
+760061077,1:N,medium,infeasible,0,0,,D,False,,,,,,,
+760061077,1:N,medium,infeasible,0,0,,E,False,,,,,,,
+760061077,1:N,medium,infeasible,0,0,,F,False,,,,,,,
+760061078,1:N,medium,infeasible,0,0,,A,False,,,,,,,
+760061078,1:N,medium,infeasible,0,0,,B,False,,,,,,,
+760061078,1:N,medium,infeasible,0,0,,C,False,,,,,,,
+760061078,1:N,medium,infeasible,0,0,,D,False,,,,,,,
+760061078,1:N,medium,infeasible,0,0,,E,False,,,,,,,
+760061078,1:N,medium,infeasible,0,0,,F,False,,,,,,,
+760061079,1:N,medium,infeasible,0,0,,A,False,,,,,,,
+760061079,1:N,medium,infeasible,0,0,,B,False,,,,,,,
+760061079,1:N,medium,infeasible,0,0,,C,False,,,,,,,
+760061079,1:N,medium,infeasible,0,0,,D,False,,,,,,,
+760061079,1:N,medium,infeasible,0,0,,E,False,,,,,,,
+760061079,1:N,medium,infeasible,0,0,,F,False,,,,,,,
+760061080,1:N,high,direct,2,0,,A,True,-15,0,15,False,,,0
+760061080,1:N,high,direct,2,0,,B,True,-15,0,15,False,,,0
+760061080,1:N,high,direct,2,0,,C,True,-15,0,15,False,,,0
+760061080,1:N,high,direct,2,0,,D,True,-15,0,15,False,,,0
+760061080,1:N,high,direct,2,0,,E,True,-15,0,15,False,,,0
+760061080,1:N,high,direct,2,0,,F,True,-15,0,15,False,,,0
+760061081,1:N,high,direct,2,0,,A,True,435,0,240,False,,,0
+760061081,1:N,high,direct,2,0,,B,True,405,15,240,False,,,0
+760061081,1:N,high,direct,2,0,,C,True,435,0,240,False,,,0
+760061081,1:N,high,direct,2,0,,D,True,405,15,240,False,,,0
+760061081,1:N,high,direct,2,0,,E,True,405,15,240,False,,,0
+760061081,1:N,high,direct,2,0,,F,True,405,15,240,False,,,0
+760061082,1:N,high,direct,2,0,,A,True,780,0,210,False,,,0
+760061082,1:N,high,direct,2,0,,B,True,735,15,180,False,,,0
+760061082,1:N,high,direct,2,0,,C,True,780,0,210,False,,,0
+760061082,1:N,high,direct,2,0,,D,True,735,15,180,False,,,0
+760061082,1:N,high,direct,2,0,,E,True,735,15,180,False,,,0
+760061082,1:N,high,direct,2,0,,F,True,735,15,180,False,,,0
+760061083,1:N,high,direct,1,0,,A,True,495,0,165,False,,,0
+760061083,1:N,high,direct,1,0,,B,True,495,0,165,False,,,0
+760061083,1:N,high,direct,1,0,,C,True,495,0,165,False,,,0
+760061083,1:N,high,direct,1,0,,D,True,495,0,165,False,,,0
+760061083,1:N,high,direct,1,0,,E,True,495,0,165,False,,,0
+760061083,1:N,high,direct,1,0,,F,True,495,0,165,False,,,0
+760061084,1:N,high,move_required,0,8,,A,False,,,,,,,
+760061084,1:N,high,move_required,0,8,,B,False,,,,,,,
+760061084,1:N,high,move_required,0,8,,C,True,195,0,90,True,eligible-primary,165,1
+760061084,1:N,high,move_required,0,8,,D,True,150,15,90,True,eligible-primary,210,1
+760061084,1:N,high,move_required,0,8,,E,True,150,15,90,True,eligible-primary,210,1
+760061084,1:N,high,move_required,0,8,,F,True,150,15,90,True,eligible-primary,210,1
+760061085,1:N,high,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061085,1:N,high,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061085,1:N,high,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061085,1:N,high,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061085,1:N,high,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061085,1:N,high,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061086,1:N,high,move_required,0,8,,A,False,,,,,,,
+760061086,1:N,high,move_required,0,8,,B,False,,,,,,,
+760061086,1:N,high,move_required,0,8,,C,True,1165,0,350,True,eligible-primary,150,3
+760061086,1:N,high,move_required,0,8,,D,True,970,15,270,True,eligible-primary,195,3
+760061086,1:N,high,move_required,0,8,,E,True,970,15,270,True,eligible-primary,195,3
+760061086,1:N,high,move_required,0,8,,F,True,970,15,270,True,eligible-primary,195,3
+760061087,1:N,high,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061087,1:N,high,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061087,1:N,high,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061087,1:N,high,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061087,1:N,high,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061087,1:N,high,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061088,1:N,high,move_optional,2,8,,A,True,120,90,60,False,,,0
+760061088,1:N,high,move_optional,2,8,,B,True,120,90,60,False,,,0
+760061088,1:N,high,move_optional,2,8,,C,True,285,0,140,True,eligible-primary,165,1
+760061088,1:N,high,move_optional,2,8,,D,True,120,90,60,False,,,0
+760061088,1:N,high,move_optional,2,8,,E,True,120,90,60,False,,,0
+760061088,1:N,high,move_optional,2,8,,F,True,120,90,60,False,,,0
+760061089,1:N,high,move_optional,1,0,,A,True,75,90,75,False,,,0
+760061089,1:N,high,move_optional,1,0,,B,True,75,90,75,False,,,0
+760061089,1:N,high,move_optional,1,0,,C,True,75,90,75,False,,,0
+760061089,1:N,high,move_optional,1,0,,D,True,75,90,75,False,,,0
+760061089,1:N,high,move_optional,1,0,,E,True,75,90,75,False,,,0
+760061089,1:N,high,move_optional,1,0,,F,True,75,90,75,False,,,0
+760061090,1:N,high,move_optional,1,8,,A,True,285,90,75,False,,,0
+760061090,1:N,high,move_optional,1,8,,B,True,285,90,75,False,,,0
+760061090,1:N,high,move_optional,1,8,,C,True,685,0,290,True,eligible-primary,165,3
+760061090,1:N,high,move_optional,1,8,,D,True,285,90,75,False,,,0
+760061090,1:N,high,move_optional,1,8,,E,True,285,90,75,False,,,0
+760061090,1:N,high,move_optional,1,8,,F,True,285,90,75,False,,,0
+760061091,1:N,high,move_optional,1,0,outside_required_set new_room_resource,A,True,615,90,120,False,,,0
+760061091,1:N,high,move_optional,1,0,outside_required_set new_room_resource,B,True,615,90,120,False,,,0
+760061091,1:N,high,move_optional,1,0,outside_required_set new_room_resource,C,True,615,90,120,False,,,0
+760061091,1:N,high,move_optional,1,0,outside_required_set new_room_resource,D,True,615,90,120,False,,,0
+760061091,1:N,high,move_optional,1,0,outside_required_set new_room_resource,E,True,615,90,120,False,,,0
+760061091,1:N,high,move_optional,1,0,outside_required_set new_room_resource,F,True,615,90,120,False,,,0
+760061092,1:N,high,infeasible,0,0,,A,False,,,,,,,
+760061092,1:N,high,infeasible,0,0,,B,False,,,,,,,
+760061092,1:N,high,infeasible,0,0,,C,False,,,,,,,
+760061092,1:N,high,infeasible,0,0,,D,False,,,,,,,
+760061092,1:N,high,infeasible,0,0,,E,False,,,,,,,
+760061092,1:N,high,infeasible,0,0,,F,False,,,,,,,
+760061093,1:N,high,infeasible,0,0,,A,False,,,,,,,
+760061093,1:N,high,infeasible,0,0,,B,False,,,,,,,
+760061093,1:N,high,infeasible,0,0,,C,False,,,,,,,
+760061093,1:N,high,infeasible,0,0,,D,False,,,,,,,
+760061093,1:N,high,infeasible,0,0,,E,False,,,,,,,
+760061093,1:N,high,infeasible,0,0,,F,False,,,,,,,
+760061094,1:N,high,infeasible,0,0,,A,False,,,,,,,
+760061094,1:N,high,infeasible,0,0,,B,False,,,,,,,
+760061094,1:N,high,infeasible,0,0,,C,False,,,,,,,
+760061094,1:N,high,infeasible,0,0,,D,False,,,,,,,
+760061094,1:N,high,infeasible,0,0,,E,False,,,,,,,
+760061094,1:N,high,infeasible,0,0,,F,False,,,,,,,
+760061095,1:N,high,infeasible,0,0,,A,False,,,,,,,
+760061095,1:N,high,infeasible,0,0,,B,False,,,,,,,
+760061095,1:N,high,infeasible,0,0,,C,False,,,,,,,
+760061095,1:N,high,infeasible,0,0,,D,False,,,,,,,
+760061095,1:N,high,infeasible,0,0,,E,False,,,,,,,
+760061095,1:N,high,infeasible,0,0,,F,False,,,,,,,
+760061096,N:1,low,direct,5,0,,A,True,150,0,75,False,,,0
+760061096,N:1,low,direct,5,0,,B,True,150,0,75,False,,,0
+760061096,N:1,low,direct,5,0,,C,True,150,0,75,False,,,0
+760061096,N:1,low,direct,5,0,,D,True,150,0,75,False,,,0
+760061096,N:1,low,direct,5,0,,E,True,150,0,75,False,,,0
+760061096,N:1,low,direct,5,0,,F,True,150,0,75,False,,,0
+760061097,N:1,low,direct,5,0,,A,True,285,0,120,False,,,0
+760061097,N:1,low,direct,5,0,,B,True,285,0,120,False,,,0
+760061097,N:1,low,direct,5,0,,C,True,285,0,120,False,,,0
+760061097,N:1,low,direct,5,0,,D,True,285,0,120,False,,,0
+760061097,N:1,low,direct,5,0,,E,True,285,0,120,False,,,0
+760061097,N:1,low,direct,5,0,,F,True,285,0,120,False,,,0
+760061098,N:1,low,direct,5,0,,A,True,645,0,150,False,,,0
+760061098,N:1,low,direct,5,0,,B,True,400,1440,180,False,,,0
+760061098,N:1,low,direct,5,0,,C,True,645,0,150,False,,,0
+760061098,N:1,low,direct,5,0,,D,True,400,1440,180,False,,,0
+760061098,N:1,low,direct,5,0,,E,True,645,0,150,False,,,0
+760061098,N:1,low,direct,5,0,,F,True,400,1440,180,False,,,0
+760061099,N:1,low,direct,5,0,,A,True,615,0,120,False,,,0
+760061099,N:1,low,direct,5,0,,B,True,565,1440,165,False,,,0
+760061099,N:1,low,direct,5,0,,C,True,615,0,120,False,,,0
+760061099,N:1,low,direct,5,0,,D,True,565,1440,165,False,,,0
+760061099,N:1,low,direct,5,0,,E,True,615,0,120,False,,,0
+760061099,N:1,low,direct,5,0,,F,True,565,1440,165,False,,,0
+760061100,N:1,low,move_required,0,8,,A,False,,,,,,,
+760061100,N:1,low,move_required,0,8,,B,False,,,,,,,
+760061100,N:1,low,move_required,0,8,,C,True,390,0,230,True,eligible-primary,180,1
+760061100,N:1,low,move_required,0,8,,D,True,255,15,110,True,eligible-primary,1665,1
+760061100,N:1,low,move_required,0,8,,E,True,255,15,110,True,eligible-primary,1665,1
+760061100,N:1,low,move_required,0,8,,F,True,360,15,215,True,eligible-primary,180,1
+760061101,N:1,low,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061101,N:1,low,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061101,N:1,low,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061101,N:1,low,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061101,N:1,low,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061101,N:1,low,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061102,N:1,low,move_required,0,8,,A,False,,,,,,,
+760061102,N:1,low,move_required,0,8,,B,False,,,,,,,
+760061102,N:1,low,move_required,0,8,,C,True,955,0,245,True,eligible-primary,150,3
+760061102,N:1,low,move_required,0,8,,D,True,805,0,195,True,eligible-primary,195,3
+760061102,N:1,low,move_required,0,8,,E,True,820,15,180,True,eligible-primary,195,3
+760061102,N:1,low,move_required,0,8,,F,True,805,0,195,True,eligible-primary,195,3
+760061103,N:1,low,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061103,N:1,low,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061103,N:1,low,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061103,N:1,low,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061103,N:1,low,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061103,N:1,low,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061104,N:1,low,move_optional,3,8,,A,True,165,90,75,False,,,0
+760061104,N:1,low,move_optional,3,8,,B,True,165,90,75,False,,,0
+760061104,N:1,low,move_optional,3,8,,C,True,450,0,260,True,eligible-primary,180,1
+760061104,N:1,low,move_optional,3,8,,D,True,165,90,75,False,,,0
+760061104,N:1,low,move_optional,3,8,,E,True,165,90,75,False,,,0
+760061104,N:1,low,move_optional,3,8,,F,True,165,90,75,False,,,0
+760061105,N:1,low,move_optional,3,0,,A,True,375,60,135,False,,,0
+760061105,N:1,low,move_optional,3,0,,B,True,250,1515,120,False,,,0
+760061105,N:1,low,move_optional,3,0,,C,True,375,60,135,False,,,0
+760061105,N:1,low,move_optional,3,0,,D,True,250,1515,120,False,,,0
+760061105,N:1,low,move_optional,3,0,,E,True,250,1515,120,False,,,0
+760061105,N:1,low,move_optional,3,0,,F,True,250,1515,120,False,,,0
+760061106,N:1,low,move_optional,2,8,,A,True,495,90,135,False,,,0
+760061106,N:1,low,move_optional,2,8,,B,True,310,1515,120,False,,,0
+760061106,N:1,low,move_optional,2,8,,C,True,880,0,290,True,eligible-primary,165,3
+760061106,N:1,low,move_optional,2,8,,D,True,310,1515,120,False,,,0
+760061106,N:1,low,move_optional,2,8,,E,True,310,1515,120,False,,,0
+760061106,N:1,low,move_optional,2,8,,F,True,310,1515,120,False,,,0
+760061107,N:1,low,move_optional,3,0,outside_required_set new_room_resource,A,True,795,90,180,False,,,0
+760061107,N:1,low,move_optional,3,0,outside_required_set new_room_resource,B,True,795,90,180,False,,,0
+760061107,N:1,low,move_optional,3,0,outside_required_set new_room_resource,C,True,795,90,180,False,,,0
+760061107,N:1,low,move_optional,3,0,outside_required_set new_room_resource,D,True,795,90,180,False,,,0
+760061107,N:1,low,move_optional,3,0,outside_required_set new_room_resource,E,True,795,90,180,False,,,0
+760061107,N:1,low,move_optional,3,0,outside_required_set new_room_resource,F,True,795,90,180,False,,,0
+760061108,N:1,low,infeasible,0,0,,A,False,,,,,,,
+760061108,N:1,low,infeasible,0,0,,B,False,,,,,,,
+760061108,N:1,low,infeasible,0,0,,C,False,,,,,,,
+760061108,N:1,low,infeasible,0,0,,D,False,,,,,,,
+760061108,N:1,low,infeasible,0,0,,E,False,,,,,,,
+760061108,N:1,low,infeasible,0,0,,F,False,,,,,,,
+760061109,N:1,low,infeasible,0,0,,A,False,,,,,,,
+760061109,N:1,low,infeasible,0,0,,B,False,,,,,,,
+760061109,N:1,low,infeasible,0,0,,C,False,,,,,,,
+760061109,N:1,low,infeasible,0,0,,D,False,,,,,,,
+760061109,N:1,low,infeasible,0,0,,E,False,,,,,,,
+760061109,N:1,low,infeasible,0,0,,F,False,,,,,,,
+760061110,N:1,low,infeasible,0,0,,A,False,,,,,,,
+760061110,N:1,low,infeasible,0,0,,B,False,,,,,,,
+760061110,N:1,low,infeasible,0,0,,C,False,,,,,,,
+760061110,N:1,low,infeasible,0,0,,D,False,,,,,,,
+760061110,N:1,low,infeasible,0,0,,E,False,,,,,,,
+760061110,N:1,low,infeasible,0,0,,F,False,,,,,,,
+760061111,N:1,low,infeasible,0,0,,A,False,,,,,,,
+760061111,N:1,low,infeasible,0,0,,B,False,,,,,,,
+760061111,N:1,low,infeasible,0,0,,C,False,,,,,,,
+760061111,N:1,low,infeasible,0,0,,D,False,,,,,,,
+760061111,N:1,low,infeasible,0,0,,E,False,,,,,,,
+760061111,N:1,low,infeasible,0,0,,F,False,,,,,,,
+760061112,N:1,medium,direct,4,0,,A,True,195,0,105,False,,,0
+760061112,N:1,medium,direct,4,0,,B,True,195,0,105,False,,,0
+760061112,N:1,medium,direct,4,0,,C,True,195,0,105,False,,,0
+760061112,N:1,medium,direct,4,0,,D,True,195,0,105,False,,,0
+760061112,N:1,medium,direct,4,0,,E,True,195,0,105,False,,,0
+760061112,N:1,medium,direct,4,0,,F,True,195,0,105,False,,,0
+760061113,N:1,medium,direct,3,0,,A,True,240,0,90,False,,,0
+760061113,N:1,medium,direct,3,0,,B,True,180,15,75,False,,,0
+760061113,N:1,medium,direct,3,0,,C,True,240,0,90,False,,,0
+760061113,N:1,medium,direct,3,0,,D,True,180,15,75,False,,,0
+760061113,N:1,medium,direct,3,0,,E,True,180,15,75,False,,,0
+760061113,N:1,medium,direct,3,0,,F,True,180,15,75,False,,,0
+760061114,N:1,medium,direct,2,0,,A,True,450,0,150,False,,,0
+760061114,N:1,medium,direct,2,0,,B,True,450,0,150,False,,,0
+760061114,N:1,medium,direct,2,0,,C,True,450,0,150,False,,,0
+760061114,N:1,medium,direct,2,0,,D,True,450,0,150,False,,,0
+760061114,N:1,medium,direct,2,0,,E,True,480,15,135,False,,,0
+760061114,N:1,medium,direct,2,0,,F,True,450,0,150,False,,,0
+760061115,N:1,medium,direct,3,0,,A,True,810,0,210,False,,,0
+760061115,N:1,medium,direct,3,0,,B,True,795,90,240,False,,,0
+760061115,N:1,medium,direct,3,0,,C,True,810,0,210,False,,,0
+760061115,N:1,medium,direct,3,0,,D,True,795,90,240,False,,,0
+760061115,N:1,medium,direct,3,0,,E,True,810,0,210,False,,,0
+760061115,N:1,medium,direct,3,0,,F,True,795,90,240,False,,,0
+760061116,N:1,medium,move_required,0,8,,A,False,,,,,,,
+760061116,N:1,medium,move_required,0,8,,B,False,,,,,,,
+760061116,N:1,medium,move_required,0,8,,C,True,405,0,215,True,eligible-primary,150,1
+760061116,N:1,medium,move_required,0,8,,D,True,300,0,120,True,eligible-primary,1635,1
+760061116,N:1,medium,move_required,0,8,,E,True,300,0,120,True,eligible-primary,1635,1
+760061116,N:1,medium,move_required,0,8,,F,True,360,0,170,True,eligible-primary,195,1
+760061117,N:1,medium,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061117,N:1,medium,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061117,N:1,medium,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061117,N:1,medium,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061117,N:1,medium,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061117,N:1,medium,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061118,N:1,medium,move_required,0,8,,A,False,,,,,,,
+760061118,N:1,medium,move_required,0,8,,B,False,,,,,,,
+760061118,N:1,medium,move_required,0,8,,C,True,955,0,320,True,eligible-primary,165,3
+760061118,N:1,medium,move_required,0,8,,D,True,790,0,200,True,eligible-primary,1605,3
+760061118,N:1,medium,move_required,0,8,,E,True,790,0,200,True,eligible-primary,1605,3
+760061118,N:1,medium,move_required,0,8,,F,True,955,0,320,True,eligible-primary,165,3
+760061119,N:1,medium,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061119,N:1,medium,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061119,N:1,medium,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061119,N:1,medium,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061119,N:1,medium,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061119,N:1,medium,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061120,N:1,medium,move_optional,3,8,,A,True,180,90,75,False,,,0
+760061120,N:1,medium,move_optional,3,8,,B,True,180,90,75,False,,,0
+760061120,N:1,medium,move_optional,3,8,,C,True,390,0,170,True,eligible-primary,150,1
+760061120,N:1,medium,move_optional,3,8,,D,True,180,90,75,False,,,0
+760061120,N:1,medium,move_optional,3,8,,E,True,180,90,75,False,,,0
+760061120,N:1,medium,move_optional,3,8,,F,True,180,90,75,False,,,0
+760061121,N:1,medium,move_optional,1,0,,A,True,240,90,75,False,,,0
+760061121,N:1,medium,move_optional,1,0,,B,True,240,90,75,False,,,0
+760061121,N:1,medium,move_optional,1,0,,C,True,240,90,75,False,,,0
+760061121,N:1,medium,move_optional,1,0,,D,True,240,90,75,False,,,0
+760061121,N:1,medium,move_optional,1,0,,E,True,240,90,75,False,,,0
+760061121,N:1,medium,move_optional,1,0,,F,True,240,90,75,False,,,0
+760061122,N:1,medium,move_optional,1,8,,A,True,240,90,75,False,,,0
+760061122,N:1,medium,move_optional,1,8,,B,True,240,90,75,False,,,0
+760061122,N:1,medium,move_optional,1,8,,C,True,640,0,215,True,eligible-primary,180,3
+760061122,N:1,medium,move_optional,1,8,,D,True,240,90,75,False,,,0
+760061122,N:1,medium,move_optional,1,8,,E,True,240,90,75,False,,,0
+760061122,N:1,medium,move_optional,1,8,,F,True,240,90,75,False,,,0
+760061123,N:1,medium,move_optional,1,0,outside_required_set new_room_resource,A,True,795,90,165,False,,,0
+760061123,N:1,medium,move_optional,1,0,outside_required_set new_room_resource,B,True,795,90,165,False,,,0
+760061123,N:1,medium,move_optional,1,0,outside_required_set new_room_resource,C,True,795,90,165,False,,,0
+760061123,N:1,medium,move_optional,1,0,outside_required_set new_room_resource,D,True,795,90,165,False,,,0
+760061123,N:1,medium,move_optional,1,0,outside_required_set new_room_resource,E,True,795,90,165,False,,,0
+760061123,N:1,medium,move_optional,1,0,outside_required_set new_room_resource,F,True,795,90,165,False,,,0
+760061124,N:1,medium,infeasible,0,0,,A,False,,,,,,,
+760061124,N:1,medium,infeasible,0,0,,B,False,,,,,,,
+760061124,N:1,medium,infeasible,0,0,,C,False,,,,,,,
+760061124,N:1,medium,infeasible,0,0,,D,False,,,,,,,
+760061124,N:1,medium,infeasible,0,0,,E,False,,,,,,,
+760061124,N:1,medium,infeasible,0,0,,F,False,,,,,,,
+760061125,N:1,medium,infeasible,0,0,,A,False,,,,,,,
+760061125,N:1,medium,infeasible,0,0,,B,False,,,,,,,
+760061125,N:1,medium,infeasible,0,0,,C,False,,,,,,,
+760061125,N:1,medium,infeasible,0,0,,D,False,,,,,,,
+760061125,N:1,medium,infeasible,0,0,,E,False,,,,,,,
+760061125,N:1,medium,infeasible,0,0,,F,False,,,,,,,
+760061126,N:1,medium,infeasible,0,0,,A,False,,,,,,,
+760061126,N:1,medium,infeasible,0,0,,B,False,,,,,,,
+760061126,N:1,medium,infeasible,0,0,,C,False,,,,,,,
+760061126,N:1,medium,infeasible,0,0,,D,False,,,,,,,
+760061126,N:1,medium,infeasible,0,0,,E,False,,,,,,,
+760061126,N:1,medium,infeasible,0,0,,F,False,,,,,,,
+760061127,N:1,medium,infeasible,0,0,,A,False,,,,,,,
+760061127,N:1,medium,infeasible,0,0,,B,False,,,,,,,
+760061127,N:1,medium,infeasible,0,0,,C,False,,,,,,,
+760061127,N:1,medium,infeasible,0,0,,D,False,,,,,,,
+760061127,N:1,medium,infeasible,0,0,,E,False,,,,,,,
+760061127,N:1,medium,infeasible,0,0,,F,False,,,,,,,
+760061128,N:1,high,direct,2,0,,A,True,45,0,45,False,,,0
+760061128,N:1,high,direct,2,0,,B,True,45,0,45,False,,,0
+760061128,N:1,high,direct,2,0,,C,True,45,0,45,False,,,0
+760061128,N:1,high,direct,2,0,,D,True,45,0,45,False,,,0
+760061128,N:1,high,direct,2,0,,E,True,45,0,45,False,,,0
+760061128,N:1,high,direct,2,0,,F,True,45,0,45,False,,,0
+760061129,N:1,high,direct,2,0,,A,True,120,0,90,False,,,0
+760061129,N:1,high,direct,2,0,,B,True,120,0,90,False,,,0
+760061129,N:1,high,direct,2,0,,C,True,120,0,90,False,,,0
+760061129,N:1,high,direct,2,0,,D,True,120,0,90,False,,,0
+760061129,N:1,high,direct,2,0,,E,True,120,0,90,False,,,0
+760061129,N:1,high,direct,2,0,,F,True,120,0,90,False,,,0
+760061130,N:1,high,direct,2,0,,A,True,465,0,165,False,,,0
+760061130,N:1,high,direct,2,0,,B,True,345,90,75,False,,,0
+760061130,N:1,high,direct,2,0,,C,True,465,0,165,False,,,0
+760061130,N:1,high,direct,2,0,,D,True,345,90,75,False,,,0
+760061130,N:1,high,direct,2,0,,E,True,345,90,75,False,,,0
+760061130,N:1,high,direct,2,0,,F,True,345,90,75,False,,,0
+760061131,N:1,high,direct,2,0,,A,True,375,0,120,False,,,0
+760061131,N:1,high,direct,2,0,,B,True,375,0,120,False,,,0
+760061131,N:1,high,direct,2,0,,C,True,375,0,120,False,,,0
+760061131,N:1,high,direct,2,0,,D,True,375,0,120,False,,,0
+760061131,N:1,high,direct,2,0,,E,True,375,0,120,False,,,0
+760061131,N:1,high,direct,2,0,,F,True,375,0,120,False,,,0
+760061132,N:1,high,move_required,0,8,,A,False,,,,,,,
+760061132,N:1,high,move_required,0,8,,B,False,,,,,,,
+760061132,N:1,high,move_required,0,8,,C,True,285,0,125,True,eligible-primary,165,1
+760061132,N:1,high,move_required,0,8,,D,True,255,0,120,True,eligible-primary,210,1
+760061132,N:1,high,move_required,0,8,,E,True,255,0,120,True,eligible-primary,210,1
+760061132,N:1,high,move_required,0,8,,F,True,255,0,120,True,eligible-primary,210,1
+760061133,N:1,high,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061133,N:1,high,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061133,N:1,high,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061133,N:1,high,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061133,N:1,high,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061133,N:1,high,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061134,N:1,high,move_required,0,4,,A,False,,,,,,,
+760061134,N:1,high,move_required,0,4,,B,False,,,,,,,
+760061134,N:1,high,move_required,0,4,,C,True,695,0,260,True,eligible-primary,150,3
+760061134,N:1,high,move_required,0,4,,D,True,640,0,230,True,eligible-primary,195,3
+760061134,N:1,high,move_required,0,4,,E,True,640,0,230,True,eligible-primary,195,3
+760061134,N:1,high,move_required,0,4,,F,True,640,0,230,True,eligible-primary,195,3
+760061135,N:1,high,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061135,N:1,high,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061135,N:1,high,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061135,N:1,high,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061135,N:1,high,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061135,N:1,high,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061136,N:1,high,move_optional,1,4,,A,True,345,90,180,False,,,0
+760061136,N:1,high,move_optional,1,4,,B,True,345,90,180,False,,,0
+760061136,N:1,high,move_optional,1,4,,C,True,510,0,240,True,eligible-primary,180,1
+760061136,N:1,high,move_optional,1,4,,D,True,345,90,180,False,,,0
+760061136,N:1,high,move_optional,1,4,,E,True,345,90,180,False,,,0
+760061136,N:1,high,move_optional,1,4,,F,True,345,90,180,False,,,0
+760061137,N:1,high,move_optional,1,0,outside_required_set new_room_resource,A,True,345,90,135,False,,,0
+760061137,N:1,high,move_optional,1,0,outside_required_set new_room_resource,B,True,345,90,135,False,,,0
+760061137,N:1,high,move_optional,1,0,outside_required_set new_room_resource,C,True,345,90,135,False,,,0
+760061137,N:1,high,move_optional,1,0,outside_required_set new_room_resource,D,True,345,90,135,False,,,0
+760061137,N:1,high,move_optional,1,0,outside_required_set new_room_resource,E,True,345,90,135,False,,,0
+760061137,N:1,high,move_optional,1,0,outside_required_set new_room_resource,F,True,345,90,135,False,,,0
+760061138,N:1,high,move_optional,1,8,,A,True,555,90,150,False,,,0
+760061138,N:1,high,move_optional,1,8,,B,True,555,90,150,False,,,0
+760061138,N:1,high,move_optional,1,8,,C,True,850,0,185,True,eligible-primary,165,3
+760061138,N:1,high,move_optional,1,8,,D,True,555,90,150,False,,,0
+760061138,N:1,high,move_optional,1,8,,E,True,555,90,150,False,,,0
+760061138,N:1,high,move_optional,1,8,,F,True,555,90,150,False,,,0
+760061139,N:1,high,move_optional,1,0,outside_required_set new_room_resource,A,True,675,90,180,False,,,0
+760061139,N:1,high,move_optional,1,0,outside_required_set new_room_resource,B,True,675,90,180,False,,,0
+760061139,N:1,high,move_optional,1,0,outside_required_set new_room_resource,C,True,675,90,180,False,,,0
+760061139,N:1,high,move_optional,1,0,outside_required_set new_room_resource,D,True,675,90,180,False,,,0
+760061139,N:1,high,move_optional,1,0,outside_required_set new_room_resource,E,True,675,90,180,False,,,0
+760061139,N:1,high,move_optional,1,0,outside_required_set new_room_resource,F,True,675,90,180,False,,,0
+760061140,N:1,high,infeasible,0,0,,A,False,,,,,,,
+760061140,N:1,high,infeasible,0,0,,B,False,,,,,,,
+760061140,N:1,high,infeasible,0,0,,C,False,,,,,,,
+760061140,N:1,high,infeasible,0,0,,D,False,,,,,,,
+760061140,N:1,high,infeasible,0,0,,E,False,,,,,,,
+760061140,N:1,high,infeasible,0,0,,F,False,,,,,,,
+760061141,N:1,high,infeasible,0,0,,A,False,,,,,,,
+760061141,N:1,high,infeasible,0,0,,B,False,,,,,,,
+760061141,N:1,high,infeasible,0,0,,C,False,,,,,,,
+760061141,N:1,high,infeasible,0,0,,D,False,,,,,,,
+760061141,N:1,high,infeasible,0,0,,E,False,,,,,,,
+760061141,N:1,high,infeasible,0,0,,F,False,,,,,,,
+760061142,N:1,high,infeasible,0,0,,A,False,,,,,,,
+760061142,N:1,high,infeasible,0,0,,B,False,,,,,,,
+760061142,N:1,high,infeasible,0,0,,C,False,,,,,,,
+760061142,N:1,high,infeasible,0,0,,D,False,,,,,,,
+760061142,N:1,high,infeasible,0,0,,E,False,,,,,,,
+760061142,N:1,high,infeasible,0,0,,F,False,,,,,,,
+760061143,N:1,high,infeasible,0,0,,A,False,,,,,,,
+760061143,N:1,high,infeasible,0,0,,B,False,,,,,,,
+760061143,N:1,high,infeasible,0,0,,C,False,,,,,,,
+760061143,N:1,high,infeasible,0,0,,D,False,,,,,,,
+760061143,N:1,high,infeasible,0,0,,E,False,,,,,,,
+760061143,N:1,high,infeasible,0,0,,F,False,,,,,,,
+760061144,N:N,low,direct,4,0,,A,True,285,0,165,False,,,0
+760061144,N:N,low,direct,4,0,,B,True,285,0,165,False,,,0
+760061144,N:N,low,direct,4,0,,C,True,285,0,165,False,,,0
+760061144,N:N,low,direct,4,0,,D,True,285,0,165,False,,,0
+760061144,N:N,low,direct,4,0,,E,True,295,1440,120,False,,,0
+760061144,N:N,low,direct,4,0,,F,True,285,0,165,False,,,0
+760061145,N:N,low,direct,2,0,,A,True,330,0,120,False,,,0
+760061145,N:N,low,direct,2,0,,B,True,300,15,120,False,,,0
+760061145,N:N,low,direct,2,0,,C,True,330,0,120,False,,,0
+760061145,N:N,low,direct,2,0,,D,True,300,15,120,False,,,0
+760061145,N:N,low,direct,2,0,,E,True,300,15,120,False,,,0
+760061145,N:N,low,direct,2,0,,F,True,300,15,120,False,,,0
+760061146,N:N,low,direct,3,0,,A,True,390,0,150,False,,,0
+760061146,N:N,low,direct,3,0,,B,True,390,0,150,False,,,0
+760061146,N:N,low,direct,3,0,,C,True,390,0,150,False,,,0
+760061146,N:N,low,direct,3,0,,D,True,390,0,150,False,,,0
+760061146,N:N,low,direct,3,0,,E,True,450,90,120,False,,,0
+760061146,N:N,low,direct,3,0,,F,True,390,0,150,False,,,0
+760061147,N:N,low,direct,3,0,,A,True,465,0,135,False,,,0
+760061147,N:N,low,direct,3,0,,B,True,465,0,135,False,,,0
+760061147,N:N,low,direct,3,0,,C,True,465,0,135,False,,,0
+760061147,N:N,low,direct,3,0,,D,True,465,0,135,False,,,0
+760061147,N:N,low,direct,3,0,,E,True,465,0,135,False,,,0
+760061147,N:N,low,direct,3,0,,F,True,465,0,135,False,,,0
+760061148,N:N,low,move_required,0,4,,A,False,,,,,,,
+760061148,N:N,low,move_required,0,4,,B,False,,,,,,,
+760061148,N:N,low,move_required,0,4,,C,True,585,0,245,True,eligible-primary,150,1
+760061148,N:N,low,move_required,0,4,,D,True,405,0,135,True,eligible-primary,1590,1
+760061148,N:N,low,move_required,0,4,,E,True,405,0,135,True,eligible-primary,1590,1
+760061148,N:N,low,move_required,0,4,,F,True,510,0,170,True,eligible-primary,195,1
+760061149,N:N,low,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061149,N:N,low,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061149,N:N,low,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061149,N:N,low,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061149,N:N,low,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061149,N:N,low,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061150,N:N,low,move_required,0,8,,A,False,,,,,,,
+760061150,N:N,low,move_required,0,8,,B,False,,,,,,,
+760061150,N:N,low,move_required,0,8,,C,True,670,0,200,True,eligible-primary,165,3
+760061150,N:N,low,move_required,0,8,,D,True,535,0,155,True,eligible-primary,1650,3
+760061150,N:N,low,move_required,0,8,,E,True,535,0,155,True,eligible-primary,1650,3
+760061150,N:N,low,move_required,0,8,,F,True,670,0,200,True,eligible-primary,165,3
+760061151,N:N,low,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061151,N:N,low,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061151,N:N,low,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061151,N:N,low,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061151,N:N,low,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061151,N:N,low,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061152,N:N,low,move_optional,3,8,,A,True,280,60,125,False,,,0
+760061152,N:N,low,move_optional,3,8,,B,True,195,90,75,False,,,0
+760061152,N:N,low,move_optional,3,8,,C,True,330,0,140,True,eligible-primary,180,1
+760061152,N:N,low,move_optional,3,8,,D,True,195,90,75,False,,,0
+760061152,N:N,low,move_optional,3,8,,E,True,205,1515,60,False,,,0
+760061152,N:N,low,move_optional,3,8,,F,True,195,90,75,False,,,0
+760061153,N:N,low,move_optional,1,0,new_room_resource,A,True,390,90,120,False,,,0
+760061153,N:N,low,move_optional,1,0,new_room_resource,B,True,390,90,120,False,,,0
+760061153,N:N,low,move_optional,1,0,new_room_resource,C,True,390,90,120,False,,,0
+760061153,N:N,low,move_optional,1,0,new_room_resource,D,True,390,90,120,False,,,0
+760061153,N:N,low,move_optional,1,0,new_room_resource,E,True,390,90,120,False,,,0
+760061153,N:N,low,move_optional,1,0,new_room_resource,F,True,390,90,120,False,,,0
+760061154,N:N,low,move_optional,2,8,,A,True,570,60,210,False,,,0
+760061154,N:N,low,move_optional,2,8,,B,True,570,60,210,False,,,0
+760061154,N:N,low,move_optional,2,8,,C,True,730,0,240,True,eligible-primary,180,3
+760061154,N:N,low,move_optional,2,8,,D,True,570,60,210,False,,,0
+760061154,N:N,low,move_optional,2,8,,E,True,570,60,210,False,,,0
+760061154,N:N,low,move_optional,2,8,,F,True,570,60,210,False,,,0
+760061155,N:N,low,move_optional,2,0,,A,True,595,60,150,False,,,0
+760061155,N:N,low,move_optional,2,0,,B,True,510,90,120,False,,,0
+760061155,N:N,low,move_optional,2,0,,C,True,595,60,150,False,,,0
+760061155,N:N,low,move_optional,2,0,,D,True,510,90,120,False,,,0
+760061155,N:N,low,move_optional,2,0,,E,True,510,90,120,False,,,0
+760061155,N:N,low,move_optional,2,0,,F,True,510,90,120,False,,,0
+760061156,N:N,low,infeasible,0,0,,A,False,,,,,,,
+760061156,N:N,low,infeasible,0,0,,B,False,,,,,,,
+760061156,N:N,low,infeasible,0,0,,C,False,,,,,,,
+760061156,N:N,low,infeasible,0,0,,D,False,,,,,,,
+760061156,N:N,low,infeasible,0,0,,E,False,,,,,,,
+760061156,N:N,low,infeasible,0,0,,F,False,,,,,,,
+760061157,N:N,low,infeasible,0,0,,A,False,,,,,,,
+760061157,N:N,low,infeasible,0,0,,B,False,,,,,,,
+760061157,N:N,low,infeasible,0,0,,C,False,,,,,,,
+760061157,N:N,low,infeasible,0,0,,D,False,,,,,,,
+760061157,N:N,low,infeasible,0,0,,E,False,,,,,,,
+760061157,N:N,low,infeasible,0,0,,F,False,,,,,,,
+760061158,N:N,low,infeasible,0,0,,A,False,,,,,,,
+760061158,N:N,low,infeasible,0,0,,B,False,,,,,,,
+760061158,N:N,low,infeasible,0,0,,C,False,,,,,,,
+760061158,N:N,low,infeasible,0,0,,D,False,,,,,,,
+760061158,N:N,low,infeasible,0,0,,E,False,,,,,,,
+760061158,N:N,low,infeasible,0,0,,F,False,,,,,,,
+760061159,N:N,low,infeasible,0,0,,A,False,,,,,,,
+760061159,N:N,low,infeasible,0,0,,B,False,,,,,,,
+760061159,N:N,low,infeasible,0,0,,C,False,,,,,,,
+760061159,N:N,low,infeasible,0,0,,D,False,,,,,,,
+760061159,N:N,low,infeasible,0,0,,E,False,,,,,,,
+760061159,N:N,low,infeasible,0,0,,F,False,,,,,,,
+760061160,N:N,medium,direct,2,0,,A,True,300,0,135,False,,,0
+760061160,N:N,medium,direct,2,0,,B,True,300,0,135,False,,,0
+760061160,N:N,medium,direct,2,0,,C,True,300,0,135,False,,,0
+760061160,N:N,medium,direct,2,0,,D,True,300,0,135,False,,,0
+760061160,N:N,medium,direct,2,0,,E,True,300,0,135,False,,,0
+760061160,N:N,medium,direct,2,0,,F,True,300,0,135,False,,,0
+760061161,N:N,medium,direct,2,0,,A,True,450,0,180,False,,,0
+760061161,N:N,medium,direct,2,0,,B,True,190,1440,150,False,,,0
+760061161,N:N,medium,direct,2,0,,C,True,450,0,180,False,,,0
+760061161,N:N,medium,direct,2,0,,D,True,190,1440,150,False,,,0
+760061161,N:N,medium,direct,2,0,,E,True,190,1440,150,False,,,0
+760061161,N:N,medium,direct,2,0,,F,True,190,1440,150,False,,,0
+760061162,N:N,medium,direct,3,0,,A,True,660,0,180,False,,,0
+760061162,N:N,medium,direct,3,0,,B,True,415,1440,90,False,,,0
+760061162,N:N,medium,direct,3,0,,C,True,660,0,180,False,,,0
+760061162,N:N,medium,direct,3,0,,D,True,415,1440,90,False,,,0
+760061162,N:N,medium,direct,3,0,,E,True,415,1440,90,False,,,0
+760061162,N:N,medium,direct,3,0,,F,True,415,1440,90,False,,,0
+760061163,N:N,medium,direct,2,0,,A,True,570,0,105,False,,,0
+760061163,N:N,medium,direct,2,0,,B,True,570,0,105,False,,,0
+760061163,N:N,medium,direct,2,0,,C,True,570,0,105,False,,,0
+760061163,N:N,medium,direct,2,0,,D,True,570,0,105,False,,,0
+760061163,N:N,medium,direct,2,0,,E,True,570,0,105,False,,,0
+760061163,N:N,medium,direct,2,0,,F,True,570,0,105,False,,,0
+760061164,N:N,medium,move_required,0,8,,A,False,,,,,,,
+760061164,N:N,medium,move_required,0,8,,B,False,,,,,,,
+760061164,N:N,medium,move_required,0,8,,C,True,405,0,170,True,eligible-primary,165,1
+760061164,N:N,medium,move_required,0,8,,D,True,390,15,170,True,eligible-primary,165,1
+760061164,N:N,medium,move_required,0,8,,E,True,390,15,170,True,eligible-primary,165,1
+760061164,N:N,medium,move_required,0,8,,F,True,390,15,170,True,eligible-primary,165,1
+760061165,N:N,medium,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061165,N:N,medium,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061165,N:N,medium,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061165,N:N,medium,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061165,N:N,medium,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061165,N:N,medium,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061166,N:N,medium,move_required,0,8,,A,False,,,,,,,
+760061166,N:N,medium,move_required,0,8,,B,False,,,,,,,
+760061166,N:N,medium,move_required,0,8,,C,True,835,0,320,True,eligible-primary,165,3
+760061166,N:N,medium,move_required,0,8,,D,True,820,15,305,True,eligible-primary,165,3
+760061166,N:N,medium,move_required,0,8,,E,True,820,15,305,True,eligible-primary,165,3
+760061166,N:N,medium,move_required,0,8,,F,True,820,15,305,True,eligible-primary,165,3
+760061167,N:N,medium,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061167,N:N,medium,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061167,N:N,medium,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061167,N:N,medium,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061167,N:N,medium,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061167,N:N,medium,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061168,N:N,medium,move_optional,1,8,,A,True,285,90,135,False,,,0
+760061168,N:N,medium,move_optional,1,8,,B,True,285,90,135,False,,,0
+760061168,N:N,medium,move_optional,1,8,,C,True,300,0,135,True,eligible-primary,180,1
+760061168,N:N,medium,move_optional,1,8,,D,True,275,15,120,True,eligible-primary,225,1
+760061168,N:N,medium,move_optional,1,8,,E,True,275,15,120,True,eligible-primary,225,1
+760061168,N:N,medium,move_optional,1,8,,F,True,275,15,120,True,eligible-primary,225,1
+760061169,N:N,medium,move_optional,1,0,outside_required_set new_room_resource,A,True,405,90,120,False,,,0
+760061169,N:N,medium,move_optional,1,0,outside_required_set new_room_resource,B,True,405,90,120,False,,,0
+760061169,N:N,medium,move_optional,1,0,outside_required_set new_room_resource,C,True,405,90,120,False,,,0
+760061169,N:N,medium,move_optional,1,0,outside_required_set new_room_resource,D,True,405,90,120,False,,,0
+760061169,N:N,medium,move_optional,1,0,outside_required_set new_room_resource,E,True,405,90,120,False,,,0
+760061169,N:N,medium,move_optional,1,0,outside_required_set new_room_resource,F,True,405,90,120,False,,,0
+760061170,N:N,medium,move_optional,1,8,,A,True,465,90,120,False,,,0
+760061170,N:N,medium,move_optional,1,8,,B,True,465,90,120,False,,,0
+760061170,N:N,medium,move_optional,1,8,,C,True,1090,0,380,True,eligible-primary,150,3
+760061170,N:N,medium,move_optional,1,8,,D,True,265,1440,105,True,eligible-secondary,1245,1
+760061170,N:N,medium,move_optional,1,8,,E,True,265,1440,105,True,eligible-secondary,1245,1
+760061170,N:N,medium,move_optional,1,8,,F,True,265,1440,105,True,eligible-secondary,1245,1
+760061171,N:N,medium,move_optional,1,0,outside_required_set new_room_resource,A,True,945,90,150,False,,,0
+760061171,N:N,medium,move_optional,1,0,outside_required_set new_room_resource,B,True,945,90,150,False,,,0
+760061171,N:N,medium,move_optional,1,0,outside_required_set new_room_resource,C,True,945,90,150,False,,,0
+760061171,N:N,medium,move_optional,1,0,outside_required_set new_room_resource,D,True,945,90,150,False,,,0
+760061171,N:N,medium,move_optional,1,0,outside_required_set new_room_resource,E,True,945,90,150,False,,,0
+760061171,N:N,medium,move_optional,1,0,outside_required_set new_room_resource,F,True,945,90,150,False,,,0
+760061172,N:N,medium,infeasible,0,0,,A,False,,,,,,,
+760061172,N:N,medium,infeasible,0,0,,B,False,,,,,,,
+760061172,N:N,medium,infeasible,0,0,,C,False,,,,,,,
+760061172,N:N,medium,infeasible,0,0,,D,False,,,,,,,
+760061172,N:N,medium,infeasible,0,0,,E,False,,,,,,,
+760061172,N:N,medium,infeasible,0,0,,F,False,,,,,,,
+760061173,N:N,medium,infeasible,0,0,,A,False,,,,,,,
+760061173,N:N,medium,infeasible,0,0,,B,False,,,,,,,
+760061173,N:N,medium,infeasible,0,0,,C,False,,,,,,,
+760061173,N:N,medium,infeasible,0,0,,D,False,,,,,,,
+760061173,N:N,medium,infeasible,0,0,,E,False,,,,,,,
+760061173,N:N,medium,infeasible,0,0,,F,False,,,,,,,
+760061174,N:N,medium,infeasible,0,0,,A,False,,,,,,,
+760061174,N:N,medium,infeasible,0,0,,B,False,,,,,,,
+760061174,N:N,medium,infeasible,0,0,,C,False,,,,,,,
+760061174,N:N,medium,infeasible,0,0,,D,False,,,,,,,
+760061174,N:N,medium,infeasible,0,0,,E,False,,,,,,,
+760061174,N:N,medium,infeasible,0,0,,F,False,,,,,,,
+760061175,N:N,medium,infeasible,0,0,,A,False,,,,,,,
+760061175,N:N,medium,infeasible,0,0,,B,False,,,,,,,
+760061175,N:N,medium,infeasible,0,0,,C,False,,,,,,,
+760061175,N:N,medium,infeasible,0,0,,D,False,,,,,,,
+760061175,N:N,medium,infeasible,0,0,,E,False,,,,,,,
+760061175,N:N,medium,infeasible,0,0,,F,False,,,,,,,
+760061176,N:N,high,direct,2,0,,A,True,165,0,75,False,,,0
+760061176,N:N,high,direct,2,0,,B,True,165,0,75,False,,,0
+760061176,N:N,high,direct,2,0,,C,True,165,0,75,False,,,0
+760061176,N:N,high,direct,2,0,,D,True,165,0,75,False,,,0
+760061176,N:N,high,direct,2,0,,E,True,165,0,75,False,,,0
+760061176,N:N,high,direct,2,0,,F,True,165,0,75,False,,,0
+760061177,N:N,high,direct,1,0,,A,True,195,0,75,False,,,0
+760061177,N:N,high,direct,1,0,,B,True,195,0,75,False,,,0
+760061177,N:N,high,direct,1,0,,C,True,195,0,75,False,,,0
+760061177,N:N,high,direct,1,0,,D,True,195,0,75,False,,,0
+760061177,N:N,high,direct,1,0,,E,True,195,0,75,False,,,0
+760061177,N:N,high,direct,1,0,,F,True,195,0,75,False,,,0
+760061178,N:N,high,direct,2,0,,A,True,315,0,180,False,,,0
+760061178,N:N,high,direct,2,0,,B,True,315,0,180,False,,,0
+760061178,N:N,high,direct,2,0,,C,True,315,0,180,False,,,0
+760061178,N:N,high,direct,2,0,,D,True,315,0,180,False,,,0
+760061178,N:N,high,direct,2,0,,E,True,420,90,150,False,,,0
+760061178,N:N,high,direct,2,0,,F,True,315,0,180,False,,,0
+760061179,N:N,high,direct,1,0,,A,True,855,0,180,False,,,0
+760061179,N:N,high,direct,1,0,,B,True,855,0,180,False,,,0
+760061179,N:N,high,direct,1,0,,C,True,855,0,180,False,,,0
+760061179,N:N,high,direct,1,0,,D,True,855,0,180,False,,,0
+760061179,N:N,high,direct,1,0,,E,True,855,0,180,False,,,0
+760061179,N:N,high,direct,1,0,,F,True,855,0,180,False,,,0
+760061180,N:N,high,move_required,0,4,,A,False,,,,,,,
+760061180,N:N,high,move_required,0,4,,B,False,,,,,,,
+760061180,N:N,high,move_required,0,4,,C,True,415,0,150,True,eligible-primary,150,1
+760061180,N:N,high,move_required,0,4,,D,True,360,0,120,True,eligible-primary,195,1
+760061180,N:N,high,move_required,0,4,,E,True,360,0,120,True,eligible-primary,195,1
+760061180,N:N,high,move_required,0,4,,F,True,360,0,120,True,eligible-primary,195,1
+760061181,N:N,high,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061181,N:N,high,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061181,N:N,high,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061181,N:N,high,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061181,N:N,high,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061181,N:N,high,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061182,N:N,high,move_required,0,8,,A,False,,,,,,,
+760061182,N:N,high,move_required,0,8,,B,False,,,,,,,
+760061182,N:N,high,move_required,0,8,,C,True,1015,0,260,True,eligible-primary,165,3
+760061182,N:N,high,move_required,0,8,,D,True,685,0,215,True,eligible-primary,1650,3
+760061182,N:N,high,move_required,0,8,,E,True,730,0,200,True,eligible-primary,1605,3
+760061182,N:N,high,move_required,0,8,,F,True,910,0,230,True,eligible-primary,210,3
+760061183,N:N,high,move_required,0,0,outside_required_set new_room_resource,A,False,,,,,,,
+760061183,N:N,high,move_required,0,0,outside_required_set new_room_resource,B,False,,,,,,,
+760061183,N:N,high,move_required,0,0,outside_required_set new_room_resource,C,False,,,,,,,
+760061183,N:N,high,move_required,0,0,outside_required_set new_room_resource,D,False,,,,,,,
+760061183,N:N,high,move_required,0,0,outside_required_set new_room_resource,E,False,,,,,,,
+760061183,N:N,high,move_required,0,0,outside_required_set new_room_resource,F,False,,,,,,,
+760061184,N:N,high,move_optional,1,8,,A,True,360,90,120,False,,,0
+760061184,N:N,high,move_optional,1,8,,B,True,360,90,120,False,,,0
+760061184,N:N,high,move_optional,1,8,,C,True,525,0,260,True,eligible-primary,165,1
+760061184,N:N,high,move_optional,1,8,,D,True,315,0,120,True,eligible-primary,1605,1
+760061184,N:N,high,move_optional,1,8,,E,True,315,0,120,True,eligible-primary,1605,1
+760061184,N:N,high,move_optional,1,8,,F,True,360,90,120,False,,,0
+760061185,N:N,high,move_optional,1,0,outside_required_set new_room_resource,A,True,405,90,120,False,,,0
+760061185,N:N,high,move_optional,1,0,outside_required_set new_room_resource,B,True,405,90,120,False,,,0
+760061185,N:N,high,move_optional,1,0,outside_required_set new_room_resource,C,True,405,90,120,False,,,0
+760061185,N:N,high,move_optional,1,0,outside_required_set new_room_resource,D,True,405,90,120,False,,,0
+760061185,N:N,high,move_optional,1,0,outside_required_set new_room_resource,E,True,405,90,120,False,,,0
+760061185,N:N,high,move_optional,1,0,outside_required_set new_room_resource,F,True,405,90,120,False,,,0
+760061186,N:N,high,move_optional,1,8,,A,True,600,90,180,False,,,0
+760061186,N:N,high,move_optional,1,8,,B,True,600,90,180,False,,,0
+760061186,N:N,high,move_optional,1,8,,C,True,700,0,200,True,eligible-primary,165,3
+760061186,N:N,high,move_optional,1,8,,D,True,585,0,170,True,eligible-primary,210,3
+760061186,N:N,high,move_optional,1,8,,E,True,630,15,155,True,eligible-primary,210,3
+760061186,N:N,high,move_optional,1,8,,F,True,585,0,170,True,eligible-primary,210,3
+760061187,N:N,high,move_optional,1,0,outside_required_set new_room_resource,A,True,585,90,135,False,,,0
+760061187,N:N,high,move_optional,1,0,outside_required_set new_room_resource,B,True,585,90,135,False,,,0
+760061187,N:N,high,move_optional,1,0,outside_required_set new_room_resource,C,True,585,90,135,False,,,0
+760061187,N:N,high,move_optional,1,0,outside_required_set new_room_resource,D,True,585,90,135,False,,,0
+760061187,N:N,high,move_optional,1,0,outside_required_set new_room_resource,E,True,585,90,135,False,,,0
+760061187,N:N,high,move_optional,1,0,outside_required_set new_room_resource,F,True,585,90,135,False,,,0
+760061188,N:N,high,infeasible,0,0,,A,False,,,,,,,
+760061188,N:N,high,infeasible,0,0,,B,False,,,,,,,
+760061188,N:N,high,infeasible,0,0,,C,False,,,,,,,
+760061188,N:N,high,infeasible,0,0,,D,False,,,,,,,
+760061188,N:N,high,infeasible,0,0,,E,False,,,,,,,
+760061188,N:N,high,infeasible,0,0,,F,False,,,,,,,
+760061189,N:N,high,infeasible,0,0,,A,False,,,,,,,
+760061189,N:N,high,infeasible,0,0,,B,False,,,,,,,
+760061189,N:N,high,infeasible,0,0,,C,False,,,,,,,
+760061189,N:N,high,infeasible,0,0,,D,False,,,,,,,
+760061189,N:N,high,infeasible,0,0,,E,False,,,,,,,
+760061189,N:N,high,infeasible,0,0,,F,False,,,,,,,
+760061190,N:N,high,infeasible,0,0,,A,False,,,,,,,
+760061190,N:N,high,infeasible,0,0,,B,False,,,,,,,
+760061190,N:N,high,infeasible,0,0,,C,False,,,,,,,
+760061190,N:N,high,infeasible,0,0,,D,False,,,,,,,
+760061190,N:N,high,infeasible,0,0,,E,False,,,,,,,
+760061190,N:N,high,infeasible,0,0,,F,False,,,,,,,
+760061191,N:N,high,infeasible,0,0,,A,False,,,,,,,
+760061191,N:N,high,infeasible,0,0,,B,False,,,,,,,
+760061191,N:N,high,infeasible,0,0,,C,False,,,,,,,
+760061191,N:N,high,infeasible,0,0,,D,False,,,,,,,
+760061191,N:N,high,infeasible,0,0,,E,False,,,,,,,
+760061191,N:N,high,infeasible,0,0,,F,False,,,,,,,
