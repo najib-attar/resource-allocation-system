@@ -59,6 +59,7 @@ async function main() {
         async function propose(label) {
             await organizer.goto(base + '/meetings/new');
             await choose(organizer, 'requiredIds', guest);
+            await organizer.locator('input[name="considerMoves"]').check();
             await search(organizer);
             const options = organizer.getByRole('region', { name: 'Options requiring one move' });
             await options.getByRole('radio').first().check();
@@ -187,6 +188,7 @@ async function main() {
         await page.setViewportSize({ width: 1380, height: 900 });
         await page.goto(base + '/meetings/new');
         await choose(page, 'requiredIds', guest);
+        await page.locator('input[name="considerMoves"]').check();
         await search(page);
         const conditional = page.getByRole('region', { name: 'Options requiring one move' });
         assert.match(await conditional.textContent(), /Current flexible meeting.*Proposed replacement/s);

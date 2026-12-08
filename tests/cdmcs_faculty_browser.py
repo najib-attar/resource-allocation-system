@@ -63,6 +63,10 @@ def main(args):
             output = args.p5_evidence or args.p4_evidence
             script = "cdmcs_p4_browser.cjs" if output else "cdmcs_faculty_browser.cjs"
             evidence = [str(output.resolve())] if output else []
+            if args.a1_evidence:
+                if not args.profile.startswith("a1-"):
+                    raise ValueError("Use a separate A1 faculty profile for A1 screenshots.")
+                evidence.append(str(args.a1_evidence.resolve()))
             if args.p5_evidence:
                 evidence.extend((args.replacement_date, args.channel))
             subprocess.run(["node", str(ROOT / "tests" / script),
@@ -87,6 +91,7 @@ if __name__ == "__main__":
     evidence = parser.add_mutually_exclusive_group()
     evidence.add_argument("--p4-evidence", type=Path)
     evidence.add_argument("--p5-evidence", type=Path)
+    evidence.add_argument("--a1-evidence", type=Path)
     parser.add_argument("--replacement-date")
     parser.add_argument("--channel", choices=("msedge", "chrome"), default="msedge")
     parser.set_defaults(enable_cdmcs=True, port=0)

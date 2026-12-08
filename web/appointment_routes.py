@@ -3,12 +3,13 @@
 from datetime import date, datetime, time, timedelta, timezone
 from uuid import NAMESPACE_URL, uuid5
 
-from flask import Blueprint, Response, abort, g, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, Response, abort, current_app, g, jsonify, redirect, render_template, request, url_for
 from sqlalchemy import select
 
 from .appointment_service import AppointmentError, AppointmentService, REASONS
 from .calendar_files import ics_timestamp
 from .calendar_service import CalendarError, local_instant, university_zone
+from .cdmcs_runtime import MAX_SEARCH_DATES, RUNTIME_EXTENSION
 from .personal_schedule_service import PersonalScheduleService
 from .persistence.models import LegacyCalendarBinding, AcademicPeriod, BusySlot, ResourceRequest
 
@@ -41,6 +42,18 @@ def create_appointment_blueprint(database_provider, gateway_provider):
 
     def service():
         return AppointmentService(database_provider(), gateway_provider())
+
+    def meeting_runtime():
+        if current_app.jinja_env.globals.get("unified_meetings_enabled"):
+            return current_app.extensions[RUNTIME_EXTENSION]
+        return None
+
+    def appointment_scope(runtime, actor, professors, invitees, start, end, roster):
+        people = {actor, *professors, *invitees}
+        if len(people) > 8 or not people <= roster.keys():
+            raise AppointmentError("Choose up to eight active participants, including yourself.")
+        if not runtime.start <= start < end <= runtime.end:
+            raise AppointmentError("Choose a time within the meeting period.")
 
     def student():
         if g.principal.role != "Student":
@@ -106,12 +119,22 @@ def create_appointment_blueprint(database_provider, gateway_provider):
     @blueprint.route("/new", methods=["GET", "POST"])
     def new():
         actor = student()
+        runtime = meeting_runtime()
         if request.method == "POST":
             proposed = local_instant(request.form.get("start"))
             if "appointmentDate" in request.form and proposed.astimezone(university_zone()).date() != day(request.form.get("appointmentDate")):
                 raise AppointmentError("Select a time on the chosen appointment date.")
-            appointment_id = service().submit(actor, ids("professorIds"), ids("invitedIds"), request.form.get("purpose", ""),
-                integer(request.form.get("duration")), proposed, integer(request.form.get("facultyId")))
+            professors, invitees = ids("professorIds"), ids("invitedIds")
+            duration = integer(request.form.get("duration"))
+            if runtime:
+                from .group_meeting_access import group_session
+                if duration > 1440:
+                    raise AppointmentError("Appointment duration must be 1-1440 minutes.")
+                with group_session(runtime) as (_, _, roster):
+                    appointment_scope(runtime, actor, professors, invitees, proposed,
+                                      proposed + timedelta(minutes=duration), roster)
+            appointment_id = service().submit(actor, professors, invitees, request.form.get("purpose", ""),
+                duration, proposed, integer(request.form.get("facultyId")))
             return redirect(url_for("appointments.detail", appointment_id=appointment_id))
         directory = service().directory()
         return render_template("appointment_new.html", directory=directory, zone=university_zone().key,
@@ -129,6 +152,9 @@ def create_appointment_blueprint(database_provider, gateway_provider):
         start = local_instant(datetime.combine(first, time()), zone)
         end = local_instant(datetime.combine(last + timedelta(days=1), time()), zone)
         preferred = local_instant(request.form["preferredStart"]) if request.form.get("preferredStart") else None
+        runtime = meeting_runtime()
+        if runtime:
+            return ranked_appointment_times(runtime, actor, start, end, last, first, preferred, zone)
         result, _ = service().evaluate(actor, ids("professorIds"), ids("invitedIds"), integer(request.form.get("duration")),
                     max(start, datetime.now(timezone.utc).replace(second=0, microsecond=0) + timedelta(minutes=1)), end,
                     preferred=preferred, faculty=integer(request.form.get("facultyId")), limit=100 if single_date else None)
@@ -136,6 +162,45 @@ def create_appointment_blueprint(database_provider, gateway_provider):
                    "label": f"{datetime.fromtimestamp(item['start'], timezone.utc).astimezone(zone):%Y-%m-%d %H:%M} - {datetime.fromtimestamp(item['end'], timezone.utc).astimezone(zone):%H:%M}"}
                   for item in result["recommendations"]]
         return jsonify(items=values, reason=REASONS.get(result["reasonCode"], "Feasible times ranked by available invitees, preferred-time distance, then chronology."))
+
+    def ranked_appointment_times(runtime, actor, start, end, last, first, preferred, zone):
+        from research.cdmcs.i3c.process import ProcessFailure
+        from sqlalchemy.exc import SQLAlchemyError
+        from .cdmcs_rehearsal import RehearsalError
+        from .cdmcs_runtime import SearchBusy, search_admission
+        from .group_meeting_access import ensure_search_current, group_session
+        from .group_meeting_planning import appointment_options
+        from .persistence.database import DatabaseBusy
+
+        professors, invitees = ids("professorIds"), ids("invitedIds")
+        duration, faculty = integer(request.form.get("duration")), integer(request.form.get("facultyId"))
+        if (last - first).days >= MAX_SEARCH_DATES:
+            raise AppointmentError(f"Choose up to {MAX_SEARCH_DATES} consecutive dates.")
+        if duration > 1440 or preferred is not None and not start <= preferred < end:
+            raise AppointmentError("Choose a supported duration and a preferred time within the selected dates.")
+        participants = [actor, *professors, *invitees]
+        try:
+            with group_session(runtime) as (db, _, roster):
+                appointment_scope(runtime, actor, professors, invitees, start, end, roster)
+                service().validate_participants(db, actor, professors, invitees, faculty)
+                with search_admission(runtime):
+                    rows, revision = appointment_options(db, runtime, actor, roster,
+                        ([actor, *professors], invitees, duration, start, end, preferred))
+                ensure_search_current(runtime, revision, participants)
+        except (RehearsalError, SearchBusy) as error:
+            raise AppointmentError(str(error)) from None
+        except AppointmentError:
+            raise
+        except (ValueError, DatabaseBusy, ProcessFailure, SQLAlchemyError):
+            raise AppointmentError("Meeting times could not be verified. Refresh and try again.") from None
+        values = []
+        for row in rows:
+            begins = row["start"].astimezone(zone)
+            ends = (row["start"] + timedelta(minutes=duration)).astimezone(zone)
+            values.append({"localStart": begins.strftime("%Y-%m-%dT%H:%M"),
+                           "label": f"{begins:%Y-%m-%d %H:%M} - {ends:%H:%M}",
+                           "reason": "Fits the required calendars and published professor office hours."})
+        return jsonify(items=values, reason="No available time was found within published professor office hours.")
 
     @blueprint.get("/<int:appointment_id>")
     def detail(appointment_id):
@@ -148,8 +213,8 @@ def create_appointment_blueprint(database_provider, gateway_provider):
                         headers={"Content-Disposition": 'attachment; filename="campus-space-appointment.ics"'})
 
     @blueprint.after_request
-    def private_calendar_download(response):
-        if request.endpoint == "appointments.download_calendar":
+    def private_appointment_response(response):
+        if request.endpoint == "appointments.download_calendar" or meeting_runtime():
             response.headers["Cache-Control"] = "private, no-store"
         return response
 

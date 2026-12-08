@@ -5,7 +5,7 @@ import hmac
 import os
 import secrets
 
-from flask import abort, current_app, g, redirect, render_template, request, session, url_for
+from flask import abort, current_app, g, has_app_context, redirect, render_template, request, session, url_for
 
 from .account_service import AccountService
 from .cdmcs_runtime import RUNTIME_EXTENSION
@@ -24,7 +24,12 @@ def home_endpoint(principal):
         return "professor.home"
     if principal.research_assistant:
         return "research_assistant.home"
-    return "student.home" if principal.role == "Student" else "appointments.index"
+    if principal.role == "Student":
+        return "student.home"
+    if (principal.role == "Staff" and has_app_context()
+            and current_app.jinja_env.globals.get("unified_meetings_enabled")):
+        return "group_meetings.index"
+    return "appointments.index"
 
 
 def init_security(app, database_provider):

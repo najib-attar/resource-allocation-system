@@ -2,7 +2,7 @@
 {% block title %}Meeting details | Campus Space{% endblock %}
 {% block page_heading %}{{ meeting.purpose }}{% endblock %}
 {% block service_intro %}{{ meeting.status }} · Revision {{ meeting.revision }}{% endblock %}
-{% block service_actions %}<a class="button-secondary" href="{{ url_for('group_meetings.index') }}">Group meetings</a>{% endblock %}
+{% block service_actions %}<a class="button-secondary" href="{{ url_for('group_meetings.index') }}">{{ 'Meetings' if unified_meetings_enabled else 'Group meetings' }}</a>{% endblock %}
 {% block service_content %}
 {% if not campus_shell %}
 <div class="service-actions"><p>{{ self.service_intro() }}</p>{{ self.service_actions() }}</div>

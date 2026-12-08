@@ -15,7 +15,7 @@
         <section aria-labelledby="services-heading">
             <div class="student-section-heading"><h2 id="services-heading">What would you like to do?</h2><span>Student services</span></div>
             <article class="student-service student-service-appointments">
-                <div class="student-service-copy"><p class="student-eyebrow">Meetings &amp; appointments</p><h3>Make time to meet.</h3><p>Request a meeting with professors, manage invitations and follow approvals.</p><a href="{{ url_for('appointments.index') }}">Open Appointments {{ icon('arrow', 15) }}</a></div>
+                <div class="student-service-copy"><p class="student-eyebrow">{{ 'Meetings' if unified_meetings_enabled else 'Meetings & appointments' }}</p><h3>Make time to meet.</h3><p>{{ 'Plan an appointment or group meeting, manage invitations and follow approvals.' if unified_meetings_enabled else 'Request a meeting with professors, manage invitations and follow approvals.' }}</p><a href="{{ url_for('group_meetings.index' if unified_meetings_enabled else 'appointments.index') }}">{{ 'Open Meetings' if unified_meetings_enabled else 'Open Appointments' }} {{ icon('arrow', 15) }}</a></div>
                 <svg class="student-service-art" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="16" y="27" width="83" height="72" rx="8"/><path d="M16 43h83M38 18v18M75 18v18"/><rect x="29" y="57" width="14" height="11" rx="2"/><rect x="49" y="57" width="14" height="11" rx="2"/><rect x="69" y="57" width="14" height="11" rx="2"/><path d="m60 83 8 7 16-19"/></svg>
             </article>
             <div class="student-service-pair">
@@ -23,7 +23,7 @@
                 <article class="student-service student-service-equipment"><span class="student-service-icon">{{ icon('equipment', 21) }}</span><h3>Equipment borrowing</h3><p>Browse items, request loans and check your return dates.</p><a href="{{ url_for('equipment.index') }}">Explore equipment {{ icon('arrow', 15) }}</a></article>
             </div>
             <div class="student-more-services">
-                {% if group_meetings_enabled %}<a href="{{ url_for('group_meetings.index') }}"><strong>Group meetings</strong>{{ icon('arrow', 17) }}<span>Choose participants and review a proposed time.</span></a>{% endif %}
+                {% if group_meetings_enabled and not unified_meetings_enabled %}<a href="{{ url_for('group_meetings.index') }}"><strong>Group meetings</strong>{{ icon('arrow', 17) }}<span>Choose participants and review a proposed time.</span></a>{% endif %}
                 <a href="{{ url_for('waiting.index') }}"><strong>Waiting lists</strong>{{ icon('arrow', 17) }}<span>Follow requests when a resource isn't available.</span></a>
                 <a href="{{ url_for('feedback.index') }}"><strong>Feedback &amp; issues</strong>{{ icon('arrow', 17) }}<span>Report a problem with a resource you've used.</span></a>
             </div>

@@ -11,6 +11,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from time import sleep
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from flask import Flask
@@ -26,6 +27,7 @@ from scripts.run_cdmcs_rehearsal import disposable_postgres, postgres_tool
 from web.backend_executable import resolve_backend_executable
 from web.calendar_service import epoch
 from web.cdmcs_runtime import RUNTIME_EXTENSION, bind_meeting_runtime, native_timeout, search_admission
+from web.engine_gateway import EngineGateway
 from web.group_meeting_routes import _ticket
 from web.persistence.database import Database, DatabaseConfigurationError
 from web.persistence.itu_course_inputs import TERM_END, TERM_START, TIMEZONE
@@ -79,6 +81,7 @@ class FacultyWorkflow:
     def recommendation(self, actor, day, guests, *, cohosts=(), room="", move=False):
         response = self.post(actor, "/meetings/new", [
             ("fromDate", day), ("untilDate", day), ("duration", "30"), ("roomId", room),
+            ("considerMoves", "yes" if move else ""),
             *(("requiredIds", str(uid)) for uid in guests), *(("cohostIds", str(uid)) for uid in cohosts),
         ], 200)
         with self.app.test_request_context():
@@ -88,6 +91,8 @@ class FacultyWorkflow:
             assert b"The current meeting stays in place" in response.data
         else:
             assert b"modeled cost" in response.data
+            assert b"Options requiring one move" not in response.data
+            assert all(not option["move"] for _, option in candidates)
         return next(raw.decode() for raw, option in candidates if bool(option["move"]) == move)
 
     def meet(self, actor, day, guests, *, cohosts=(), label, room="", move=False, flexible=False):
@@ -168,14 +173,19 @@ class FacultyWorkflow:
             faculty = session.scalar(select(FacultyRoomApprover.faculty_id))
         for day in reversed((d1, d2, d3, d4, d5)):
             request = {"professorIds": str(teacher), "facultyId": str(faculty), "duration": "30", "appointmentDate": day}
-            times = self.post(a, "/appointments/times", request, 200).get_json()["items"]
+            with patch.object(EngineGateway, "execute_appointment", side_effect=AssertionError("Legacy ranking called")):
+                times = self.post(a, "/appointments/times", request, 200).get_json()["items"]
             if times:
                 break
         assert times, "The fictional professor has no released appointment hours in the witnessed dates"
+        assert "published professor office hours" in times[0]["reason"]
+        self.post(a, "/appointments/new", {**request, "start": day + "T23:00", "purpose": "Outside office hours"}, 409)
         appointment = self.post(a, "/appointments/new", {**request, "start": times[0]["localStart"],
             "purpose": PREFIX + "ordinary appointment"}).location
         self.post(teacher, appointment + "/decision", {"revision": "1", "decision": "approve"})
         assert appointment.encode() in self.get(a, "/appointments/")
+        assert b"Appointment requests and history" in self.get(a, "/meetings/")
+        self.get(admin, appointment, 403)
         cross_check = self.post(a, "/meetings/new", {"fromDate": day, "untilDate": day,
             "duration": "30", "requiredIds": str(teacher)}, 200)
         with self.app.test_request_context():
@@ -183,6 +193,19 @@ class FacultyWorkflow:
         reserved = datetime.fromisoformat(times[0]["localStart"]).replace(tzinfo=ZONE)
         assert options and all(datetime.fromisoformat(option["start"]) >= reserved + timedelta(minutes=30)
             or datetime.fromisoformat(option["start"]) + timedelta(minutes=30) <= reserved for option in options)
+        manual_token = re.search(rb'name="manual_token" value="([^"]+)"', cross_check.data)[1].decode()
+        manual_form = {"action": "manual", "manual_token": manual_token, "requiredIds": str(teacher),
+                       "fromDate": day, "untilDate": day, "duration": "30", "manualPurpose": PREFIX + "manual"}
+        self.post(a, "/meetings/new", {**manual_form, "manualStart": times[0]["localStart"]}, 409)
+        self.post(a, "/meetings/new", {**manual_form, "manualStart": day + "T03:00"}, 409)
+        start = datetime.fromisoformat(options[0]["start"]).astimezone(ZONE).strftime("%Y-%m-%dT%H:%M")
+        manual_form["manualStart"] = start
+        manual_path = self.post(a, "/meetings/new", manual_form, 303).location
+        assert self.post(a, "/meetings/new", manual_form, 303).location == manual_path
+        self.post(teacher, manual_path + "/response", {"revision": "1", "action": "approve"})
+        assert self.row(manual_path).status == "Confirmed"
+        self.post(a, manual_path + "/cancel", {"revision": "1"})
+        assert self.row(manual_path).status == "Cancelled"
         self.get(a, "/rooms/")
         print("Verified five workspaces, four confirmed shapes, CSRF, privacy, Calendar, Inbox and ordinary appointment conflicts.")
 

@@ -56,7 +56,7 @@ class AppointmentService:
             return {"faculties": [{"id": item.id, "name": item.name} for item in faculties],
                     "professors": professors, "students": students}
 
-    def _participants(self, session, organizer, professors, invitees, faculty=None):
+    def validate_participants(self, session, organizer, professors, invitees, faculty=None):
         if not professors or len(professors) > 100 or len(invitees) > 100:
             raise AppointmentError("Select 1-100 professors and at most 100 invited students.")
         ids = [organizer, *professors, *invitees]
@@ -83,7 +83,7 @@ class AppointmentService:
 
     def evaluate(self, organizer, professors, invitees, duration, start, end, proposed=None, preferred=None, exclude=None, faculty=None, limit=None):
         with self.database.transaction(read_only=True) as session:
-            self._participants(session, organizer, professors, invitees, faculty)
+            self.validate_participants(session, organizer, professors, invitees, faculty)
             snapshot, revision = calendar_snapshot(session, organizer, professors, invitees, duration, start, end,
                                                    "validate" if proposed else "recommend", proposed, preferred, exclude)
             if limit is not None:
@@ -114,7 +114,7 @@ class AppointmentService:
         self._feasible(result)
         with self.database.transaction() as session:
             self._current(state_row(session, True), revision)
-            self._participants(session, organizer, professors, invitees, faculty)
+            self.validate_participants(session, organizer, professors, invitees, faculty)
             record = Appointment(organizer_id=organizer, purpose=purpose.strip(), duration_minutes=duration, start_at=start, end_at=end)
             session.add(record)
             session.flush()

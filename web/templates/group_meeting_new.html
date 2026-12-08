@@ -1,8 +1,8 @@
 {% extends 'service_base.html' %}
 {% from 'components/_meeting_participant_picker.html' import participant_picker with context %}
-{% block title %}Find group meeting times | Campus Space{% endblock %}
-{% block page_heading %}Find group meeting times{% endblock %}
-{% block service_intro %}Search the fictional İTÜ calendars, then request an arrangement for approval.{% endblock %}
+{% block title %}{{ 'Plan a meeting' if unified_meetings_enabled else 'Find group meeting times' }} | Campus Space{% endblock %}
+{% block page_heading %}{{ 'Plan a meeting' if unified_meetings_enabled else 'Find group meeting times' }}{% endblock %}
+{% block service_intro %}{{ 'Plan an academic, research or project meeting and request participant approval.' if unified_meetings_enabled else 'Search the fictional İTÜ calendars, then request an arrangement for approval.' }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='prototype.css') }}">{% endblock %}
 
 {% macro options(rows, heading, section_id, conditional, room, find_room=false) %}
@@ -97,7 +97,24 @@
                     {% endfor %}
                     </fieldset>
                 </fieldset>
+                {% if unified_meetings_enabled %}
+                <div class="ui-card booking-section">
+                    <label><input type="checkbox" name="considerMoves" value="yes"{% if form.considerMoves %} checked{% endif %}> Also consider moving one flexible online meeting</label>
+                    <p>A move requires separate consent from everyone affected. Room bookings use direct times.</p>
+                </div>
+                {% endif %}
                 <div class="booking-submit"><button class="ui-button ui-button--primary" type="submit">Find times</button></div>
+                {% if unified_meetings_enabled %}
+                <details class="ui-card booking-section"><summary>Propose a time manually</summary>
+                    <input type="hidden" name="manual_token" value="{{ manual_token }}">
+                    <label class="ui-field">Proposed start <input type="datetime-local" name="manualStart"></label>
+                    <label class="ui-field">Purpose <textarea name="manualPurpose" rows="2" maxlength="2000" placeholder="Research discussion, project meeting or another academic purpose"></textarea></label>
+                    <label class="ui-field">HTTPS join link <input name="manualJoin" type="url" maxlength="512"></label>
+                    <label><input type="checkbox" name="manualFlexible" value="yes"> This online meeting may be considered for a move after confirmation</label>
+                    <p>Use an approved room booking for a manual physical proposal. A manual proposal never moves another meeting.</p>
+                    <button class="ui-button ui-button--secondary" type="submit" name="action" value="manual">Request this time</button>
+                </details>
+                {% endif %}
             </form>
             {% if result %}
             <p>Meeting shape {{ result.relationship }}</p>
@@ -108,14 +125,14 @@
             {% endif %}
             {% if result.direct or result.moves %}{% include "components/_rehearsal_preference_policy.html" %}{% endif %}
             {{ options(result.direct, 'Direct options', 'direct-options', false, result.room, form.findRoom) }}
-            {% if not result.room and not form.findRoom %}{{ options(result.moves, 'Options requiring one move', 'move-options', true, none) }}{% endif %}
+            {% if not result.room and not form.findRoom and (not unified_meetings_enabled or form.considerMoves) %}{{ options(result.moves, 'Options requiring one move', 'move-options', true, none) }}{% endif %}
             {% endif %}
         </div>
         <aside class="booking-guide">
             <div class="ui-card"><h2>Plan your availability</h2>
                 <p>Published availability determines which times are possible. Preferred hours and gaps affect the order of suggestions. Confirmed appointments and teaching remain protected.</p>
                 <p><a href="{{ url_for('group_meeting_preferences.index') }}">Scheduling preferences</a></p>
-                <p><a href="{{ url_for('group_meetings.index') }}">Your group meetings</a></p>
+                <p><a href="{{ url_for('group_meetings.index') }}">{{ 'Your meetings' if unified_meetings_enabled else 'Your group meetings' }}</a></p>
             </div>
         </aside>
     </div>

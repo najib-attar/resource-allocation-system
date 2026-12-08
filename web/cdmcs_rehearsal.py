@@ -159,7 +159,8 @@ def _preference(session, actor, opaque, fixture, zone):
             "state": "configured", **values, "provenance": ORIGIN}, view.revision
 
 
-def _compile(session, fixture, actor, roster, selection, *, hard_windows=None, facts_snapshot=None):
+def _compile(session, fixture, actor, roster, selection, *, hard_windows=None, facts_snapshot=None,
+             candidate_starts=None):
     required, optional, duration, start, end, preferred = selection
     zone = university_zone()
     anchor, boundary = epoch(fixture.start), epoch(fixture.end)
@@ -205,7 +206,8 @@ def _compile(session, fixture, actor, roster, selection, *, hard_windows=None, f
             flexible = meeting
     participants = tuple(Participant(opaque[pid], True, pid != actor, "known", tuple(publications[pid]), None,
                                      roster[pid]["role"]) for pid in required)
-    starts = tuple(stamp for stamp in range(low, high - duration * 60 + 1, 900)
+    grid = range(low, high - duration * 60 + 1, 900) if candidate_starts is None else candidate_starts
+    starts = tuple(stamp for stamp in grid
                    if all(any(window.start <= stamp and stamp + duration * 60 <= window.end
                               for window in person.published) for person in participants))
     if not starts:

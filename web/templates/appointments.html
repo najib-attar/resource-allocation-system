@@ -1,12 +1,12 @@
 {% extends 'service_base.html' %}
 {% from 'components/appointment_rows.html' import appointment_row with context %}
-{% block page_heading %}{{ 'Student appointments' if professor_shell else 'My Appointments' }}{% endblock %}
+{% block page_heading %}{{ 'Appointment requests and history' if unified_meetings_enabled else ('Student appointments' if professor_shell else 'My Appointments') }}{% endblock %}
 {% block title %}Appointments | Campus Space{% endblock %}
 {% block service_eyebrow %}Appointments{% endblock %}
 {% block service_intro %}{{ 'Review student requests, follow shared approvals and manage your confirmed meetings.' if professor_shell else 'Plan a conversation, follow professor approvals and manage your invitations.' }}{% endblock %}
-{% block service_actions %}{% if professor_shell %}<a class="service-button" href="{{ url_for('appointments.availability') }}">Office hours</a><a class="service-button" href="{{ url_for('appointments.calendar') }}">My schedule</a>{% endif %}{% endblock %}
+{% block service_actions %}{% if unified_meetings_enabled %}<a class="service-button" href="{{ url_for('group_meetings.index') }}">Back to Meetings</a>{% endif %}{% if professor_shell %}<a class="service-button" href="{{ url_for('appointments.availability') }}">Office hours</a><a class="service-button" href="{{ url_for('appointments.calendar') }}">My schedule</a>{% endif %}{% endblock %}
 {% block service_content %}
-{% if group_meetings_enabled %}
+{% if group_meetings_enabled and not unified_meetings_enabled %}
 <section class="panel"><h2>Group meetings</h2><p>Plan a group meeting, review approvals and respond to move requests in the fictional İTÜ pilot.</p>
 <div class="service-actions"><a class="button-primary" href="{{ url_for('group_meetings.index') }}">Open group meetings</a><a class="button-secondary" href="{{ url_for('group_meeting_preferences.index') }}">Scheduling preferences</a></div></section>
 {% endif %}

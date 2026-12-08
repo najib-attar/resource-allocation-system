@@ -168,10 +168,12 @@ and authorized appointment cancellation are implemented. Weekly academic inputs
 need explicit date bindings for calendar use; enrollment and teaching assignments
 are not inferred from participant counts or course declarations.
 
-**CDMCS supports persistent group meetings on the locally owned fictional
-faculty profile.** It ranks direct times and conditional one-move proposals.
-Ordinary appointments use the existing solver. Human calibration of the
-provisional weights remains deferred.
+**Meetings unifies student–professor appointments and general meetings on
+the locally owned fictional faculty profile.** CDMCS recommends direct
+times for both workflows. General online meetings can also consider one
+eligible move with separate consent. Ordinary startup retains the existing
+appointment scheduler. Human calibration of the provisional weights remains
+deferred.
 [CDMCS guide](docs/research/cdmcs-rehearsal/README.md) ·
 [Local walkthrough](docs/demo-walkthrough.md#persistent-fictional-faculty-meetings) ·
 [Final acceptance](docs/research/cdmcs-rehearsal/final-acceptance.md)

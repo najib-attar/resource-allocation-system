@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
+from secrets import token_urlsafe
 
 from flask import Blueprint, current_app, redirect, render_template, request, session as login_session, url_for
 from itsdangerous import BadData, URLSafeTimedSerializer
@@ -29,8 +30,8 @@ from .persistence.repository import state_row
 from .room_request_service import RoomRequestService
 
 
-def _ticket():
-    return URLSafeTimedSerializer(current_app.secret_key, salt="group-meeting-plan-v1")
+def _ticket(salt="group-meeting-plan-v1"):
+    return URLSafeTimedSerializer(current_app.secret_key, salt=salt)
 
 
 def _login_key():
@@ -61,6 +62,7 @@ def _register_group_meeting_routes(app, fixture):
         raise RuntimeError("The generalized meeting routes require an owned runtime.")
     fixture.database.sessions.configure(info={**(fixture.database.sessions.kw.get("info") or {}),
                                               "group_meeting_pilot": True})
+    unified = bounded_search(fixture)
     blueprint = Blueprint("group_meetings", __name__, url_prefix="/meetings")
 
     @blueprint.errorhandler(PermissionError)
@@ -134,7 +136,8 @@ def _register_group_meeting_routes(app, fixture):
                 "untilDate": (opening if max_dates else last).isoformat(), "duration": 30, "preferredStart": "", "roomId": "",
                 "findRoom": False, "features": []}
         result = None
-        with group_session(fixture) as (db, actor, roster):
+        manual = unified and request.method == "POST" and request.form.get("action") == "manual"
+        with group_session(fixture, write=manual) as (db, actor, roster):
             units = dict(db.execute(select(User.id, OrganizationUnit.name).join(
                 OrganizationUnit, OrganizationUnit.id == User.primary_unit_id).where(User.id.in_(roster))).all())
             people = sorted(({**person, "unit": units.get(uid, "")} for uid, person in roster.items() if uid != actor),
@@ -167,18 +170,43 @@ def _register_group_meeting_routes(app, fixture):
                     data[key] = request.form.get(key, "")
                 data["findRoom"] = data["roomId"] == "find"
                 room = None if data["findRoom"] else _identifier(data["roomId"], optional=True)
-                if room in attached:
-                    raise MeetingError("That room booking already belongs to an active group meeting.")
                 data["features"] = list(meeting_room_features(request.form.getlist("features")))
                 if room is None and not data["findRoom"] and data["features"]:
                     raise MeetingError("Select a room option for the required facilities.")
+                sides = {actor: "host", **dict.fromkeys(data["cohostIds"], "host"),
+                    **dict.fromkeys(data["requiredIds"], "guest"), **dict.fromkeys(data["optionalIds"], "optional")}
+                if manual:
+                    if data["findRoom"]:
+                        raise MeetingError("Use Find times to request a new room, or select an approved booking.")
+                    raw = request.form.get("manual_token", "")
+                    try:
+                        if not 1 <= len(raw) <= 512:
+                            raise BadData("Invalid manual token length")
+                        actor_id, login, nonce = _ticket("meeting-manual-v1").loads(raw, max_age=3600)
+                    except BadData:
+                        raise MeetingError("Reload the meeting form before proposing a time.") from None
+                    if actor_id != actor or login != _login_key():
+                        raise PermissionError("This meeting form belongs to another session.")
+                    start = local_instant(request.form.get("manualStart", ""))
+                    duration = selection[2]
+                    if start < selection[3] or start + timedelta(minutes=duration) > selection[4]:
+                        raise MeetingError("Propose a time wholly within the dates you selected.")
+                    digest = sha256(nonce.encode()).hexdigest()
+                    existing = db.scalar(select(GroupMeeting.id).where(
+                        GroupMeeting.organizer_id == actor, GroupMeeting.submission_key == digest))
+                    meeting_id = existing or submit(db, fixture, actor, roster, sides=sides,
+                        purpose=request.form.get("manualPurpose"), start=start, duration=duration,
+                        room_id=room, features=data["features"], flexible=request.form.get("manualFlexible") == "yes",
+                        submission_key=digest, join_url=request.form.get("manualJoin"))
+                    return redirect(url_for("group_meetings.detail", meeting_id=meeting_id), code=303)
+                if room in attached:
+                    raise MeetingError("That room booking already belongs to an active group meeting.")
+                data["considerMoves"] = request.form.get("considerMoves") == "yes"
                 revision = state_row(db).calendar_revision
                 with search_admission(fixture):
                     direct, moves, room_view = plan(db, fixture, actor, roster, selection, room, data["features"],
-                        find_room=data["findRoom"])
+                        find_room=data["findRoom"], consider_moves=not unified or data["considerMoves"])
                 ensure_search_current(fixture, revision, selection[0] + selection[1])
-                sides = {actor: "host", **dict.fromkeys(data["cohostIds"], "host"),
-                    **dict.fromkeys(data["requiredIds"], "guest"), **dict.fromkeys(data["optionalIds"], "optional")}
                 context = {"actor": actor, "login": _login_key(), "sides": list(sides.items()),
                     "duration": selection[2], "room": room, "features": data["features"],
                     "calendar": revision}
@@ -188,8 +216,10 @@ def _register_group_meeting_routes(app, fixture):
                         "move": option["move"], "candidate_room": candidate.room_id if candidate else None})
                 result = {"direct": direct, "moves": moves, "room": room_view,
                           "relationship": f"{1 + len(data['cohostIds'])} to {len(data['requiredIds'])}"}
+        manual_token = _ticket("meeting-manual-v1").dumps((actor, _login_key(), token_urlsafe(24))) if unified else None
         return render_template("group_meeting_new.html", form=data, people=people, max_dates=max_dates,
-                               rooms=rooms, result=result, first=first, last=last, zone=zone.key)
+                               rooms=rooms, result=result, first=first, last=last, zone=zone.key,
+                               manual_token=manual_token)
 
     @blueprint.post("/submit")
     def create():
@@ -296,3 +326,4 @@ def _register_group_meeting_routes(app, fixture):
     app.register_blueprint(create_preferences_blueprint(fixture))
     register_group_meeting_reschedule(app, fixture)
     app.jinja_env.globals["group_meetings_enabled"] = True
+    app.jinja_env.globals["unified_meetings_enabled"] = unified

@@ -110,8 +110,10 @@ async function loadTimes() {
         const result = await response.json();
         if (current !== sequence) return;
         if (!response.ok) throw new Error(result.error || "Availability could not be checked.");
-        feedback(result.items.length ?
-            "Choose a time. Suggestions are ranked by invited-student availability, your preferred time, then earliest start." : result.reason);
+        const ranking = form.hasAttribute("data-unified-meetings") ?
+            "Choose a time. Suggestions fit published professor office hours and required calendars. Preferences help rank them." :
+            "Choose a time. Suggestions are ranked by invited-student availability, your preferred time, then earliest start.";
+        feedback(result.items.length ? ranking : result.reason);
         result.items.forEach(item => {
             const choice = document.createElement("button");
             choice.type = "button";

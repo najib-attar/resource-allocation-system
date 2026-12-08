@@ -1,7 +1,7 @@
 {% extends 'service_base.html' %}
 {% from 'components/ui.html' import icon %}
-{% block title %}Group meetings | Campus Space{% endblock %}
-{% block page_heading %}Group meetings{% endblock %}
+{% block title %}{{ 'Meetings' if unified_meetings_enabled else 'Group meetings' }} | Campus Space{% endblock %}
+{% block page_heading %}{{ 'Meetings' if unified_meetings_enabled else 'Group meetings' }}{% endblock %}
 {% block service_intro %}Review your upcoming meetings and decisions.{% endblock %}
 {% block service_actions %}
 <a class="button-primary" href="{{ url_for('group_meetings.new') }}">Find meeting times</a>
@@ -9,6 +9,15 @@
 {% endblock %}
 {% block service_content %}
 {% if not campus_shell %}<div class="service-actions">{{ self.service_actions() }}</div>{% endif %}
+{% if unified_meetings_enabled %}
+<section class="panel" aria-labelledby="academic-appointments">
+    <h2 id="academic-appointments">Student–professor appointments</h2>
+    <p>Use published professor office hours for academic advising, course consultation or thesis supervision.</p>
+    {% if g.principal.role == 'Student' %}<a class="button-primary" href="{{ url_for('appointments.new') }}">Schedule a student–professor appointment</a>{% endif %}
+    <a class="button-secondary" href="{{ url_for('appointments.index') }}">Appointment requests and history</a>
+    {% if g.principal.role == 'Instructor' %}<a class="button-secondary" href="{{ url_for('appointments.availability') }}">Office hours</a>{% endif %}
+</section>
+{% endif %}
 <div class="appointment-grid">
     <section class="panel" aria-labelledby="meeting-actions">
         <h2 id="meeting-actions">Needs your response</h2>
@@ -45,6 +54,6 @@
         </article>
         {% else %}<p>No group meetings yet.</p>{% endfor %}
     </div>
-    <p><a href="{{ url_for('appointments.index') }}">Open standard appointments</a></p>
+    {% if not unified_meetings_enabled %}<p><a href="{{ url_for('appointments.index') }}">Open standard appointments</a></p>{% endif %}
 </section>
 {% endblock %}

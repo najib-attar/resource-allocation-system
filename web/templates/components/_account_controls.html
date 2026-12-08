@@ -28,7 +28,7 @@
             <a href="{{ url_for('calendar.index') }}">{{ icon('calendar', 17) }}My calendar</a>
             <a href="{{ url_for('appointments.calendar') }}">{{ icon('clock', 17) }}My schedule &amp; blocks</a>
             {% if group_meetings_enabled %}
-            <a href="{{ url_for('group_meetings.index') }}">{{ icon('meeting', 17) }}Group meetings</a>
+            <a href="{{ url_for('group_meetings.index') }}">{{ icon('meeting', 17) }}{{ 'Meetings' if unified_meetings_enabled else 'Group meetings' }}</a>
             <a href="{{ url_for('group_meeting_preferences.index') }}">{{ icon('clock', 17) }}Meeting availability and preferences</a>
             {% endif %}
             {% if cdmcs_rehearsal_enabled %}

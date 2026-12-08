@@ -1,6 +1,8 @@
 {% from 'components/ui.html' import icon %}
 {% macro nav_link(endpoint, label, symbol='calendar', group='') -%}
-{% set active = request.endpoint == endpoint or (group and request.endpoint and request.endpoint.startswith(group) and request.endpoint not in ['appointments.calendar', 'appointments.availability', 'appointments.bindings', 'rooms.configuration', 'equipment.custodians', 'calendar.publications', 'waiting.configuration']) %}
+{% set other = ['appointments.calendar', 'appointments.availability', 'appointments.bindings', 'rooms.configuration', 'equipment.custodians', 'calendar.publications', 'waiting.configuration'] %}
+{% set meetings = endpoint == 'group_meetings.index' and request.blueprint in ['appointments', 'group_meetings', 'group_meeting_preferences', 'group_meeting_reschedule'] %}
+{% set active = request.endpoint == endpoint or ((meetings or (group and request.endpoint and request.endpoint.startswith(group))) and request.endpoint not in other) %}
 <a class="app-nav-link" href="{{ url_for(endpoint) }}"{% if active %} aria-current="page"{% endif %}>{{ icon(symbol, 19) }}<span>{{ label }}</span>{% if active %}<span class="nav-active-dot" aria-hidden="true"></span>{% endif %}</a>
 {%- endmacro %}
 {% if g.principal %}
@@ -8,6 +10,7 @@
     {% if g.principal.administrator %}
     <p class="app-nav-label">Administration</p>
     {{ nav_link('administration.home', 'Home', 'home') }}
+    {% if unified_meetings_enabled %}{{ nav_link('group_meetings.index', 'Meetings', 'meeting') }}{% endif %}
     <a class="app-nav-link" href="{{ url_for('index') }}"{% if request.endpoint in ['index','eligibility.index','eligibility.detail','requests','request_detail','add_request','allocation_summary','schedules'] %} aria-current="page"{% endif %}>{{ icon('book',19) }}<span>Academic</span></a>
     {{ nav_link('calendar.index', 'Calendar', 'calendar', 'calendar.') }}
     {{ nav_link('notifications.index', 'Inbox', 'meeting', 'notifications.') }}
@@ -23,18 +26,21 @@
     {% elif g.principal.role == 'Student' and not g.principal.administrator %}
     <p class="app-nav-label">Your workspace</p>
     {{ nav_link('student.home', 'Home', 'home') }}
+    {% if unified_meetings_enabled %}{{ nav_link('group_meetings.index', 'Meetings', 'meeting') }}{% endif %}
     <a class="app-nav-link" href="{{ url_for('student.home') }}#my-activity">{{ icon('book', 19) }}<span>My Activity</span></a>
     <a class="app-nav-link" href="{{ url_for('calendar.index') }}" aria-label="University Calendar"{% if request.endpoint and request.endpoint.startswith('calendar.') %} aria-current="page"{% endif %}>{{ icon('calendar', 19) }}<span class="student-calendar-label">University Calendar</span><span class="student-calendar-short" aria-hidden="true">Calendar</span></a>
     {{ nav_link('notifications.index', 'Inbox', 'meeting', 'notifications.') }}
     {% elif g.principal.role == 'Instructor' and not g.principal.administrator %}
     <p class="app-nav-label">Your workspace</p>
     {{ nav_link('professor.home', 'Home', 'home') }}
+    {% if unified_meetings_enabled %}{{ nav_link('group_meetings.index', 'Meetings', 'meeting') }}{% endif %}
     <a class="app-nav-link" href="{{ url_for('professor.pages') }}" aria-label="My academic requests"{% if request.endpoint in ['professor.pages','professor.page','professor.form'] %} aria-current="page"{% endif %}>{{ icon('book',19) }}<span>My requests</span></a>
     {{ nav_link('calendar.index', 'Calendar', 'calendar', 'calendar.') }}
     {{ nav_link('notifications.index', 'Inbox', 'meeting', 'notifications.') }}
     {% elif research_assistant_shell %}
     <p class="app-nav-label">Your workspace</p>
     {{ nav_link('research_assistant.home', 'Home', 'home') }}
+    {% if unified_meetings_enabled %}{{ nav_link('group_meetings.index', 'Meetings', 'meeting') }}{% endif %}
     {{ nav_link('research_assistant.tasks', 'My tasks', 'book') }}
     {{ nav_link('calendar.index', 'Calendar', 'calendar', 'calendar.') }}
     {{ nav_link('notifications.index', 'Inbox', 'meeting', 'notifications.') }}
@@ -42,7 +48,7 @@
     <p class="app-nav-label">Workspace</p>
     {% if g.principal.role == 'Student' %}{{ nav_link('student.home', 'Home', 'home') }}{% endif %}
     {{ nav_link('calendar.index', 'Calendar', 'calendar', 'calendar.') }}
-    {{ nav_link('appointments.index', 'Appointments', 'meeting', 'appointments.') }}
+    {{ nav_link('group_meetings.index', 'Meetings', 'meeting') if unified_meetings_enabled else nav_link('appointments.index', 'Appointments', 'meeting', 'appointments.') }}
     {{ nav_link('rooms.index', 'Room Requests', 'room', 'rooms.') }}
     {{ nav_link('equipment.index', 'Equipment', 'equipment', 'equipment.') }}
     {{ nav_link('waiting.index', 'Waiting Lists', 'clock', 'waiting.') }}

@@ -3,19 +3,19 @@
 {% block page_heading %}Schedule an Appointment{% endblock %}
 {% block title %}Schedule an Appointment | University Scheduling{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='prototype.css') }}">{% endblock %}
-{% block service_eyebrow %}Appointments / New{% endblock %}
+{% block service_eyebrow %}{{ 'Meetings / Student–professor appointment' if unified_meetings_enabled else 'Appointments / New' }}{% endblock %}
 {% block service_intro %}Select your professors, meeting details and an available time.{% endblock %}
-{% block service_actions %}<a class="service-button" href="{{ url_for('appointments.index') }}">Back to appointments</a>{% endblock %}
+{% block service_actions %}<a class="service-button" href="{{ url_for('group_meetings.index' if unified_meetings_enabled else 'appointments.index') }}">{{ 'Back to Meetings' if unified_meetings_enabled else 'Back to appointments' }}</a>{% endblock %}
 {% block service_content %}
 <div class="portal-prototype booking-prototype">
     {% if not directory.faculties %}<div class="ui-alert ui-alert--warning" role="alert">{{ icon('info') }}No faculty hierarchy is configured. Ask an administrator to configure faculty/department membership before scheduling.</div>{% endif %}
     <div class="booking-layout">
-        <form method="post" id="appointment-form" class="booking-form" aria-describedby="booking-rules">
+        <form method="post" id="appointment-form" class="booking-form" aria-describedby="booking-rules"{% if unified_meetings_enabled %} data-unified-meetings{% endif %}>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="ui-alert ui-alert--danger" id="appointment-validation" role="alert" hidden><strong>Please check your request.</strong><ul></ul></div>
             <fieldset class="ui-card booking-section">
                 <legend><span class="booking-step">1</span>Choose your participants</legend>
-                <p class="ui-note">All selected professors must approve. Additional student invitations are optional.</p>
+                <p class="ui-note">All selected professors must approve. Additional student invitations are optional.{% if unified_meetings_enabled %} The limit is eight people including you.{% endif %}</p>
                 <label class="ui-field" for="faculty">Faculty <span class="ui-required">Required</span>
                     <select name="facultyId" id="faculty" aria-describedby="faculty-help" required><option value="">Select faculty</option>{% for item in directory.faculties %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}</select>
                 </label><p class="ui-field-help" id="faculty-help">Professors are listed by their faculty membership.</p>
