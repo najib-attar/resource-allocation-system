@@ -33,6 +33,9 @@ from web.security import init_security
 class ReplacementRoomRouteTests(RoomFixture):
     def setUp(self):
         super().setUp()
+        # Keep the laboratory's meeting authorization explicit on older
+        # schemas, where the separate physical-meeting setting is absent.
+        self.rooms.configure_room(6, 303, self.faculty, True, ["meeting"], physical_meetings=True)
         engine = Path(os.environ["CDMCS_REHEARSAL_TEST_ENGINE"])
         midnight = START - timedelta(hours=10)
         self.fixture = RehearsalFixture(self.database, engine, file_sha256(engine), tuple(range(1, 8)),

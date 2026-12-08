@@ -130,7 +130,7 @@ private states.
 
 The original İTÜ profile serves the regular app through its separate
 verification launcher. The dedicated faculty launcher verifies the local
-fictional profile independently and requires current Alembic head `0051j`.
+fictional profile independently and requires current Alembic head `0051k`.
 The following migration observations are historical.
 
 On 26 November 2026 the owned PostgreSQL 17.11 profile at `0051e` held
@@ -179,6 +179,9 @@ Revision `0051j` binds replacement room requests to their intended confirmed
 meeting and source revision. The approved-room link resumes rescheduling
 that meeting. The original remains in place until required participants
 approve and a final transaction validates and applies the replacement.
+Revision `0051k` separates the physical-meeting room permission from
+independent room activity categories. The planner, faculty approval and
+final room attachment use the same permission.
 
 ### Persistent fictional faculty profile
 

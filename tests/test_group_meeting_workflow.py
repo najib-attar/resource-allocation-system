@@ -270,7 +270,7 @@ class GroupMeetingWorkflowTests(AppointmentFixture):
     def test_physical_group_reuses_approved_room_and_guards_its_release(self):
         rooms = RoomRequestService(self.database, self.service.gateway)
         rooms.configure_approver(5, self.faculty, 5)
-        rooms.configure_room(5, 301, self.faculty, True, ["meeting"])
+        rooms.configure_room(5, 301, self.faculty, True, ["meeting"], physical_meetings=True)
         key = rooms.submit(1, {"start": START, "duration": 30, "count": 3, "category": "meeting",
             "purpose": "Fictional physical arrangement", "features": []}, [], 301)
         with self.assertRaises(CalendarError):

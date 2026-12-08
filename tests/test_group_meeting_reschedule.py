@@ -192,7 +192,7 @@ class ConfirmedMeetingRescheduleTests(AppointmentFixture):
     def test_physical_replacement_keeps_both_approved_room_reservations(self):
         rooms = RoomRequestService(self.database, self.service.gateway)
         rooms.configure_approver(5, self.faculty, 5)
-        rooms.configure_room(5, 301, self.faculty, True, ["meeting"])
+        rooms.configure_room(5, 301, self.faculty, True, ["meeting"], physical_meetings=True)
 
         def request(start):
             return rooms.submit(1, {"start": start, "duration": 30, "count": 2, "category": "meeting",
@@ -219,7 +219,7 @@ class ConfirmedMeetingRescheduleTests(AppointmentFixture):
     def test_scoped_physical_replacement_releases_the_original_room_and_organizer_hold(self):
         rooms = RoomRequestService(self.database, self.service.gateway)
         rooms.configure_approver(5, self.faculty, 5)
-        rooms.configure_room(5, 301, self.faculty, True, ["meeting"])
+        rooms.configure_room(5, 301, self.faculty, True, ["meeting"], physical_meetings=True)
 
         def request(start, key):
             with self.database.transaction() as session:

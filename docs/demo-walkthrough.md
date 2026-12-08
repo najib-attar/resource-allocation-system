@@ -255,7 +255,7 @@ has its own launcher.
 Run in the checkout that owns the fictional profile. Use the application
 Python environment, PostgreSQL 17 tools, the verified regular scheduler
 and the pinned native CDMCS executable. The working profile must be complete,
-match the pinned academic and executable inputs, and be at schema `0051j`.
+match the pinned academic and executable inputs, and be at schema `0051k`.
 The verified local environment used Python 3.12.14 and PostgreSQL 17.11.
 Replace the example tool paths with the local verified paths.
 

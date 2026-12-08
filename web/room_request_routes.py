@@ -65,6 +65,29 @@ def create_room_blueprint(database_provider, gateway_provider, strategy_provider
     def index():
         return render_template('room_requests.html',items=service().list_for(actor()),zone=university_zone().key)
 
+    def selected_date():
+        try:
+            day = date.fromisoformat(request.args.get('date', datetime.now(university_zone()).date().isoformat()))
+            if not date(1970, 1, 1) <= day < date(2100, 1, 1):
+                raise ValueError()
+            return day
+        except (ValueError, TypeError):
+            raise RoomRequestError('Choose a valid room-calendar date.') from None
+
+    @blueprint.get('/directory')
+    def catalog():
+        capacity = integer(request.args['capacity']) if request.args.get('capacity') else None
+        selected = dict(category=request.args.get('category'), building=request.args.get('building'),
+                        capacity=capacity, features=request.args.getlist('feature'))
+        rooms, buildings = service().catalog(student(), **selected)
+        return render_template('room_catalog.html', rooms=rooms, buildings=buildings,
+                               selected=selected, day=selected_date())
+
+    @blueprint.get('/directory/<int:room_id>')
+    def catalog_room(room_id):
+        return render_template('room_catalog_detail.html',
+            room=service().catalog(student(), room_id=integer(room_id), day=selected_date()))
+
     @blueprint.get('/availability/<int:room_id>')
     def availability(room_id):
         try:
@@ -83,14 +106,20 @@ def create_room_blueprint(database_provider, gateway_provider, strategy_provider
                 return redirect(url_for('waiting.detail', entry_id=key))
             key=service().submit(actor(),fields(),invitees(),integer(request.form.get('roomId')),submission_key=request.form.get('submission_key'))
             return redirect(url_for('rooms.detail',request_id=key))
-        return render_template('room_request_new.html',directory=service().directory(actor()),item=None,
+        room = (service().catalog(actor(), room_id=integer(request.args['room']))
+                if request.args.get('room') else None)
+        return render_template('room_request_new.html',directory=service().directory(actor()),item=None, catalog_room=room,
                                waiting_policy=waiting().policy(), submission_key=uuid.uuid4().hex,
-                               today=datetime.now(university_zone()).strftime('%Y-%m-%d'),zone=university_zone().key)
+                               today=selected_date().isoformat(),zone=university_zone().key)
 
     @blueprint.post('/candidates')
     def candidates():
         student()
-        result=service().recommend(actor(),fields(),invitees())
+        values = fields()
+        if request.form.get('catalogRoom'):
+            room = service().catalog(actor(), room_id=integer(request.form['catalogRoom']))
+            values['catalogRoom'] = room['id']
+        result=service().recommend(actor(),values,invitees())
         for group in ('candidates','alternatives'):
             for row in result[group]:
                 row['localStart']=datetime.fromtimestamp(row['start'],timezone.utc).astimezone(university_zone()).strftime('%Y-%m-%dT%H:%M')
@@ -161,7 +190,8 @@ def create_room_blueprint(database_provider, gateway_provider, strategy_provider
                 except AttributeError as error:
                     raise RoomRequestError('Enter a comma-separated whitelist of university identifiers.') from error
                 service().configure_room(actor(),integer(request.form.get('roomId')),integer(request.form.get('faculty')),
-                    request.form.get('enabled') == 'yes',request.form.getlist('categories'),request.form.get('restricted') == 'yes',whitelist)
+                    request.form.get('enabled') == 'yes',request.form.getlist('categories'),request.form.get('restricted') == 'yes',whitelist,
+                    physical_meetings=request.form.get('physicalMeetings') == 'yes')
             elif action == 'close':
                 service().close_room(actor(),integer(request.form.get('roomId')),local_instant(request.form.get('start')),
                                      local_instant(request.form.get('end')),request.form.get('reason',''))
@@ -171,5 +201,11 @@ def create_room_blueprint(database_provider, gateway_provider, strategy_provider
                 raise RoomRequestError('Choose a supported room configuration action.')
             return redirect(url_for('rooms.configuration'))
         return render_template('room_configuration.html',directory=directory,zone=university_zone().key)
+
+    @blueprint.after_request
+    def private_directory(response):
+        if request.endpoint in {'rooms.catalog', 'rooms.catalog_room'}:
+            response.headers['Cache-Control'] = 'private, no-store'
+        return response
 
     return blueprint

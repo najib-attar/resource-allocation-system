@@ -8,6 +8,7 @@ from .persistence.models import (AcademicPeriod, Allocation, CalendarBlock,
     FacultyRoomApprover, LegacyCalendarBinding, LoginAccount, Resource,
     RoomAccess, RoomClosure, RoomOrganizerCommitment, RoomPolicy, RoomReservation, Role, User)
 from .persistence.repository import state_row
+from .room_booking_policy import independent_categories
 from .teaching_calendar import overlaps_intervals, teaching_room_bounds, teaching_room_intervals
 
 
@@ -66,7 +67,7 @@ def room_usage_intervals(session, room_ids, start, end, active_run_id, exclude_r
 
 
 def room_snapshot(session, actor, role, values, horizon, strategy='best_fit', selected=None,
-                  action='recommend', exclude_request=None, *, candidate_ids=None):
+                  action='recommend', exclude_request=None, *, candidate_ids=None, physical_meeting=False):
     state = state_row(session)
     start, end = horizon
     room_query = select(Resource).order_by(Resource.source_order, Resource.id)
@@ -92,7 +93,8 @@ def room_snapshot(session, actor, role, values, horizon, strategy='best_fit', se
                         'features': {'projector': row.projector, 'whiteboard': row.whiteboard, 'computers': row.computers},
                         'facultyId': policy.faculty_id if policy else 0, 'approverId': approvers.get(policy.faculty_id, 0) if policy else 0,
                         'enabled': bool(policy and policy.enabled), 'restricted': bool(policy and policy.restricted),
-                        'allowedUserIds': whitelist.get(row.id, []), 'categories': policy.categories if policy else [],
+                        'allowedUserIds': whitelist.get(row.id, []), 'categories': ['meeting'] if physical_meeting
+                        else independent_categories(row, policy),
                         'calendarResolved': row.id not in unresolved, 'busy': grouped.get(row.id, [])})
     snapshot = {'protocolVersion': 1, 'operation': 'studentRoom', 'runId': uuid.uuid4().hex, 'action': action,
                 'strategy': strategy, 'organizerId': actor, 'organizerRole': role,

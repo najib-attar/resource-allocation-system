@@ -284,7 +284,7 @@ def seed_rehearsal(database, course_archive=None):
     appointments.decide(appointment, 4, 1, True)
     rooms = RoomRequestService(database, EngineGateway(ROOT))
     rooms.configure_approver(7, faculty_id, 6)
-    rooms.configure_room(7, 301, faculty_id, True, ["meeting"])
+    rooms.configure_room(7, 301, faculty_id, True, ["meeting"], physical_meetings=True)
     return credentials, at, mirror
 
 

@@ -1,0 +1,36 @@
+{% extends 'service_base.html' %}
+{% block page_heading %}Room directory{% endblock %}
+{% block service_eyebrow %}Rooms{% endblock %}
+{% block service_actions %}<a class="service-button" href="{{ url_for('rooms.index') }}">Room requests</a>{% endblock %}
+{% block service_content %}
+<section class="panel">
+  <form method="get">
+    <div class="appointment-grid">
+      <label>Room category <select name="category"><option value="">All categories</option>
+        {% for value, label in [('Classroom', 'Classroom'), ('Laboratory', 'Laboratory'), ('MeetingRoom', 'Meeting room')] %}
+        <option value="{{ value }}"{% if selected.category == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}</select></label>
+      <label>Building <select name="building"><option value="">All buildings</option>
+        {% for building in buildings %}<option{% if selected.building == building %} selected{% endif %}>{{ building }}</option>{% endfor %}
+      </select></label>
+      <label>Minimum capacity <input name="capacity" type="number" min="1" value="{{ selected.capacity or '' }}"></label>
+      <label>Availability date <input name="date" type="date" required value="{{ day.isoformat() }}"></label>
+    </div>
+    <fieldset><legend>Confirmed facilities</legend>
+      {% for value, label in [('projector', 'Projector'), ('whiteboard', 'Whiteboard'), ('computers', 'Installed computers')] %}
+      <label class="check-label"><input type="checkbox" name="feature" value="{{ value }}"{% if value in selected.features %} checked{% endif %}>{{ label }}</label>
+      {% endfor %}
+    </fieldset>
+    <button type="submit">Filter rooms</button>
+  </form>
+</section>
+<section class="panel" aria-label="Matching rooms">
+  <div class="service-list">{% for room in rooms %}
+      <article class="service-row"><div>
+        <h2><a href="{{ url_for('rooms.catalog_room', room_id=room.id, date=day.isoformat()) }}">{{ room.name }}</a></h2>
+        <p>Room {{ room.id }} · {{ room.category if room.category != 'MeetingRoom' else 'Meeting room' }} · {{ room.capacity }} seats</p>
+        <p>{{ room.faculty }} · {{ room.building or 'Building not recorded' }}</p>
+      </div></article>
+  {% else %}<p>No rooms match your filters.</p>{% endfor %}</div>
+</section>
+{% endblock %}

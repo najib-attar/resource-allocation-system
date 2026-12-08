@@ -11,6 +11,7 @@ from .persistence.models import (LoginAccount, ReservationSeries, Resource, Role
     RoomOrganizerCommitment, RoomPolicy, RoomReservation, StudentRoomRequest, User)
 from .persistence.repository import state_row
 from .room_calendar import room_usage_intervals, valid_approvers
+from .room_booking_policy import physical_meeting_policy
 
 
 FACILITIES = ("projector", "whiteboard", "computers")
@@ -91,7 +92,7 @@ def allowed_group_rooms(session, organizer, participant_ids, features, *, room_i
     """Project the same live room policies used by preview, submission and approval."""
     approvers = valid_approvers(session)
     query = (select(Resource, RoomPolicy).join(RoomPolicy, RoomPolicy.resource_id == Resource.id)
-        .where(Resource.available.is_(True), RoomPolicy.enabled.is_(True), RoomPolicy.categories.contains(["meeting"]),
+        .where(Resource.available.is_(True), RoomPolicy.enabled.is_(True), physical_meeting_policy(),
               Resource.capacity >= len(participant_ids), RoomPolicy.faculty_id.in_(
                   faculty for faculty, approver in approvers.items() if approver != organizer)))
     if room_id is not None:
@@ -171,7 +172,7 @@ def _approved_rooms(organizer, *, group_pilot=False):
                 commitment.occurrence_id.is_(None), commitment.user_id == organizer,
                 commitment.start_at == request.start_at, commitment.end_at == request.end_at,
                 Resource.available.is_(True), RoomPolicy.enabled.is_(True),
-                RoomPolicy.faculty_id == request.faculty_id, RoomPolicy.categories.contains(["meeting"]),
+                RoomPolicy.faculty_id == request.faculty_id, physical_meeting_policy(),
                 (~RoomPolicy.restricted | organizer_allowed)))
 
 

@@ -67,6 +67,11 @@ def main(args):
                 if not args.profile.startswith("a1-"):
                     raise ValueError("Use a separate A1 faculty profile for A1 screenshots.")
                 evidence.append(str(args.a1_evidence.resolve()))
+            if args.a2_evidence:
+                if not args.profile.startswith("a2-"):
+                    raise ValueError("Use a separate A2 faculty profile for A2 screenshots.")
+                script = "a2_room_catalog_browser.cjs"
+                evidence.append(str(args.a2_evidence.resolve()))
             if args.p5_evidence:
                 evidence.extend((args.replacement_date, args.channel))
             subprocess.run(["node", str(ROOT / "tests" / script),
@@ -92,6 +97,7 @@ if __name__ == "__main__":
     evidence.add_argument("--p4-evidence", type=Path)
     evidence.add_argument("--p5-evidence", type=Path)
     evidence.add_argument("--a1-evidence", type=Path)
+    evidence.add_argument("--a2-evidence", type=Path)
     parser.add_argument("--replacement-date")
     parser.add_argument("--channel", choices=("msedge", "chrome"), default="msedge")
     parser.set_defaults(enable_cdmcs=True, port=0)

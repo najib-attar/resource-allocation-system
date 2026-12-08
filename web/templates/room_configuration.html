@@ -12,9 +12,11 @@
 <label>Room<select name="roomId" required>{% for row in directory.rooms %}<option value="{{ row.id }}">{{ row.name }} ({{ row.type }}, {{ row.capacity }} seats)</option>{% endfor %}</select></label>
 <label>Owning faculty<select name="faculty" required>{% for row in directory.faculties %}<option value="{{ row.id }}">{{ row.name }}</option>{% endfor %}</select></label>
 <label class="check-label"><input type="checkbox" name="enabled" value="yes">Enable student use</label>
-<fieldset><legend>Permitted categories</legend>{% for value in ['study','meeting','lecture','club','other'] %}<label class="check-label"><input type="checkbox" name="categories" value="{{ value }}" checked>{{ value }}</label>{% endfor %}</fieldset>
+<fieldset><legend>Permitted independent activities</legend>{% for value in ['study','meeting','lecture','club','other'] %}<label class="check-label"><input type="checkbox" name="categories" value="{{ value }}">{{ value }}</label>{% endfor %}</fieldset>
+<label class="check-label"><input type="checkbox" name="physicalMeetings" value="yes">Allow faculty-approved physical meetings from Meetings</label>
+<p>Choose independent activities for independent booking. Leave them unchecked and allow physical meetings to make a room available only through Meetings. To allow both uses, select activities and allow physical meetings.</p>
 <label class="check-label"><input type="checkbox" name="restricted" value="yes">Restrict to an explicit whitelist</label><label>Allowed university identifiers (comma-separated)<input name="allowedUsers" placeholder="No whitelist entries"></label><button>Save room policy</button></form>
-{% for row in directory.policies %}<p>Room {{ row.room }} / faculty {{ row.faculty }}: {{ 'Enabled' if row.enabled else 'Disabled' }}, {{ row.categories|join(', ') }}, {{ 'restricted' if row.restricted else 'unrestricted' }}</p>{% endfor %}</section>
+{% for row in directory.policies %}<p>Room {{ row.room }} / faculty {{ row.faculty }}: {{ 'Enabled' if row.enabled else 'Disabled' }}, independent activities {{ row.categories|join(', ') or 'none' }}, {{ 'restricted' if row.restricted else 'unrestricted' }}, physical meetings {{ 'allowed' if row.physical else ('denied' if row.physical is sameas false else 'use legacy policy') }}</p>{% endfor %}</section>
 {% endif %}
 <section class="panel"><h2>Dated room closures</h2><p>{{ zone }}. Only authorized rooms are listed. Closures cannot overwrite confirmed bookings or applicable academic allocations. No booking is silently cancelled.</p>
 <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="close">

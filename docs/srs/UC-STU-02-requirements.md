@@ -1,5 +1,33 @@
 # UC-STU-02 - Implemented student room requirements
 
+## Room directory and booking purpose
+
+The student Rooms directory filters eligible rooms by stored category,
+building, capacity and confirmed facilities. Dated details present busy
+intervals and gaps with no recorded conflict. Unresolved occupancy suppresses
+the free view. Unmarked facilities are unconfirmed. The known inventory
+stores neither facility counts nor a distinct state for confirmed absence.
+
+Room configuration supports independent-only, physical-meeting-only and
+mixed-use rooms. Select independent activity categories to permit independent
+booking. Enable physical meetings separately. A policy may leave independent
+categories empty when physical meetings are enabled. Those rooms are excluded
+from student room browsing, independent recommendations, one-time and
+recurring requests, and waiting-list assignment.
+
+Existing unset policies retain the legacy interpretation. A dedicated
+meeting room with the meeting category or a narrower legacy policy that
+includes meetings may serve physical meetings. A classroom or laboratory
+with a generic all-category policy receives no physical permission through
+that default. When a policy update omits the physical setting, it preserves
+the room's prior effective permission. A new policy with the setting omitted
+starts with physical meetings disabled. A dedicated meeting room with a
+generic legacy policy offers only the independent meeting category until its
+activity policy is explicitly configured. Confirmed reservations remain in place.
+
+Installed facilities belong to rooms. Equipment lending has its own
+catalogue, approvals and borrowing lifecycle.
+
 UC-STU-06 adds explicit student group registration using existing room
 participation records and optional private feedback after use (problem reports
 during active use). See [shared feedback requirements](UC-STU-06-requirements.md).

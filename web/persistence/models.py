@@ -687,12 +687,16 @@ class FacultyRoomApprover(Base):
 
 class RoomPolicy(Base):
     __tablename__ = "room_policy"
-    __table_args__ = (CheckConstraint("jsonb_typeof(categories) = 'array' AND jsonb_array_length(categories) BETWEEN 1 AND 5 AND '[\"study\",\"meeting\",\"lecture\",\"club\",\"other\"]'::jsonb @> categories"),)
+    __table_args__ = (CheckConstraint("jsonb_typeof(categories) = 'array' AND jsonb_array_length(categories) <= 5 "
+        "AND (jsonb_array_length(categories) > 0 OR physical_meetings IS TRUE) "
+        "AND '[\"study\",\"meeting\",\"lecture\",\"club\",\"other\"]'::jsonb @> categories",
+        name="ck_room_policy_activity_categories"),)
     resource_id: Mapped[int] = mapped_column(ForeignKey("resource.id"), primary_key=True)
     faculty_id: Mapped[int] = mapped_column(ForeignKey("organization_unit.id"), index=True)
     enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     restricted: Mapped[bool] = mapped_column(Boolean, default=False)
     categories: Mapped[list] = mapped_column(JSONB, default=lambda: list(ROOM_CATEGORIES))
+    physical_meetings: Mapped[bool | None] = mapped_column(Boolean)
 
 
 class RoomAccess(Base):

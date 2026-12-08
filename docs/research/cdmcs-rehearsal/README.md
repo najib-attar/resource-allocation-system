@@ -29,7 +29,7 @@ displacement has no direct cost term. Human calibration is deferred.
 
 The original İTÜ demonstration uses the regular scheduler and its own
 launcher. Its historical 0051h serving exception applied while the checkout
-head was 0051i. The current head is 0051j and the launcher rejects serving
+head was 0051i. The current head is 0051k and the launcher rejects serving
 a stale 0051h schema. The walkthrough uses the separately owned fictional
 faculty profile.
 

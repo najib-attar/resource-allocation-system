@@ -9,8 +9,9 @@
 <form method="post" id="room-request-form" data-url="{{ url_for('rooms.candidates') }}" data-availability-url="{{ url_for('rooms.availability',room_id=0) }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if item %}<input type="hidden" name="revision" value="{{ item.revision }}">{% endif %}
 {% if not item %}<input type="hidden" name="submission_key" value="{{ submission_key }}">{% endif %}
+{% if catalog_room %}<input type="hidden" name="catalogRoom" value="{{ catalog_room.id }}"><p class="service-notice">Requesting {{ catalog_room.name }} · <a href="{{ url_for('rooms.new', date=today) }}">Search all eligible rooms</a></p>{% endif %}
 <section class="panel"><h2>Activity</h2>
-<div class="appointment-grid"><label>Activity <select name="category" required>{% for value,label in [('study','Group study'),('meeting','Meeting'),('lecture','Student-led lecture'),('club','Club activity'),('other','Other university purpose')] %}<option value="{{ value }}"{% if item and item.category == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<div class="appointment-grid"><label>Activity <select name="category" required>{% for value,label in [('study','Study'),('meeting','Independent meeting'),('lecture','Student-led lecture'),('club','Club activity'),('other','Project work or other university purpose')] %}{% if not catalog_room or value in catalog_room.purposes %}<option value="{{ value }}"{% if item and item.category == value %} selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}</select></label>
 <label>Total attendees <input type="number" name="count" min="1" max="2147483647" value="{{ item.count if item else 5 }}" required><small>Include yourself, registered students and invited professors.</small></label></div>
 <label>Purpose <input name="purpose" maxlength="2000" value="{{ item.purpose if item else '' }}" required></label>
 <label>Description <textarea name="description" maxlength="4000">{{ item.description if item else '' }}</textarea></label>

@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta, timezone, time
 from re import fullmatch
 from zoneinfo import ZoneInfo
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from .calendar_service import CalendarError, aware, epoch, local_instant, university_zone
@@ -13,6 +13,7 @@ from .persistence.models import (FacultyRoomApprover, GroupMeeting, GroupMeeting
     RoomPolicy, RoomReservation, StudentRoomRequest)
 from .persistence.repository import state_row
 from .room_calendar import assert_room_publication, room_snapshot, room_usage_intervals, valid_approvers
+from .room_booking_policy import independent_categories, physical_meeting_policy
 from .notification_service import event_history, publish_event
 from .waiting_list_state import close_waiting, guard_waiting, refresh_after_commit
 from .recurrence import expand_recurrence, recurrence_preview
@@ -135,7 +136,8 @@ class RoomRequestService:
                 lower=max(lower-timedelta(hours=2),datetime(1970,1,1,tzinfo=timezone.utc))
                 horizon_end=min(expanded['intervals'][-1][1]+timedelta(hours=2),datetime(2100,1,1,tzinfo=timezone.utc))
             snapshot, revision = room_snapshot(session, actor, 'Student', values, (lower, horizon_end),
-                self.strategy, selected, 'validate' if selected is not None else 'recommend', exclude)
+                self.strategy, selected, 'validate' if selected is not None else 'recommend', exclude,
+                candidate_ids=[values['catalogRoom']] if selected is None and values.get('catalogRoom') else None)
             if expanded:snapshot.update(operation='studentRoomSeries',occurrences=recurrence_preview(expanded),startMinutes=expanded['startMinutes'])
         result, _ = self.gateway.execute_room_series(snapshot) if expanded else self.gateway.execute_room(snapshot)
         return result, revision, snapshot, values
@@ -201,7 +203,7 @@ class RoomRequestService:
         role = group_room_members(session, actor, participants, lock=lock_members)
         allowed = allowed_group_rooms(session, actor, participants, values['features'], room_id=room_id)
         snapshot, revision = room_snapshot(session, actor, role, values, (values['start'], values['end']),
-            self.strategy, room_id, 'validate', exclude, candidate_ids=[room_id])
+            self.strategy, room_id, 'validate', exclude, candidate_ids=[room_id], physical_meeting=True)
         snapshot['groupMeeting'] = True
         for room in snapshot['rooms']:
             room['enabled'] = bool(allowed) and room['enabled']
@@ -656,7 +658,8 @@ class RoomRequestService:
             if configuration:
                 result['canConfigure'] = administrator
                 result['rooms'] = [{'id':r.id,'name':r.name,'type':r.type,'capacity':r.capacity} for r in session.scalars(select(Resource).order_by(Resource.source_order))]
-                result['policies'] = [{'room':r.resource_id,'faculty':r.faculty_id,'enabled':r.enabled,'restricted':r.restricted,'categories':r.categories} for r in session.scalars(select(RoomPolicy))]
+                result['policies'] = [{'room':r.resource_id,'faculty':r.faculty_id,'enabled':r.enabled,'restricted':r.restricted,
+                    'categories':r.categories,'physical':r.physical_meetings} for r in session.scalars(select(RoomPolicy))]
                 result['approvers'] = [{'faculty':r.faculty_id,'user':r.user_id} for r in session.scalars(select(FacultyRoomApprover))]
                 result['accounts'] = [{'id':u.id,'name':u.name} for u in session.scalars(select(User).join(LoginAccount,LoginAccount.user_id == User.id).join(Role,Role.id == User.primary_role_id).where(LoginAccount.enabled == True,User.status == 'active',Role.name != 'Student',or_(Role.name.in_(['Staff','Administrator']),LoginAccount.administrator == True)).order_by(User.name))]
                 result['closures'] = [{'id':r.id,'room':r.resource_id,'start':r.start_at,'end':r.end_at,'reason':r.reason} for r in session.scalars(select(RoomClosure).order_by(RoomClosure.start_at))]
@@ -688,11 +691,14 @@ class RoomRequestService:
             state.calendar_revision += 1
             refresh_after_commit(session, self.database, self.gateway, 'room', faculty, self.strategy)
 
-    def configure_room(self, actor, room_id, faculty, enabled, categories, restricted=False, allowed_users=()):
-        if type(enabled) is not bool or type(restricted) is not bool or not isinstance(categories,(list,tuple)) or not categories or any(not isinstance(c,str) or c not in ROOM_CATEGORIES for c in categories) or len(set(categories)) != len(categories):
+    def configure_room(self, actor, room_id, faculty, enabled, categories, restricted=False, allowed_users=(), *,
+                       physical_meetings=None):
+        if type(enabled) is not bool or type(restricted) is not bool or not isinstance(categories,(list,tuple)) or any(not isinstance(c,str) or c not in ROOM_CATEGORIES for c in categories) or len(set(categories)) != len(categories):
             raise RoomRequestError('Select valid room categories and explicit access settings.')
         if not isinstance(allowed_users,(list,tuple)) or len(allowed_users)>10000 or any(type(key) is not int or key <= 0 for key in allowed_users) or len(set(allowed_users)) != len(allowed_users):
             raise RoomRequestError('Use distinct existing identifiers in the optional whitelist.')
+        if physical_meetings is not None and type(physical_meetings) is not bool:
+            raise RoomRequestError('Choose a valid physical meeting permission.')
         with self.database.transaction() as session:
             state = state_row(session,True)
             self._admin(session,actor)
@@ -704,10 +710,17 @@ class RoomRequestService:
             for key in allowed_users:
                 self._user(session,key)
             policy = session.get(RoomPolicy,room_id)
+            if physical_meetings is None:
+                physical_meetings = bool(session.scalar(select(physical_meeting_policy())
+                    .select_from(RoomPolicy).join(Resource, Resource.id == RoomPolicy.resource_id)
+                    .where(RoomPolicy.resource_id == room_id)))
+            if not categories and not physical_meetings:
+                raise RoomRequestError('Choose an independent activity or allow physical meetings.')
             if policy is None:
                 policy = RoomPolicy(resource_id=room_id,faculty_id=faculty)
                 session.add(policy)
             policy.faculty_id,policy.enabled,policy.restricted,policy.categories = faculty,enabled,restricted,list(categories)
+            policy.physical_meetings = physical_meetings
             session.flush()
             session.execute(delete(RoomAccess).where(RoomAccess.resource_id == room_id))
             session.add_all(RoomAccess(resource_id=room_id,user_id=key) for key in allowed_users)
@@ -754,6 +767,58 @@ class RoomRequestService:
         end=local_instant(datetime.combine(day+timedelta(days=1),time()),zone)
         with self.database.transaction(read_only=True) as session:
             return {**room_availability(session, actor, room_id, start, end), 'date': day}
+
+    def catalog(self, actor, *, category=None, building=None, capacity=None, features=(), room_id=None, day=None):
+        if category and category not in {'Classroom', 'Laboratory', 'MeetingRoom'}:
+            raise RoomRequestError('Choose a listed room category.')
+        facilities = meeting_room_features(tuple(features))
+        with self.database.transaction(read_only=True) as session:
+            self._user(session, actor, 'Student')
+            users = select(RoomAccess.resource_id).where(
+                RoomAccess.resource_id == Resource.id, RoomAccess.user_id == actor).exists()
+            query = (select(Resource, RoomPolicy, OrganizationUnit.name)
+                .join(RoomPolicy, RoomPolicy.resource_id == Resource.id)
+                .join(OrganizationUnit, OrganizationUnit.id == RoomPolicy.faculty_id)
+                .where(Resource.available.is_(True), RoomPolicy.enabled.is_(True),
+                       func.jsonb_array_length(RoomPolicy.categories) > 0,
+                       or_(RoomPolicy.restricted.is_(False), users),
+                       RoomPolicy.faculty_id.in_(faculty for faculty, approver in valid_approvers(session).items()
+                                                if approver != actor)))
+            if room_id is not None:
+                query = query.where(Resource.id == room_id)
+            rows = list(session.execute(query.order_by(Resource.building, Resource.name, Resource.id)))
+            buildings = sorted({room.building for room, _, _ in rows if room.building})
+            matches = [
+                dict(id=room.id, name=room.name, building=room.building, category=room.type,
+                     capacity=room.capacity, faculty=faculty, restricted=policy.restricted,
+                     purposes=independent_categories(room, policy),
+                     facilities={name: bool(getattr(room, name)) for name in ('projector', 'whiteboard', 'computers')})
+                for room, policy, faculty in rows
+                if (not category or room.type == category) and (not building or room.building == building)
+                and (capacity is None or room.capacity >= capacity)
+                and all(getattr(room, feature) for feature in facilities)
+            ]
+            if room_id is None:
+                return matches, buildings
+            if not matches:
+                raise PermissionError('This room is not available in your reservation directory.')
+            item = matches[0]
+            if day is None:
+                return item
+            zone = university_zone()
+            start = local_instant(datetime.combine(day, time()), zone)
+            end = local_instant(datetime.combine(day + timedelta(days=1), time()), zone)
+            calendar = room_availability(session, actor, room_id, start, end)
+            free = []
+            if not calendar['unresolved']:
+                cursor = start
+                for event in calendar['busy']:
+                    if cursor < event['start']:
+                        free.append((cursor, event['start']))
+                    cursor = max(cursor, min(event['end'], end))
+                if cursor < end:
+                    free.append((cursor, end))
+            return dict(item, calendar=calendar, date=day, free=free)
 
 
 def room_availability_query(session, actor):

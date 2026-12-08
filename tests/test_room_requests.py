@@ -50,7 +50,8 @@ class RoomFixture(AppointmentFixture):
         self.rooms.configure_approver(6,self.faculty,6)
         self.rooms.configure_approver(6,self.other_faculty,7)
         for room,faculty in ((301,self.faculty),(302,self.other_faculty),(303,self.faculty)):
-            self.rooms.configure_room(6,room,faculty,True,['study','meeting','lecture','club','other'])
+            self.rooms.configure_room(6, room, faculty, True, ['study','meeting','lecture','club','other'],
+                                      physical_meetings=room in {301, 303})
 
     def values(self,**changes):
         values=dict(start=START,duration=60,count=5,category='study',purpose='Private study activity',features=[])

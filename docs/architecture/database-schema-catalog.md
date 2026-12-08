@@ -1436,11 +1436,12 @@ Explicit owning faculty, bookability, permitted categories and whitelist policy.
 | enabled | boolean | - | no | ORM: False |
 | restricted | boolean | - | no | ORM: False |
 | categories | jsonb | - | no | ORM callable |
+| physical_meetings | boolean | - | yes | - |
 
 - Primary key: `resource_id`.
 - Foreign key: `(faculty_id) -> organization_unit (id)`; NO ACTION.
 - Foreign key: `(resource_id) -> resource (id)`; NO ACTION.
-- Check: `jsonb_typeof(categories) = 'array' AND jsonb_array_length(categories) BETWEEN 1 AND 5 AND '["study","meeting","lecture","club","other"]'::jsonb @> categories`.
+- Check: `jsonb_typeof(categories) = 'array' AND jsonb_array_length(categories) <= 5 AND (jsonb_array_length(categories) > 0 OR physical_meetings IS TRUE) AND '["study","meeting","lecture","club","other"]'::jsonb @> categories`.
 - Index: `ix_room_policy_faculty_id (faculty_id)`.
 
 ## room_reservation

@@ -1,0 +1,35 @@
+{% extends 'service_base.html' %}
+{% block page_heading %}{{ room.name }}{% endblock %}
+{% block service_eyebrow %}Rooms / Directory{% endblock %}
+{% block service_actions %}
+<a class="service-button" href="{{ url_for('rooms.catalog', date=room.date.isoformat()) }}">Back to directory</a>
+<a class="button-primary" href="{{ url_for('rooms.new', room=room.id, date=room.date.isoformat()) }}">Request this room</a>
+{% endblock %}
+{% block service_content %}
+<section class="panel" aria-label="Room information">
+  <dl>
+    <dt>Room identifier</dt><dd>{{ room.id }}</dd>
+    <dt>Faculty and building</dt><dd>{{ room.faculty }} · {{ room.building or 'Building not recorded' }}</dd>
+    <dt>Category and capacity</dt><dd>{{ room.category if room.category != 'MeetingRoom' else 'Meeting room' }} · {{ room.capacity }} seats</dd>
+    <dt>Permitted independent activities</dt><dd>{{ room.purposes|join(', ') }}</dd>
+    <dt>Access</dt><dd>{{ 'Restricted to approved users' if room.restricted else 'Standard student booking access' }}. Faculty approval is required.</dd>
+  </dl>
+  <h2>Facilities</h2>
+  <ul>{% for value, label in [('projector', 'Projector'), ('whiteboard', 'Whiteboard'), ('computers', 'Installed computers')] %}
+    <li>{{ label }} · {{ 'Available' if room.facilities[value] else 'Not confirmed' }}</li>
+  {% endfor %}</ul>
+</section>
+<section class="panel" aria-label="Dated availability">
+  <h2>Availability · {{ room.calendar.zone }}</h2>
+  <form method="get"><label>Date <input type="date" name="date" value="{{ room.date.isoformat() }}" required></label><button>Show date</button></form>
+  {% if room.calendar.unresolved %}<p role="status">Availability is unknown because academic occupancy is unresolved.</p>{% endif %}
+  <h3>Busy intervals</h3>
+  <ul>{% for row in room.calendar.busy %}<li>{{ row.start|university_time }} – {{ row.end|university_time }}</li>
+  {% else %}<li>No known occupied intervals.</li>{% endfor %}</ul>
+  {% if not room.calendar.unresolved %}
+  <h3>Intervals with no recorded conflict</h3>
+  <ul>{% for start, end in room.free %}<li>{{ start|university_time }} – {{ end|university_time }}</li>
+  {% else %}<li>None for this date.</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+{% endblock %}
