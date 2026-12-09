@@ -1,0 +1,12 @@
+<nav class="availability-tabs" aria-label="My Availability">
+  {% set sections = [
+    ('overview', 'Overview', url_for('professor.availability')),
+    ('office', 'Office Hours', url_for('appointments.availability')),
+    ('general', 'General Availability', url_for('professor.availability', section='general')),
+    ('preferences', 'Scheduling Preferences', url_for('professor.availability', section='preferences')),
+    ('blocks', 'Personal Blocks', url_for('appointments.calendar', section='blocks'))
+  ] %}
+  {% for key, label, href in sections %}
+    <a class="service-button" href="{{ href }}"{% if availability_section == key %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>

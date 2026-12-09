@@ -205,3 +205,47 @@
 .service-history > li { padding: 12px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .service-history time { color: var(--muted); font-size: 11px; }
 @media (max-width: 600px) { .service-definition { grid-template-columns: minmax(0,1fr); gap: 5px; } .service-definition dd { margin-bottom: 12px; } }
+.availability-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-bottom: 1rem;
+}
+.availability-tabs a[aria-current="page"] {
+  background: #e0edf9;
+  color: #173b62;
+  box-shadow: inset 0 -3px #315d89;
+}
+.availability-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: .5rem;
+  margin-top: 1rem;
+}
+.availability-day {
+  padding: .5rem;
+  border: 1px solid #dce5ef;
+  border-radius: .5rem;
+  overflow-wrap: anywhere;
+}
+.availability-day h3 { font-size: .92rem; }
+.availability-entry {
+  display: grid;
+  gap: .15rem;
+  padding: .4rem;
+  margin: .4rem 0;
+  border-inline-start: 3px solid #315d89;
+  background: #eaf2fa;
+  color: #172d43;
+  font-size: .85rem;
+}
+.availability-entry.window { background: #eaf6ee; border-color: #39754b; }
+.availability-entry.preference { background: #f4effa; border-color: #735694; }
+.availability-entry.blocked { background: #faecea; border-color: #974b46; }
+.availability-entry.optional { background: #f4f5f7; border-color: #666f7b; }
+@media (max-width: 1200px) {
+  .availability-week { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 630px) {
+  .availability-week { grid-template-columns: minmax(0, 1fr); }
+}

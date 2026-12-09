@@ -131,7 +131,7 @@
         <aside class="booking-guide">
             <div class="ui-card"><h2>Plan your availability</h2>
                 <p>Published availability determines which times are possible. Preferred hours and gaps affect the order of suggestions. Confirmed appointments and teaching remain protected.</p>
-                <p><a href="{{ url_for('group_meeting_preferences.index') }}">Scheduling preferences</a></p>
+                <p><a href="{{ url_for('professor.availability', section='preferences') if professor_shell else url_for('group_meeting_preferences.index') }}">Scheduling preferences</a></p>
                 <p><a href="{{ url_for('group_meetings.index') }}">{{ 'Your meetings' if unified_meetings_enabled else 'Your group meetings' }}</a></p>
             </div>
         </aside>

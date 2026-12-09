@@ -1,10 +1,10 @@
 {% extends 'service_base.html' %}
 {% from 'components/services.html' import weekly_slot %}
-{% block title %}Office hours | Campus Space{% endblock %}
-{% block page_heading %}Office hours{% endblock %}
+{% block title %}{{ 'My Availability | Campus Space' if availability_section else 'Office hours | Campus Space' }}{% endblock %}
+{% block page_heading %}{{ 'My Availability' if availability_section else 'Office hours' }}{% endblock %}
 {% block service_eyebrow %}Availability / Appointment hours{% endblock %}
 {% block service_intro %}Publish when students may request appointments. Validity dates are inclusive and all times use {{ zone }}.{% endblock %}
-{% block service_actions %}<a class="service-button" href="{{ url_for('appointments.calendar') }}">My schedule &amp; blocks</a><a class="service-button" href="{{ url_for('appointments.index') }}">Appointments</a>{% endblock %}
+{% block service_actions %}<a class="service-button" href="{{ url_for('calendar.index') }}">University Calendar</a><a class="service-button" href="{{ url_for('appointments.index') }}">Appointments</a>{% endblock %}
 {% block service_content %}
 {% if error %}<section class="panel service-notice" role="alert"><h2>Hours were not changed</h2><p>{{ error }}</p></section>{% endif %}
 <div class="service-split">
@@ -17,7 +17,7 @@
       <button class="button-primary" type="submit">Publish hours</button>
     </form>
   </section>
-  <section class="panel"><h2>Published patterns <span class="service-count">{{ values.hours|length }}</span></h2><p>These are your own appointment hours. Personal blocks remain in <a href="{{ url_for('appointments.calendar') }}">My schedule</a>.</p>
+  <section class="panel"><h2>Published patterns <span class="service-count">{{ values.hours|length }}</span></h2><p>Office hours determine when students can request ordinary appointments.</p>
     <div class="service-list">{% for row in values.hours %}<article class="service-person"><div><h3>{{ weekly_slot(row.day,row.start_minutes,row.end_minutes) }}</h3><p>{{ row.valid_from }} through {{ row.valid_until }}</p><p class="student-card-note">Excluded dates: {{ row.excluded_dates|join(', ') or 'None' }}</p></div>
       <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="remove-hours"><input type="hidden" name="id" value="{{ row.id }}"><button type="submit" class="service-danger" aria-label="Remove pattern {{ row.id }}: {{ row.valid_from }} through {{ row.valid_until }}">Remove pattern</button></form>
     </article>{% else %}<div class="service-empty"><h3>No hours published yet.</h3><p>Publish a pattern so students can request a meeting during your available hours.</p></div>{% endfor %}</div>

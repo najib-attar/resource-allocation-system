@@ -10,5 +10,6 @@
     <div class="service-heading-actions">{% block service_actions %}{% endblock %}</div>
 </header>
 {% endif %}
+{% if availability_section|default(none) %}{% include 'components/_availability_navigation.html' %}{% endif %}
 {% block service_content %}{% endblock %}
 {% endblock %}

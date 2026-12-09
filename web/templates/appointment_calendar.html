@@ -1,15 +1,16 @@
 {% extends "service_base.html" %}
 {% from "_personal_timetable.html" import timetable with context %}
-{% block title %}My Schedule | University Scheduling{% endblock %}
-{% block page_heading %}My Schedule{% endblock %}
-{% block service_eyebrow %}Calendar / My schedule{% endblock %}
-{% block service_intro %}Your own dated commitments, optional attendance and private availability blocks.{% endblock %}
+{% block title %}{{ 'My Availability | Campus Space' if availability_section else 'My Schedule | University Scheduling' }}{% endblock %}
+{% block page_heading %}{{ 'My Availability' if availability_section else 'My Schedule' }}{% endblock %}
+{% block service_eyebrow %}{{ 'Availability / Personal blocks' if availability_section else 'Calendar / My schedule' }}{% endblock %}
+{% block service_intro %}{{ 'Manage specific times when you are unavailable.' if availability_section else 'Your own dated commitments, optional attendance and private availability blocks.' }}{% endblock %}
 {% block service_actions %}<a class="service-button" href="{{ url_for('calendar.index') }}">University calendar</a>{% endblock %}
 {% block service_content %}
-{{ timetable(schedule, 'appointments.calendar', campus_shell) }}
+{% if not availability_section %}{{ timetable(schedule, 'appointments.calendar', campus_shell) }}{% endif %}
+{% if block_error %}<p class="service-notice" role="alert">{{ block_error }}</p>{% endif %}
 <section class="panel"><h2>Block a specific interval</h2><p>Add an interval when you are unavailable. Personal blocks apply to your own calendar.</p>
 {% if professor_shell %}<p>Personal blocks are used for appointment availability. Conflicts with confirmed appointments or room bookings must be resolved first. Published academic allocations remain active, even if a personal block overlaps them. All times use {{ schedule.zone }}.</p>{% endif %}
 <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="block">
-<div class="appointment-grid"><label>Start <input type="datetime-local" name="start" min="1970-01-01T00:00" max="2099-12-31T23:59" required></label><label>End <input type="datetime-local" name="end" min="1970-01-01T00:00" max="2099-12-31T23:59" required></label></div><label>Reason <input name="reason" maxlength="2000"></label><button class="button" type="submit">Add block</button></form>
+<div class="appointment-grid"><label>Start <input type="datetime-local" name="start" min="1970-01-01T00:00" max="2099-12-31T23:59" required value="{{ block_form.get('start', '') }}"></label><label>End <input type="datetime-local" name="end" min="1970-01-01T00:00" max="2099-12-31T23:59" required value="{{ block_form.get('end', '') }}"></label></div><label>{{ 'Private reason (optional)' if availability_section else 'Reason' }} <input name="reason" maxlength="2000" value="{{ block_form.get('reason', '') }}"></label><button class="button" type="submit">Add block</button></form>
 </section><section class="panel"><h2>Your personal blocks</h2>
 {% for row in schedule.blocks %}<article class="personal-block-record"><p>{{ row.start|university_time }} &ndash; {{ row.end|university_time }} &middot; {{ row.reason }}</p><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="unblock"><input type="hidden" name="id" value="{{ row.id }}"><button type="submit" aria-label="Remove block: {{ row.reason or row.start|university_time }}">Remove block</button></form></article>{% else %}<p>No personal blocks yet.</p>{% endfor %}</section>{% endblock %}

@@ -26,6 +26,7 @@ from web.persistence.models import (
     RoomReservation, TeachingAssignment, User,
 )
 from web.persistence.repository import state_row
+from web.professor_availability import read_availability
 from web.room_calendar import person_busy
 from web.room_request_service import RoomRequestError, RoomRequestService
 from web.teaching_calendar import assert_teaching_commitments_compatible
@@ -102,6 +103,21 @@ class GroupMeetingWorkflowTests(AppointmentFixture):
         self.respond(meeting, 2)
         self.respond(meeting, 6, "accept-invitation")
         return meeting
+
+    def test_professor_overview_and_hard_windows_do_not_depend_on_office_hours(self):
+        tuesday = START + timedelta(days=1)
+        with self.assertRaises(AppointmentError):
+            self.submit(start=tuesday)
+        meeting = self.request(start=tuesday)
+        self.respond(meeting, 2)
+        with self.database.transaction(read_only=True) as session:
+            overview = read_availability(session, 2, "2030-01-07", meeting_settings=True)
+            peer = read_availability(session, 3, "2030-01-07", meeting_settings=True)
+        tuesday_entries = overview["days"][1]["entries"]
+        self.assertEqual([entry["kind"] for entry in tuesday_entries], ["Meeting availability", "Group meeting"])
+        self.assertEqual(tuesday_entries[1]["title"], "Fictional group planning")
+        self.assertEqual(tuesday_entries[1]["start"].hour, 10)
+        self.assertEqual([entry["kind"] for entry in peer["days"][1]["entries"]], ["Meeting availability"])
 
     def moving_request(self, original, *, replacement=START + timedelta(hours=2)):
         return self.request({1: "host", 2: "guest", 4: "guest"}, move=(original, 1, replacement))

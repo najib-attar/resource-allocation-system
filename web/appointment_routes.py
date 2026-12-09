@@ -262,23 +262,35 @@ def create_appointment_blueprint(database_provider, gateway_provider):
             except CalendarError as failure:
                 error = str(failure)
         return render_template("appointment_availability.html", values=service().availability_for(actor),
-            zone=university_zone().key,error=error,form=request.form if error else {}),409 if error else 200
+            zone=university_zone().key, error=error, form=request.form if error else {},
+            availability_section="office" if not g.principal.administrator else None), 409 if error else 200
 
     @blueprint.route("/calendar", methods=["GET", "POST"])
     def calendar():
         actor = g.principal.user_id
+        personal_tab = request.args.get("section") == "blocks"
+        if personal_tab:
+            professor()
+        error = None
         if request.method == "POST":
-            action = request.form.get("action")
-            if action == "block":
-                service().block(actor, local_instant(request.form.get("start")), local_instant(request.form.get("end")), request.form.get("reason", ""))
-            elif action == "unblock":
-                service().unblock(actor, integer(request.form.get("id")))
-            else:
-                raise AppointmentError("Unknown calendar action.")
-            return redirect(url_for("appointments.calendar"))
+            try:
+                action = request.form.get("action")
+                if action == "block":
+                    service().block(actor, local_instant(request.form.get("start")), local_instant(request.form.get("end")), request.form.get("reason", ""))
+                elif action == "unblock":
+                    service().unblock(actor, integer(request.form.get("id")))
+                else:
+                    raise AppointmentError("Unknown calendar action.")
+                return redirect(url_for("appointments.calendar", section="blocks" if personal_tab else None))
+            except CalendarError as failure:
+                if not personal_tab:
+                    raise
+                error = str(failure)
         schedule = PersonalScheduleService(database_provider()).load(actor, month=request.args.get("month"),
             week=request.args.get("week", request.args.get("from")))
-        return render_template("appointment_calendar.html", schedule=schedule, zone=schedule["zone"])
+        return render_template("appointment_calendar.html", schedule=schedule, zone=schedule["zone"],
+            availability_section="blocks" if personal_tab else None, block_error=error,
+            block_form=request.form if error else {}), 409 if error else 200
 
     @blueprint.route("/calendar-setup", methods=["GET", "POST"])
     def bindings():

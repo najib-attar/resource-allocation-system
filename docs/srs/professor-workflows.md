@@ -24,6 +24,20 @@ Exam, OneTime, Recurring and CommitteeMeeting reuse ResourceRequest, explicit re
 
 Academic recurrence uses the existing weekly-slot contract, not the dated student reservation-series contract. Dated commitments require existing explicit period bindings; no dates, enrollment or faculty entitlement are inferred.
 
+## R09 — My Availability
+
+An authenticated Instructor manages their own availability from the Professor workspace. The Overview presents a dated Monday–Sunday week in the configured university timezone. It combines published academic commitments, confirmed appointments and meetings, optional attendance, valid office-hour occurrences, published general meeting windows, soft preferences and personal unavailable periods. Undated academic records show a warning. Empty days and missing general availability provide no confirmation of free time.
+
+| Section | Existing contract |
+|---|---|
+| Overview | The read-only `/professor/availability` view uses the owner-scoped personal schedule, explicit academic bindings, published teaching, and the established recurring window expansion. |
+| Office Hours | `/appointments/availability` uses `ProfessorAvailability` and `AppointmentService.publish_hours/remove_hours`. Inclusive validity dates, excluded dates and protection of future confirmed appointments remain in force. Ordinary student appointments use these hours. |
+| General Availability | `/meetings/preferences?section=general` uses `GroupMeetingAvailability` and the existing group-meeting revision and validation path. Required participants need explicit hard windows within the meeting period. Relocation opt-in retains the existing consent and conflict checks. |
+| Scheduling Preferences | `/meetings/preferences?section=preferences` uses `SchedulingPreferenceRevision` and `GroupMeetingPreferenceService`. Preferred weekdays, preferred windows and desired gap affect ranking under the existing effective-date and timezone rules. Feasibility continues to use hard windows and calendar conflicts. |
+| Personal Blocks | `/appointments/calendar?section=blocks` uses `CalendarBlock` and `AppointmentService.block/unblock`. Ownership, CSRF, interval checks and confirmed-commitment protection apply. Reasons are private to the owner. Published teaching and other academic allocations remain active. |
+
+The group meeting settings require the existing CDMCS workspace and its authenticated roster boundary. When CDMCS is disabled, both tabs explain that the settings are unavailable. General availability supports the existing date-bounded weekly publication and relocation opt-in. Date-specific exceptions are supported by Office Hours. Dated personal blocks can indicate unavailability on specific dates. The existing general and soft forms allow one interval on a new weekday and preserve any additional stored intervals. The full University Calendar and legacy endpoints remain available.
+
 ## Three independent state axes
 
 | Axis | Authoritative state | Meaning |

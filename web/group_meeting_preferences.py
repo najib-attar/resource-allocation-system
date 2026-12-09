@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from datetime import timedelta
 import re
 
-from flask import Blueprint, redirect, render_template, request, url_for
+from flask import Blueprint, abort, g, redirect, render_template, request, url_for
 from sqlalchemy.exc import SQLAlchemyError
 
 from .calendar_service import expand_weekly, university_zone
@@ -170,10 +170,18 @@ def create_preferences_blueprint(fixture):
     @blueprint.route("", methods=["GET", "POST"])
     def index():
         zone = university_zone()
+        section = request.args.get("section")
+        if section in ("general", "preferences"):
+            if g.principal.role != "Instructor":
+                abort(403)
+        else:
+            section = None
         action, error, status = None, None, 200
         try:
             if request.method == "POST":
                 action = request.form.get("action")
+                if section is not None and action != ("availability" if section == "general" else "preferences"):
+                    raise PreferenceError("UNKNOWN_ACTION")
                 if action == "preferences":
                     revision = _revision(request.form, MAX_REVISION)
                     values = _soft_form(request.form, fixture, zone)
@@ -184,7 +192,7 @@ def create_preferences_blueprint(fixture):
                     _save_availability(fixture, revision, values)
                 else:
                     raise PreferenceError("UNKNOWN_ACTION")
-                return redirect(url_for(".index", saved=action), code=303)
+                return redirect(url_for(".index", section=section, saved=action), code=303)
         except PreferenceError as failure:
             error, status = FORM_ERRORS.get(failure.code, "Check the scheduling settings and try again."), 422
         except PreferenceConflict:
@@ -212,7 +220,8 @@ def create_preferences_blueprint(fixture):
             soft_windows=_display_windows(soft.values.document()["preferred_windows"] if soft.values else []),
             hard_windows=_display_windows(hard.windows if hard else []),
             seeded_soft=seeded and soft.revision == 1, seeded_hard=seeded and hard is not None and hard.revision == 1,
-            error=error, saved=saved, attempted=request.form if status == 422 else None, action=action), status
+            error=error, saved=saved, attempted=request.form if status == 422 else None, action=action,
+            availability_section=section), status
 
     @blueprint.after_request
     def private_settings(response):

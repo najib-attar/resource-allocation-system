@@ -1,7 +1,7 @@
 """Owner-scoped academic intake and tracking; independent of appointments."""
 import uuid
 from datetime import datetime
-from flask import Blueprint, g, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, g, jsonify, redirect, render_template, request, url_for
 from sqlalchemy.exc import SQLAlchemyError
 
 from .persistence.database import DatabaseBusy
@@ -12,6 +12,7 @@ from .engine_gateway import EngineIntegrationError
 from .professor_dashboard_service import ProfessorDashboardService
 from .notification_routes import add_notification_urls
 from .calendar_service import CalendarError, university_zone
+from .professor_availability import read_availability
 
 
 def create_professor_blueprint(database_provider):
@@ -47,8 +48,12 @@ def create_professor_blueprint(database_provider):
     def failure(message,status):
         if request.path.startswith('/professor/academic-requests'):
             return jsonify(error=message),status
+        recovery = {
+            'professor.home': ('professor.home', 'Professor Home'),
+            'professor.availability': ('professor.availability', 'My Availability'),
+        }.get(request.endpoint, ('professor.pages', 'academic requests'))
         return render_template('workspace_error.html',message=message,status=status,
-            recovery=('professor.home','Professor Home') if request.endpoint=='professor.home' else ('professor.pages','academic requests')),status
+            recovery=recovery),status
 
     @blueprint.errorhandler(CalendarError)
     def invalid_calendar(error):
@@ -66,6 +71,20 @@ def create_professor_blueprint(database_provider):
             g.principal.user_id, week=request.args.get('week'), month=request.args.get('month'))
         add_notification_urls(dashboard['inbox'])
         return render_template('professor_home.html', home=dashboard)
+
+    @blueprint.get('/availability')
+    def availability():
+        section = request.args.get('section', 'overview')
+        if section in ('general', 'preferences'):
+            if current_app.jinja_env.globals.get('group_meetings_enabled'):
+                return redirect(url_for('group_meeting_preferences.index', section=section))
+            return render_template('professor_availability.html', availability_section=section)
+        if section != 'overview':
+            abort(404)
+        with database_provider().transaction(read_only=True) as session:
+            overview = read_availability(session, g.principal.user_id, request.args.get('week'),
+                meeting_settings=current_app.jinja_env.globals.get('group_meetings_enabled', False))
+        return render_template('professor_availability.html', availability_section=section, overview=overview)
 
     @blueprint.get('/academic-requests')
     def academic_requests():

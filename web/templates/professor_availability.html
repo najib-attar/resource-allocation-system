@@ -1,0 +1,46 @@
+{% extends "service_base.html" %}
+{% block title %}My Availability | Campus Space{% endblock %}
+{% block page_heading %}My Availability{% endblock %}
+{% block service_eyebrow %}Availability{% endblock %}
+{% block service_intro %}Review your commitments and manage the time you make available for meetings.{% endblock %}
+{% block service_actions %}<a class="service-button" href="{{ url_for('calendar.index') }}">University Calendar</a>{% endblock %}
+{% block service_content %}
+{% if availability_section == 'overview' %}
+  {% set week = overview.selection %}
+  <section class="panel" aria-labelledby="availability-week">
+    <h2 id="availability-week">{{ week.weekStart.strftime('%d %b %Y') }} – {{ week.weekEnd.strftime('%d %b %Y') }}</h2>
+    <p>All times use {{ week.zone }}. An empty day provides no confirmation of free time.</p>
+    <nav class="service-actions" aria-label="Choose a week">
+      {% if overview.previous %}<a class="service-button" href="{{ url_for('professor.availability', week=overview.previous) }}">Previous week</a>{% endif %}
+      <a class="service-button" href="{{ url_for('professor.availability') }}">This week</a>
+      {% if overview.following %}<a class="service-button" href="{{ url_for('professor.availability', week=overview.following) }}">Next week</a>{% endif %}
+    </nav>
+    {% if overview.unresolved %}<p class="service-notice" role="status">Some academic commitments have unresolved dates and cannot be placed in this week.</p>{% endif %}
+    {% if not overview.meeting_settings %}<p>CDMCS meeting settings are unavailable in this workspace.</p>
+    {% elif not overview.has_general_windows %}<p>You have no published general meeting availability for this week.</p>
+    {% endif %}
+    {% if overview.preferred_gap is not none %}<p>Scheduling preference · {{ 'Any break length' if overview.preferred_gap == 'indifferent' else overview.preferred_gap ~ ' minute break' }}</p>{% endif %}
+    <div class="availability-week">
+      {% for day in overview.days %}
+      <section class="availability-day">
+        <h3><time datetime="{{ day.date }}">{{ day.date.strftime('%a %d %b') }}</time></h3>
+        {% if day.preferred %}<p class="availability-entry preference">Preferred weekday</p>{% endif %}
+        {% for entry in day.entries %}
+          {% set group = 'preference' if entry.kind == 'Preferred time' else 'window' if entry.kind in ['Office hours', 'Meeting availability'] else 'optional' if entry.kind == 'Optional invitation' else 'blocked' if entry.kind == 'Personal block' else 'commitment' %}
+          <article class="availability-entry {{ group }}">
+            <strong>{{ 'Published academic' if entry.kind == 'University' else entry.kind }}</strong>
+            <span>{{ entry.start.strftime('%H:%M') }}–{{ entry.end.strftime('%H:%M') if entry.end.date() == day.date else '24:00' }}</span>
+            {% if entry.title %}<span>{{ entry.title }}</span>{% endif %}
+          </article>
+        {% else %}<p class="student-card-note">No entries</p>{% endfor %}
+      </section>
+      {% endfor %}
+    </div>
+  </section>
+{% else %}
+  <section class="panel">
+    <h2>{{ 'General Availability' if availability_section == 'general' else 'Scheduling Preferences' }}</h2>
+    <p>These settings are available when the CDMCS meeting workspace is enabled.</p>
+  </section>
+{% endif %}
+{% endblock %}

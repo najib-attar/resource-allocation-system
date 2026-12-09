@@ -1,8 +1,8 @@
 {% extends 'service_base.html' %}
 
-{% block title %}Meeting settings | Campus Space{% endblock %}
-{% block page_heading %}Meeting settings{% endblock %}
-{% block service_eyebrow %}Meetings / Settings{% endblock %}
+{% block title %}{{ 'My Availability' if availability_section else 'Meeting settings' }} | Campus Space{% endblock %}
+{% block page_heading %}{{ 'My Availability' if availability_section else 'Meeting settings' }}{% endblock %}
+{% block service_eyebrow %}{{ 'Availability / General availability' if availability_section == 'general' else 'Availability / Scheduling preferences' if availability_section else 'Meetings / Settings' }}{% endblock %}
 {% block service_intro %}Manage when people may request your time and how feasible meeting options are ranked.{% endblock %}
 
 {% macro weekly_windows(windows, submitted, preferred_days=none) %}
@@ -41,7 +41,8 @@
 
 {% block service_actions %}
   <a class="service-button" href="{{ url_for('group_meetings.index') }}">Meetings</a>
-  <a class="service-button" href="{{ url_for('appointments.calendar') }}">My schedule &amp; blocks</a>
+  {% if availability_section %}<a class="service-button" href="{{ url_for('calendar.index') }}">University Calendar</a>
+  {% else %}<a class="service-button" href="{{ url_for('appointments.calendar') }}">My schedule &amp; blocks</a>{% endif %}
 {% endblock %}
 
 {% block service_content %}
@@ -50,7 +51,8 @@
   {% if saved == 'preferences' %}<p class="service-notice" role="status">Your preferences were saved.</p>{% endif %}
   {% if saved == 'availability' %}<p class="service-notice" role="status">Your availability was saved.</p>{% endif %}
   <p>All times use {{ zone }}. These settings apply to the synthetic meeting period from {{ first }} through {{ last }}.</p>
-  <div class="service-split">
+  <div{% if not availability_section %} class="service-split"{% endif %}>
+    {% if availability_section != 'general' %}
     <section class="panel" aria-labelledby="meeting-preferences">
       <h2 id="meeting-preferences">Preferred schedule</h2>
       {% if seeded_soft %}
@@ -102,6 +104,8 @@
         <button class="button-primary" type="submit">Save preferences</button>
       </form>
     </section>
+    {% endif %}
+    {% if availability_section != 'preferences' %}
     <section class="panel" aria-labelledby="meeting-availability">
       <h2 id="meeting-availability">Meeting availability</h2>
       {% if seeded_hard %}<p>The demonstration published these weekday hours. Review them before using this account for a meeting.</p>{% endif %}
@@ -122,5 +126,6 @@
         <button class="button-primary" type="submit">Save availability</button>
       </form>
     </section>
+    {% endif %}
   </div>
 {% endblock %}
