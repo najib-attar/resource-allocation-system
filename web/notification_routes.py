@@ -15,7 +15,11 @@ def add_notification_urls(inbox):
         'group_meeting': ('group_meetings.detail', 'meeting_id'),
     }
     for item in inbox['items']:
-        endpoint, parameter = destinations[item['kind']]
+        if item['kind'] == 'delegation':
+            workspace = 'professor' if g.principal.role == 'Instructor' else 'research_assistant'
+            endpoint, parameter = f'{workspace}.delegated_task', 'task_id'
+        else:
+            endpoint, parameter = destinations[item['kind']]
         arguments = {parameter: item['subject_id']}
         if item.get('waiting_entry_id') is not None:
             endpoint, arguments = 'waiting.detail', {'entry_id': item['waiting_entry_id']}
@@ -23,6 +27,8 @@ def add_notification_urls(inbox):
             arguments['_anchor'] = f"eligibility-review-{item['review_version']}"
         elif item['kind'] == 'academic':
             arguments['_anchor'] = f"academic-history-{item['review_version']}"
+        elif item['kind'] == 'delegation':
+            arguments['_anchor'] = f"task-revision-{item['review_version']}"
         item['url'] = url_for(endpoint, **arguments)
     return inbox
 

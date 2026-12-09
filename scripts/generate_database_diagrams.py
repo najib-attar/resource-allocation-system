@@ -53,6 +53,9 @@ PURPOSES = {
     "login_account": "Trusted login identity, password hash, administration grant, revocation and throttling.",
     "logged_out_session": "Durable per-login denial keyed by account generation and SHA-256 nonce digest; prevents signed-cookie replay after logout without ending other logins.",
     "research_task": "Private owner-scoped research planning tasks with due dates and revisions.",
+    "research_association": "Explicit administrator-authorized professor and research assistant relationship with permanent creation and revocation audit.",
+    "delegated_research_task": "Assigned research work bound to one association lifetime, with a revision, status and optional deadline.",
+    "delegated_research_event": "Immutable research task revision and progress history, with an optional scoped Inbox delivery.",
     "academic_period": "Explicit named calendar validity and timezone; no inferred legacy dates.",
     "course_import": "Source and supplement digests, provenance and validation report for one imported academic period.",
     "course": "Shared catalogue identity with one course code and canonical title.",
@@ -85,7 +88,7 @@ PURPOSES = {
     "group_meeting_reschedule": "A replacement proposal for a confirmed meeting, recording its source revision and original arrangement.",
     "group_meeting_reschedule_decision": "A required participant's decision on one confirmed meeting replacement proposal.",
     "group_meeting_event": "Participant-scoped lifecycle, confirmation and relocation history for the pilot inbox.",
-    "notification": "Recipient-scoped event inbox and durable read state with exactly one appointment, room, equipment, feedback, eligibility, group meeting or academic publication event.",
+    "notification": "Recipient-scoped event inbox and durable read state with exactly one source, including delegated research events.",
     "equipment_category": "Extensible named equipment categories, independent of room types.",
     "equipment_custodian": "One current designated equipment staff/administrator account per owning faculty.",
     "equipment_type": "Faculty-owned equipment catalog, exact specifications and configurable borrowing policy.",
@@ -110,6 +113,7 @@ MAIN_TABLES.add("logged_out_session")
 MAIN_TABLES |= {"course_import", "course", "course_section", "teaching_assignment", "course_session", "enrollment"}
 MAIN_TABLES |= {'request_eligibility','eligibility_event','allocation_eligibility'}
 MAIN_TABLES |= {'request_withdrawal', 'academic_request_section'}
+MAIN_TABLES |= {'research_task', 'research_association', 'delegated_research_task', 'delegated_research_event'}
 MAIN_TABLES.add("scheduling_preference_revision")
 MAIN_TABLES |= {'scheduling_cost_policy_revision', 'scheduling_cost_policy_event',
                 'scheduling_cost_policy_head', 'scheduling_cost_policy_authority_revision'}

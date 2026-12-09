@@ -1,0 +1,58 @@
+{% extends 'service_base.html' %}
+{% from 'components/services.html' import status %}
+{% from 'components/_delegated_task_fields.html' import fields %}
+{% block title %}{{ self.page_heading() }} | Campus Space{% endblock %}
+{% block page_heading %}{{ 'Research Tasks' if side == 'professor' else 'Delegated tasks' }}{% endblock %}
+{% block service_eyebrow %}Research delegation{% endblock %}
+{% block service_intro %}{{ 'Assign and track tasks with your authorized research assistants.' if side == 'professor' else 'Track research tasks assigned to you by authorized professors.' }}{% endblock %}
+{% block service_actions %}
+  {% if side == 'assistant' %}<a class="service-button" href="{{ url_for('research_assistant.tasks') }}">Private personal tasks</a>{% endif %}
+  {% if group_meetings_enabled %}<a class="service-button" href="{{ url_for('group_meetings.index') }}">Meetings</a>{% endif %}
+{% endblock %}
+{% block service_content %}
+{% if side == 'professor' %}
+<section class="panel">
+  <h2>Assign a research task</h2>
+  {% if board.choices %}
+  <p>A deadline belongs to the task. Schedule any meeting separately through Meetings when available.</p>
+  <form method="post" action="{{ url_for('professor.assign_task') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="submission_key" value="{{ submission_key }}">
+    <label>Research assistant <select name="association_id" required><option value="">Choose an assistant</option>
+      {% for item in board.choices %}<option value="{{ item.id }}">{{ item.name|person_name }} · #{{ item.user_id }}</option>{% endfor %}
+    </select></label>
+    {{ fields() }}
+    <button class="button-primary" type="submit">Assign task</button>
+  </form>
+  {% else %}<p>University administration can establish an association before you assign tasks.</p>{% endif %}
+</section>
+{% endif %}
+<section class="panel">
+  <h2>{{ 'Tasks you assigned' if side == 'professor' else 'Tasks assigned to you' }}</h2>
+  <form method="get">
+    <div class="appointment-grid">
+      <label>Status <select name="status"><option value="">All statuses</option>
+        {% for state in board.statuses %}<option{% if board.status == state %} selected{% endif %}>{{ state }}</option>{% endfor %}
+      </select></label>
+      {% if side == 'professor' %}
+      <label>Filter by assistant <select name="assistant"><option value="">All associated assistants</option>
+        {% for item in board.choices %}<option value="{{ item.user_id }}"{% if board.assistant == item.user_id %} selected{% endif %}>{{ item.name|person_name }} · #{{ item.user_id }}</option>{% endfor %}
+      </select></label>
+      {% endif %}
+    </div>
+    <button class="button-secondary" type="submit">Apply filters</button>
+  </form>
+  <div class="service-list">
+    {% for task, name in board['items'] %}
+    <article class="service-person"><div>
+      <h3><a href="{{ url_for(detail_endpoint, task_id=task.id) }}">{{ task.title }}</a></h3>
+      <p>{{ name|person_name }}{% if task.due_date %} · Due {{ task.due_date }}{% endif %}</p>
+    </div>{{ status(task.status) }}</article>
+    {% else %}<p>No delegated tasks match these filters.</p>{% endfor %}
+  </div>
+  <nav class="service-actions" aria-label="Task pages">
+    {% if board.page > 1 %}<a href="{{ url_for(request.endpoint, status=board.status, assistant=board.assistant, page=board.page-1) }}">Previous page</a>{% endif %}
+    {% if board.has_next %}<a href="{{ url_for(request.endpoint, status=board.status, assistant=board.assistant, page=board.page+1) }}">Next page</a>{% endif %}
+  </nav>
+</section>
+{% endblock %}

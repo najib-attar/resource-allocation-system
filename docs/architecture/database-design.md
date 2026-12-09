@@ -146,6 +146,16 @@ persistence.
 
 ## ER diagrams and physical inventory
 
+Migration `0051n` adds `research_association`, `delegated_research_task` and
+`delegated_research_event`. The active professor/assistant pair has a unique
+partial index. Each association retains the author and time of establishment
+and revocation. A delegated task stays linked to its original association.
+The association-scoped submission key, unique event revision, and unique
+recipient/event receipt support retry safety. The audit guard preserves
+association history, task identities, terminal task state and event snapshots.
+An optional Inbox FK is subject to the existing one-source constraint.
+Existing `research_task` rows are private and require no migration or backfill.
+
 Migration `0051m` adds `request_withdrawal`, a durable record keyed by the
 withdrawn request and its previous revision. An insertion locks application
 state, verifies the unpublished revision and advances the existing academic

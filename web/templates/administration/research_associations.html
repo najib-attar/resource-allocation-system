@@ -1,0 +1,46 @@
+{% extends 'service_base.html' %}
+{% from 'components/services.html' import status %}
+{% block title %}Research associations | Campus Space{% endblock %}
+{% block page_heading %}Research associations{% endblock %}
+{% block service_eyebrow %}Configuration &amp; directories{% endblock %}
+{% block service_intro %}Authorize which professors can delegate tasks to each research assistant.{% endblock %}
+{% block service_content %}
+{% if error %}<p class="service-notice" role="alert">{{ error }}</p>{% endif %}
+<section class="panel">
+  <h2>Establish an association</h2>
+  {% if directory.professor and directory.assistant %}
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="appointment-grid">
+      <label>Professor <select name="professor_id" required><option value="">Choose an Instructor</option>
+        {% for id, name in directory.professor %}<option value="{{ id }}">{{ name|person_name }} · #{{ id }}</option>{% endfor %}
+      </select></label>
+      <label>Research assistant <select name="assistant_id" required><option value="">Choose a Research Assistant</option>
+        {% for id, name in directory.assistant %}<option value="{{ id }}">{{ name|person_name }} · #{{ id }}</option>{% endfor %}
+      </select></label>
+    </div>
+    <button class="button-primary" name="action" value="create">Create association</button>
+  </form>
+  {% else %}<p>At least one enabled Instructor and Research Assistant account are required.</p>{% endif %}
+</section>
+<section class="panel">
+  <h2>Association history</h2>
+  <p>Revoking an association ends task access for both participants. The audit history is retained.</p>
+  {% for row, professor, assistant in directory.rows %}
+  <article class="service-person">
+    <div><h3>{{ professor|person_name }} · {{ assistant|person_name }}</h3>
+      <p>{{ status('Revoked' if row.revoked_at else 'Active' if row.id in directory.active_ids else 'Account unavailable') }}</p>
+      <p>Created {{ row.created_at|university_time }} by account #{{ row.created_by }}</p>
+      {% if row.revoked_at %}<p>Revoked {{ row.revoked_at|university_time }} by account #{{ row.revoked_by }}</p>{% endif %}
+    </div>
+    {% if not row.revoked_at %}
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="association_id" value="{{ row.id }}">
+      <button class="service-danger" name="action" value="revoke">Revoke association</button>
+    </form>
+    {% endif %}
+  </article>
+  {% else %}<p>No research associations are configured.</p>{% endfor %}
+</section>
+{% endblock %}

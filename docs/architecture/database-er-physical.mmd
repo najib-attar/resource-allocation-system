@@ -187,6 +187,25 @@ erDiagram
         text published_room "nullable"
         date valid_until "nullable"
     }
+    delegated_research_event {
+        bigint id PK "identity"
+        bigint task_id FK
+        integer revision
+        integer actor_id FK
+        varchar_20 kind
+        jsonb snapshot
+        timestamptz created_at
+    }
+    delegated_research_task {
+        bigint id PK "identity"
+        bigint association_id FK
+        char_32 submission_key
+        varchar_160 title
+        text description
+        date due_date "nullable"
+        varchar_20 status
+        integer revision
+    }
     eligibility_event {
         bigint id PK "identity"
         integer request_id FK
@@ -401,6 +420,7 @@ erDiagram
         bigint eligibility_event_id FK "nullable"
         bigint group_meeting_event_id FK "nullable"
         bigint academic_history_id FK "nullable"
+        bigint delegated_research_event_id FK "nullable"
         timestamptz read_at "nullable"
     }
     organization_unit {
@@ -468,6 +488,15 @@ erDiagram
     request_withdrawal {
         integer request_id PK,FK
         integer request_revision
+    }
+    research_association {
+        bigint id PK "identity"
+        integer professor_id FK
+        integer assistant_id FK
+        integer created_by FK
+        timestamptz created_at
+        integer revoked_by FK "nullable"
+        timestamptz revoked_at "nullable"
     }
     research_task {
         integer owner_id PK,FK
@@ -827,6 +856,9 @@ erDiagram
     course ||--o{ course_section : course_id
     resource o|--o{ course_session : resource_id
     course_section ||--o{ course_session : section_id
+    university_user ||--o{ delegated_research_event : actor_id
+    delegated_research_task ||--o{ delegated_research_event : task_id
+    research_association ||--o{ delegated_research_task : association_id
     university_user o|--o{ eligibility_event : actor_id
     resource_request ||--o{ eligibility_event : request_id
     course_section ||--o{ enrollment : section_id
@@ -875,6 +907,7 @@ erDiagram
     suggestion_group ||--o{ meeting_suggestion : run_id_request_id
     request_history o|--o{ notification : academic_history_id
     appointment_event o|--o{ notification : appointment_event_id
+    delegated_research_event o|--o{ notification : delegated_research_event_id
     eligibility_event o|--o{ notification : eligibility_event_id
     equipment_event o|--o{ notification : equipment_event_id
     feedback_event o|--o{ notification : feedback_event_id
@@ -894,6 +927,10 @@ erDiagram
     university_user ||--o{ request_participant : user_id
     resource_request ||--|{ request_slot : request_id
     resource_request ||--o| request_withdrawal : request_id
+    university_user ||--o{ research_association : assistant_id
+    university_user ||--o{ research_association : created_by
+    university_user ||--o{ research_association : professor_id
+    university_user o|--o{ research_association : revoked_by
     university_user ||--o{ research_task : owner_id
     login_account o|--o{ reservation_occurrence : decided_by
     reservation_series ||--o{ reservation_occurrence : series_id

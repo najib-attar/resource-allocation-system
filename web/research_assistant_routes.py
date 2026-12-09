@@ -7,10 +7,12 @@ from flask import Blueprint, g, redirect, render_template, request, url_for
 
 from .calendar_service import university_zone
 from .research_assistant_service import ResearchAssistantService, ResearchTaskError, task_selection
+from .research_delegation_routes import register_delegation_routes
 
 
 def create_research_assistant_blueprint(database_provider):
     blueprint = Blueprint("research_assistant", __name__, url_prefix="/research-assistant")
+    register_delegation_routes(blueprint, database_provider, "assistant")
 
     def service():
         return ResearchAssistantService(database_provider())
@@ -45,8 +47,10 @@ def create_research_assistant_blueprint(database_provider):
     @blueprint.errorhandler(PermissionError)
     def failed(error):
         status = error.status if isinstance(error, ResearchTaskError) else 403
+        delegated = request.endpoint in ("research_assistant.delegated_tasks", "research_assistant.delegated_task")
         return render_template("workspace_error.html", message=str(error), status=status,
-                               recovery=("research_assistant.home", "Research Assistant Home")), status
+            recovery=("research_assistant.delegated_tasks", "Delegated tasks") if delegated
+                     else ("research_assistant.home", "Research Assistant Home")), status
 
     @blueprint.get("/")
     def home():

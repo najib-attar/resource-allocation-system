@@ -1,7 +1,10 @@
 """Administrative read pages; authoritative service routes retain all mutations."""
-from flask import Blueprint, g, render_template, request
+from flask import Blueprint, g, redirect, render_template, request, url_for
 
 from .admin_dashboard_service import AdminDashboardService
+from .research_assistant_service import ResearchTaskError
+from .research_delegation_routes import form_number
+from .research_delegation_service import ResearchAssociationService
 
 
 def create_administration_blueprint(database_provider):
@@ -50,5 +53,25 @@ def create_administration_blueprint(database_provider):
         return render_template('administration/reports.html', report=AdminDashboardService(database_provider()).report(
             g.principal.user_id, request.args.get('domain', 'allocation'),
             request.args.get('start'), request.args.get('end'), run_page=run_page))
+
+    @blueprint.route('/research-associations', methods=['GET', 'POST'])
+    def research_associations():
+        service = ResearchAssociationService(database_provider())
+        error = None
+        if request.method == 'POST':
+            try:
+                action = request.form.get('action')
+                if action == 'create':
+                    service.create(g.principal.user_id, form_number(request.form, 'professor_id'),
+                                   form_number(request.form, 'assistant_id'))
+                elif action == 'revoke':
+                    service.revoke(g.principal.user_id, form_number(request.form, 'association_id'))
+                else:
+                    raise ResearchTaskError('Choose a supported association action.')
+                return redirect(url_for('administration.research_associations'), code=303)
+            except ResearchTaskError as failure:
+                error = failure
+        return render_template('administration/research_associations.html',
+            directory=service.directory(g.principal.user_id), error=error), error.status if error else 200
 
     return blueprint

@@ -1,0 +1,5 @@
+{% macro fields(task=none) %}
+  <label>Task title <input name="title" maxlength="160" required value="{{ task.title if task else '' }}"></label>
+  <label>Description <textarea name="description" maxlength="4000" rows="4" required>{{ task.description if task else '' }}</textarea></label>
+  <label>Deadline (optional) <input type="date" name="due_date" value="{{ task.due_date if task and task.due_date else '' }}"></label>
+{% endmacro %}

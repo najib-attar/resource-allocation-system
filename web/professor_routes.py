@@ -13,10 +13,18 @@ from .professor_dashboard_service import ProfessorDashboardService
 from .notification_routes import add_notification_urls
 from .calendar_service import CalendarError, university_zone
 from .professor_availability import read_availability
+from .research_assistant_service import ResearchTaskError
+from .research_delegation_routes import register_delegation_routes
 
 
 def create_professor_blueprint(database_provider):
     blueprint = Blueprint('professor', __name__, url_prefix='/professor')
+    register_delegation_routes(blueprint, database_provider, "professor")
+
+    @blueprint.errorhandler(ResearchTaskError)
+    def invalid_delegation(error):
+        return render_template('workspace_error.html', message=str(error), status=error.status,
+            recovery=('professor.delegated_tasks', 'Research Tasks')), error.status
 
     @blueprint.app_template_filter('recorded_time')
     def recorded_time(value):

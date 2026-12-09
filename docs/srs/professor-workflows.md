@@ -64,6 +64,29 @@ Missing records remain unspecified. The allocation engine uses the
 professor's declared expected attendance. Manual requests retain their
 existing declaration fields and can have no course link.
 
+## R12 — Research Tasks
+
+Administration explicitly associates enabled Instructors with enabled
+Research Assistants. Both parties can have multiple associations. The
+existing Research Assistant profile rules establish role eligibility.
+Departments, courses and historical interactions provide no assignment authority.
+
+Professors can assign work with a title, description and optional deadline
+and can revise or cancel outstanding work. Assistants move their assigned
+tasks from Pending to In Progress to Completed. Completed and cancelled
+tasks keep their history. Revision checks and row locks serialize changes.
+Assignment, revision and cancellation notify the assistant. Completion
+notifies the professor. Inbox receipts commit with the event and use the
+same current relationship checks as task pages.
+
+Revocation hides all task details and Inbox entries for that association
+from both participants while preserving the stored audit. A later
+association creates a new history. An inactive account or ineligible role
+suspends both parties' access while that condition persists. Administrators
+manage association metadata. Assistants manage private personal tasks
+separately. Deadlines stay on task pages and any meeting uses the existing
+Meetings service.
+
 ## Three independent state axes
 
 | Axis | Authoritative state | Meaning |

@@ -15,13 +15,12 @@ from .persistence.repository import PersistenceError
 
 
 DUMMY_HASH = generate_password_hash(secrets.token_urlsafe(32), method="scrypt")
+RESEARCH_ASSISTANT_TYPES = ("research assistant", "research and teaching")
 
 
 def is_research_assistant(role, assistant_type):
     """The engine's assistant role covers distinct university profile types."""
-    return role == "TeachingAssistant" and " ".join((assistant_type or "").casefold().split()) in {
-        "research assistant", "research and teaching",
-    }
+    return role == "TeachingAssistant" and " ".join((assistant_type or "").casefold().split()) in RESEARCH_ASSISTANT_TYPES
 
 
 @dataclass(frozen=True)

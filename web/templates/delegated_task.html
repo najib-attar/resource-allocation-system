@@ -1,0 +1,58 @@
+{% extends 'service_base.html' %}
+{% from 'components/services.html' import status %}
+{% from 'components/_delegated_task_fields.html' import fields %}
+{% block title %}Delegated task | Campus Space{% endblock %}
+{% block page_heading %}Delegated task{% endblock %}
+{% block service_eyebrow %}Research delegation{% endblock %}
+{% block service_actions %}<a class="service-button" href="{{ url_for(list_endpoint) }}">{{ 'Research Tasks' if side == 'professor' else 'Delegated tasks' }}</a>{% endblock %}
+{% macro revision_key() %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="revision" value="{{ task.revision }}">
+{% endmacro %}
+{% block service_content %}
+<section class="panel">
+  <h2>{{ task.title }}</h2>
+  <p>{{ status(task.status) }} · Revision {{ task.revision }}</p>
+  <p>{{ 'Assigned to' if side == 'professor' else 'Assigned by' }} <strong>{{ other_name|person_name }}</strong></p>
+  <p>Deadline · {{ task.due_date or 'None' }}</p>
+  {% if task.description %}<p class="delegated-description">{{ task.description }}</p>{% endif %}
+  {% if task.status in ['Pending', 'In Progress'] %}
+    {% if side == 'assistant' %}
+    <form method="post">{{ revision_key() }}
+      {% if task.status == 'Pending' %}<button class="button-primary" name="action" value="start">Mark In Progress</button>
+      {% else %}<button class="button-primary" name="action" value="complete">Mark Completed</button>{% endif %}
+    </form>
+    {% endif %}
+  {% endif %}
+</section>
+{% if side == 'professor' and task.status in ['Pending', 'In Progress'] %}
+<section class="panel">
+  <h2>Manage this task</h2>
+  <details><summary>Revise title, description or deadline</summary>
+    <form method="post">{{ revision_key() }}{{ fields(task) }}
+      <button class="button-primary" name="action" value="revise">Save revision</button>
+    </form>
+  </details>
+  <form method="post">{{ revision_key() }}
+    <button class="service-danger" name="action" value="cancel">Cancel task</button>
+  </form>
+</section>
+{% endif %}
+<section class="panel">
+  <h2>Task history</h2>
+  <ol class="service-history">
+    {% for event, name in events %}
+    <li id="task-revision-{{ event.revision }}">
+      <strong>{{ event.kind }}</strong> · Revision {{ event.revision }} · {{ name|person_name }}
+      <time datetime="{{ event.created_at.isoformat() }}">{{ event.created_at|university_time }}</time>
+      {% if event.kind in ['Assigned', 'Revised'] %}
+      <details><summary>View this revision</summary>
+        <p>{{ event.snapshot.title }} · Deadline {{ event.snapshot.due_date or 'None' }}</p>
+        {% if event.snapshot.description %}<p class="delegated-description">{{ event.snapshot.description }}</p>{% endif %}
+      </details>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endblock %}

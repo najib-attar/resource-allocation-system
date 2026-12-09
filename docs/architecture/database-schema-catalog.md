@@ -1,6 +1,6 @@
 # Physical schema catalog
 
-Generated from SQLAlchemy metadata. `alembic_version` is migration infrastructure, not one of the 82 application tables.
+Generated from SQLAlchemy metadata. `alembic_version` is migration infrastructure, not one of the 85 application tables.
 
 Foreign keys use PostgreSQL **NO ACTION** unless explicitly marked RESTRICT; no implicit cascading deletion. Nullable columns are explicitly listed; all others are NOT NULL.
 ORM Python defaults are not server defaults. SQL import/admin tools must supply required values unless an identity/server default is listed.
@@ -439,6 +439,48 @@ Ordered published weekly meeting with half-open interval boundaries and an optio
 - Check: `ordinal > 0 AND day BETWEEN 1 AND 7 AND start_minutes >= 0 AND start_minutes < end_minutes AND end_minutes <= 1440`.
 - Unique: `section_id, ordinal`.
 - Index: `ix_course_session_resource_id (resource_id)`.
+
+## delegated_research_event
+
+Immutable research task revision and progress history, with an optional scoped Inbox delivery.
+
+| Column | PostgreSQL Type | Keys | Nullable | Generated / Default |
+|---|---|---|---|---|
+| id | bigint | PK | no | identity |
+| task_id | bigint | FK -> delegated_research_task.id | no | - |
+| revision | integer | - | no | - |
+| actor_id | integer | FK -> university_user.id | no | - |
+| kind | varchar(20) | - | no | - |
+| snapshot | jsonb | - | no | - |
+| created_at | timestamp with time zone | - | no | now() |
+
+- Primary key: `id`.
+- Foreign key: `(actor_id) -> university_user (id)`; NO ACTION.
+- Foreign key: `(task_id) -> delegated_research_task (id)`; NO ACTION.
+- Check: `kind IN ('Assigned','Revised','Started','Completed','Cancelled')`.
+- Check: `revision > 0`.
+- Unique: `task_id, revision`.
+
+## delegated_research_task
+
+Assigned research work bound to one association lifetime, with a revision, status and optional deadline.
+
+| Column | PostgreSQL Type | Keys | Nullable | Generated / Default |
+|---|---|---|---|---|
+| id | bigint | PK | no | identity |
+| association_id | bigint | FK -> research_association.id | no | - |
+| submission_key | uuid | - | no | - |
+| title | varchar(160) | - | no | - |
+| description | text | - | no | - |
+| due_date | date | - | yes | - |
+| status | varchar(20) | - | no | Pending |
+| revision | integer | - | no | 1 |
+
+- Primary key: `id`.
+- Foreign key: `(association_id) -> research_association (id)`; NO ACTION.
+- Check: `revision > 0 AND char_length(btrim(title)) > 0 AND char_length(btrim(description)) BETWEEN 1 AND 4000`.
+- Check: `status IN ('Pending','In Progress','Completed','Cancelled')`.
+- Unique: `association_id, submission_key`.
 
 ## eligibility_event
 
@@ -941,7 +983,7 @@ Ranked structured time/resource alternatives returned by C++.
 
 ## notification
 
-Recipient-scoped event inbox and durable read state with exactly one appointment, room, equipment, feedback, eligibility, group meeting or academic publication event.
+Recipient-scoped event inbox and durable read state with exactly one source, including delegated research events.
 
 | Column | PostgreSQL Type | Keys | Nullable | Generated / Default |
 |---|---|---|---|---|
@@ -954,20 +996,23 @@ Recipient-scoped event inbox and durable read state with exactly one appointment
 | eligibility_event_id | bigint | FK -> eligibility_event.id | yes | - |
 | group_meeting_event_id | bigint | FK -> group_meeting_event.id | yes | - |
 | academic_history_id | bigint | FK -> request_history.id | yes | - |
+| delegated_research_event_id | bigint | FK -> delegated_research_event.id | yes | - |
 | read_at | timestamp with time zone | - | yes | - |
 
 - Primary key: `id`.
 - Foreign key: `(academic_history_id) -> request_history (id)`; NO ACTION.
 - Foreign key: `(appointment_event_id) -> appointment_event (id)`; NO ACTION.
+- Foreign key: `(delegated_research_event_id) -> delegated_research_event (id)`; NO ACTION.
 - Foreign key: `(eligibility_event_id) -> eligibility_event (id)`; NO ACTION.
 - Foreign key: `(equipment_event_id) -> equipment_event (id)`; NO ACTION.
 - Foreign key: `(feedback_event_id) -> feedback_event (id)`; NO ACTION.
 - Foreign key: `(group_meeting_event_id) -> group_meeting_event (id)`; NO ACTION.
 - Foreign key: `(recipient_id) -> university_user (id)`; NO ACTION.
 - Foreign key: `(room_event_id) -> room_event (id)`; NO ACTION.
-- Check: `num_nonnulls(appointment_event_id, room_event_id, equipment_event_id, feedback_event_id, eligibility_event_id, group_meeting_event_id, academic_history_id) = 1`.
+- Check: `num_nonnulls(appointment_event_id, room_event_id, equipment_event_id, feedback_event_id, eligibility_event_id, group_meeting_event_id, academic_history_id, delegated_research_event_id) = 1`.
 - Unique: `recipient_id, academic_history_id`.
 - Unique: `recipient_id, appointment_event_id`.
+- Unique: `recipient_id, delegated_research_event_id`.
 - Unique: `recipient_id, eligibility_event_id`.
 - Unique: `recipient_id, equipment_event_id`.
 - Unique: `recipient_id, feedback_event_id`.
@@ -975,6 +1020,7 @@ Recipient-scoped event inbox and durable read state with exactly one appointment
 - Unique: `recipient_id, room_event_id`.
 - Index: `ix_notification_academic_history_id (academic_history_id)`.
 - Index: `ix_notification_appointment_event_id (appointment_event_id)`.
+- Index: `ix_notification_delegated_research_event_id (delegated_research_event_id)`.
 - Index: `ix_notification_eligibility_event_id (eligibility_event_id)`.
 - Index: `ix_notification_equipment_event_id (equipment_event_id)`.
 - Index: `ix_notification_feedback_event_id (feedback_event_id)`.
@@ -1152,6 +1198,30 @@ Permanent withdrawal of an owner request revision before active publication; inv
 - Primary key: `request_id`.
 - Foreign key: `(request_id) -> resource_request (id)`; NO ACTION.
 - Check: `request_revision > 0`.
+
+## research_association
+
+Explicit administrator-authorized professor and research assistant relationship with permanent creation and revocation audit.
+
+| Column | PostgreSQL Type | Keys | Nullable | Generated / Default |
+|---|---|---|---|---|
+| id | bigint | PK | no | identity |
+| professor_id | integer | FK -> university_user.id | no | - |
+| assistant_id | integer | FK -> university_user.id | no | - |
+| created_by | integer | FK -> university_user.id | no | - |
+| created_at | timestamp with time zone | - | no | now() |
+| revoked_by | integer | FK -> university_user.id | yes | - |
+| revoked_at | timestamp with time zone | - | yes | - |
+
+- Primary key: `id`.
+- Foreign key: `(assistant_id) -> university_user (id)`; NO ACTION.
+- Foreign key: `(created_by) -> university_user (id)`; NO ACTION.
+- Foreign key: `(professor_id) -> university_user (id)`; NO ACTION.
+- Foreign key: `(revoked_by) -> university_user (id)`; NO ACTION.
+- Check: `(revoked_by IS NULL) = (revoked_at IS NULL)`.
+- Check: `professor_id <> assistant_id`.
+- Index: `ix_research_association_assistant_id (assistant_id)`.
+- Index: `uq_research_association_active (professor_id, assistant_id)`.
 
 ## research_task
 

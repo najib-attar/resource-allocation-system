@@ -4,6 +4,7 @@
 {% block page_heading %}My research tasks{% endblock %}
 {% block service_eyebrow %}Research tasks{% endblock %}
 {% block service_intro %}Manage your private research tasks. Due dates stay on this list.{% endblock %}
+{% block service_actions %}<a class="service-button" href="{{ url_for('research_assistant.delegated_tasks') }}">Delegated tasks</a>{% endblock %}
 {% macro list_context(board) -%}
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <input type="hidden" name="state" value="{{ board.state }}">

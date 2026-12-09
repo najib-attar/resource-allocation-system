@@ -3,6 +3,8 @@
 from datetime import datetime, timezone
 from sqlalchemy import Integer, String, case, cast, func, literal, or_, select, union_all, update
 from sqlalchemy.orm import aliased
+from .account_service import is_research_assistant
+from .delegation_access import visible_associations
 from .equipment_access import custodian_faculties
 from .feedback_access import visible_scope
 from .recurring_records import dated_occurrences
@@ -12,7 +14,8 @@ from .persistence.models import (Appointment, AppointmentEvent, AppointmentInvit
     AppointmentProfessor, Notification, RoomEvent, RoomInvitation, StudentRoomRequest, User,
     BorrowRequest, EquipmentCustodian, EquipmentEvent, WaitingListEntry, FeedbackEvent, ResourceFeedback,
     EligibilityEvent, GroupMeeting, GroupMeetingEvent, GroupMeetingParticipant,
-    AllocationRun, LoginAccount, RequestEligibility, RequestHistory, ResourceRequest, Role, WaitingOffer)
+    AllocationRun, DelegatedResearchEvent, DelegatedResearchTask, LoginAccount, ResearchAssociation,
+    RequestEligibility, RequestHistory, ResourceRequest, Role, WaitingOffer)
 
 
 INBOX_KINDS = {
@@ -28,8 +31,11 @@ INBOX_READ_STATES = {'all': 'All updates', 'unread': 'Unread only', 'read': 'Rea
 
 def _kinds(session, user):
     kinds = dict(INBOX_KINDS)
-    if session.get(Role, user.primary_role_id).name == 'Instructor':
+    role = session.get(Role, user.primary_role_id).name
+    if role == 'Instructor':
         kinds['academic'] = 'Academic allocation'
+    if role == 'Instructor' or is_research_assistant(role, user.assistant_type):
+        kinds['delegation'] = 'Research task delegation'
     if session.info.get('group_meeting_pilot'):
         kinds['group_meeting'] = 'Group meetings'
     return kinds
@@ -187,7 +193,21 @@ def _visible(actor, pilot_enabled=False):
         AllocationRun, AllocationRun.id == RequestHistory.run_id).join(ResourceRequest,
         ResourceRequest.id == RequestHistory.request_id).where(Notification.recipient_id == actor,
         ResourceRequest.requester_id.in_(instructor), RequestHistory.kind == 'publication', AllocationRun.status == 'success')
-    sources = [appointments, rooms, equipment, feedback, eligibility, academic]
+    delegation = select(Notification.id, Notification.read_at, DelegatedResearchEvent.created_at,
+        (literal('Research task ') + func.lower(DelegatedResearchEvent.kind) + literal('.')).label('message'),
+        DelegatedResearchEvent.snapshot['title'].astext.label('subject'),
+        DelegatedResearchTask.id.label('subject_id'), literal('delegation').label('kind'),
+        DelegatedResearchEvent.actor_id, Notification.recipient_id,
+        DelegatedResearchTask.status.label('current_status'),
+        DelegatedResearchEvent.revision.label('review_version')).join(
+        DelegatedResearchEvent, DelegatedResearchEvent.id == Notification.delegated_research_event_id).join(
+        DelegatedResearchTask, DelegatedResearchTask.id == DelegatedResearchEvent.task_id).join(
+        ResearchAssociation, ResearchAssociation.id == DelegatedResearchTask.association_id).where(
+        Notification.recipient_id == actor, *visible_associations(),
+        or_((DelegatedResearchEvent.kind == 'Completed') & (ResearchAssociation.professor_id == actor),
+            DelegatedResearchEvent.kind.in_(('Assigned', 'Revised', 'Cancelled')) &
+            (ResearchAssociation.assistant_id == actor)))
+    sources = [appointments, rooms, equipment, feedback, eligibility, academic, delegation]
     if pilot_enabled:
         meetings = select(Notification.id, Notification.read_at, GroupMeetingEvent.created_at, GroupMeetingEvent.message,
             GroupMeeting.purpose.label('subject'), GroupMeeting.id.label('subject_id'), literal('group_meeting').label('kind'),

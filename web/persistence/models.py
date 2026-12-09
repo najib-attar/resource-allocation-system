@@ -85,6 +85,61 @@ class ResearchTask(Base):
     revision: Mapped[int] = mapped_column(Integer, server_default="1")
 
 
+DELEGATED_STATES = ("Pending", "In Progress", "Completed", "Cancelled")
+DELEGATED_EVENTS = ("Assigned", "Revised", "Started", "Completed", "Cancelled")
+
+
+class ResearchAssociation(Base):
+    __tablename__ = "research_association"
+    __table_args__ = (
+        CheckConstraint("professor_id <> assistant_id", name="ck_research_association_parties"),
+        CheckConstraint("(revoked_by IS NULL) = (revoked_at IS NULL)", name="ck_research_association_revocation"),
+        Index("uq_research_association_active", "professor_id", "assistant_id", unique=True,
+              postgresql_where=text("revoked_at IS NULL")),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    professor_id: Mapped[int] = mapped_column(ForeignKey("university_user.id"))
+    assistant_id: Mapped[int] = mapped_column(ForeignKey("university_user.id"), index=True)
+    created_by: Mapped[int] = mapped_column(ForeignKey("university_user.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    revoked_by: Mapped[int | None] = mapped_column(ForeignKey("university_user.id"))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DelegatedResearchTask(Base):
+    __tablename__ = "delegated_research_task"
+    __table_args__ = (
+        UniqueConstraint("association_id", "submission_key"),
+        CheckConstraint(allowed("status", DELEGATED_STATES), name="ck_delegated_research_task_status"),
+        CheckConstraint("revision > 0 AND char_length(btrim(title)) > 0 AND char_length(btrim(description)) BETWEEN 1 AND 4000",
+                        name="ck_delegated_research_task_values"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    association_id: Mapped[int] = mapped_column(ForeignKey("research_association.id"))
+    submission_key: Mapped[UUID] = mapped_column(Uuid)
+    title: Mapped[str] = mapped_column(String(160))
+    description: Mapped[str] = mapped_column(Text)
+    due_date: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(20), server_default="Pending")
+    revision: Mapped[int] = mapped_column(Integer, server_default="1")
+
+
+class DelegatedResearchEvent(Base):
+    __tablename__ = "delegated_research_event"
+    __table_args__ = (
+        UniqueConstraint("task_id", "revision"),
+        CheckConstraint(allowed("kind", DELEGATED_EVENTS), name="ck_delegated_research_event_kind"),
+        CheckConstraint("revision > 0", name="ck_delegated_research_event_revision"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("delegated_research_task.id"))
+    revision: Mapped[int] = mapped_column(Integer)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("university_user.id"))
+    kind: Mapped[str] = mapped_column(String(20))
+    snapshot: Mapped[dict] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Resource(Base):
     __tablename__ = "resource"
     __table_args__ = (CheckConstraint("id > 0 AND capacity > 0"), CheckConstraint(allowed("type", SPACE_TYPES)), CheckConstraint("source_order > 0", name="ck_resource_source_order"))
@@ -952,7 +1007,7 @@ class GroupMeetingEvent(Base):
 class Notification(Base):
     __tablename__ = "notification"
     __table_args__ = (
-        CheckConstraint("num_nonnulls(appointment_event_id, room_event_id, equipment_event_id, feedback_event_id, eligibility_event_id, group_meeting_event_id, academic_history_id) = 1", name="ck_notification_source"),
+        CheckConstraint("num_nonnulls(appointment_event_id, room_event_id, equipment_event_id, feedback_event_id, eligibility_event_id, group_meeting_event_id, academic_history_id, delegated_research_event_id) = 1", name="ck_notification_source"),
         UniqueConstraint("recipient_id", "appointment_event_id"),
         UniqueConstraint("recipient_id", "room_event_id"),
         UniqueConstraint("recipient_id", "equipment_event_id"),
@@ -960,6 +1015,7 @@ class Notification(Base):
         UniqueConstraint("recipient_id", "eligibility_event_id"),
         UniqueConstraint("recipient_id", "group_meeting_event_id", name="uq_notification_group_meeting_event"),
         UniqueConstraint("recipient_id", "academic_history_id"),
+        UniqueConstraint("recipient_id", "delegated_research_event_id"),
         Index("ix_notification_recipient_read_id", "recipient_id", "read_at", "id"),
     )
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -971,6 +1027,7 @@ class Notification(Base):
     eligibility_event_id: Mapped[int | None] = mapped_column(ForeignKey("eligibility_event.id"), index=True)
     group_meeting_event_id: Mapped[int | None] = mapped_column(ForeignKey("group_meeting_event.id"), index=True)
     academic_history_id: Mapped[int | None] = mapped_column(ForeignKey("request_history.id"), index=True)
+    delegated_research_event_id: Mapped[int | None] = mapped_column(ForeignKey("delegated_research_event.id"), index=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
