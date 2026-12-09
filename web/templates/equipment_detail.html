@@ -7,7 +7,7 @@
 {% block service_intro %}Follow approval, actual collection and verified return for this request.{% endblock %}
 {% block service_actions %}<a class="service-button" href="{{ url_for('equipment.index') }}">All equipment requests</a>{% endblock %}
 {% block service_content %}
-{% set waiting_active = waiting and waiting.status in ['Pending Review','Preapproved'] %}
+{% set waiting_active = waiting and waiting.status in ['Pending Review','Preapproved','Offered'] %}
 {% include 'components/_waiting_status.html' %}
 <section class="panel"><h2>{{ item.purpose }}</h2>{{ status('Waiting list: ' ~ waiting.status if waiting_active else (item.recurrence.summary if item.recurrence else item.status)) }}
 {% if item.overdue %}<p class="equipment-warning" role="alert">Overdue equipment remains borrowed. Contact the custodian to arrange physical return. Future reservations may be affected.</p>{% endif %}

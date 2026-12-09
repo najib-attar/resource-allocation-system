@@ -16,6 +16,8 @@ def add_notification_urls(inbox):
     for item in inbox['items']:
         endpoint, parameter = destinations[item['kind']]
         arguments = {parameter: item['subject_id']}
+        if item.get('waiting_entry_id') is not None:
+            endpoint, arguments = 'waiting.detail', {'entry_id': item['waiting_entry_id']}
         if item['kind'] == 'eligibility':
             arguments['_anchor'] = f"eligibility-review-{item['review_version']}"
         item['url'] = url_for(endpoint, **arguments)

@@ -185,6 +185,8 @@ class JointRoomPlanningTests(RoomFixture):
         self.assertNotIn(last, [row["start_minute"] for row in response["recommendations"]])
 
     def test_global_order_matches_exhaustive_room_time_scores_at_native_cutoff(self):
+        # This fixture's three expected candidates all require explicit physical permission.
+        self.rooms.configure_room(6, 302, self.other_faculty, True, ['study'], physical_meetings=True)
         first = START - timedelta(hours=1)
         starts = [first + timedelta(days=day, minutes=15 * slot) for day in range(3) for slot in range(36)]
         # Leave a tied group of starts on both sides of the batch boundary.
@@ -286,6 +288,7 @@ class ScopedMeetingRoomIntegrationTests(RoomFixture):
         self.assertEqual(self.totals(), (0, 0))
 
     def test_scoped_approval_for_each_eligible_role_holds_one_room_and_keeps_participants_private(self):
+        self.rooms.configure_room(6, 302, self.other_faculty, True, ['study'], physical_meetings=True)
         for organizer in (1, 2, 5, 7, 6):
             with self.subTest(organizer=organizer):
                 participants = [organizer, 2 if organizer == 1 else 1]

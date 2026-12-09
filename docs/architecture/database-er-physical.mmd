@@ -415,6 +415,10 @@ erDiagram
         varchar_100 timezone
         jsonb excluded_dates
     }
+    reminder_delivery {
+        varchar_64 key PK
+        timestamptz delivered_at
+    }
     request_decision {
         bigint run_id PK,FK
         integer request_id PK,FK
@@ -763,6 +767,22 @@ erDiagram
         boolean first_notified
         text explanation
     }
+    waiting_offer {
+        bigint entry_id PK,FK
+        timestamptz created_at
+        timestamptz deadline
+        varchar_20 status
+        text resource_label
+    }
+    waiting_resource_hold {
+        bigint id PK "identity"
+        bigint offer_id FK
+        integer room_id FK "nullable"
+        integer unit_id FK "nullable"
+        timestamptz start_at
+        timestamptz end_at
+        tstzrange period
+    }
     alembic_version {
         varchar_32 version_num PK
     }
@@ -923,3 +943,7 @@ erDiagram
     organization_unit ||--o{ waiting_list_entry : faculty_id
     university_user ||--o{ waiting_list_entry : owner_id
     student_room_request o|--o| waiting_list_entry : room_request_id
+    waiting_list_entry ||--o| waiting_offer : entry_id
+    waiting_offer ||--o{ waiting_resource_hold : offer_id
+    resource o|--o{ waiting_resource_hold : room_id
+    equipment_unit o|--o{ waiting_resource_hold : unit_id

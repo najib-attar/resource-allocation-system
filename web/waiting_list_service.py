@@ -1,23 +1,24 @@
 """Shared consent/review/FCFS coordination; existing C++ services own matching."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import copy
 import hashlib
 import json
+import os
 import re
 
 from sqlalchemy import or_, select
 
-from .calendar_service import CalendarError
+from .calendar_service import CalendarError, university_zone
 from .equipment_access import custodian_faculties
 from .equipment_service import EquipmentService
 from .notification_service import event_history
-from .persistence.models import (ApplicationState, BorrowRequest, EquipmentEvent, EquipmentType, OrganizationUnit, RoomEvent,
-    StudentRoomRequest, User, WaitingListEntry, WAITING_ACTIVE)
+from .persistence.models import (ApplicationState, BorrowRequest, EquipmentEvent, EquipmentType, OrganizationUnit,
+    Resource, RoomEvent, StudentRoomRequest, User, WaitingListEntry, WaitingOffer, WaitingResourceHold, WAITING_ACTIVE)
 from .persistence.repository import state_row
 from .room_calendar import room_snapshot, valid_approvers
 from .room_request_service import RoomRequestService
-from .waiting_list_state import queue_event, refresh_after_commit
+from .waiting_list_state import queue_event, refresh_after_commit, release_offer
 from .persistence.models import AcademicPeriod, ReservationPriorityOverride
 from .reservation_policy import policy_directory
 
@@ -35,11 +36,15 @@ def digest(value):
 
 
 class WaitingListService:
-    def __init__(self, database, gateway, strategy='best_fit', clock=None):
+    def __init__(self, database, gateway, strategy='best_fit', clock=None, offer_minutes=None):
         self.database, self.gateway = database, gateway
         self.rooms = RoomRequestService(database, gateway, strategy)
         self.equipment = EquipmentService(database, gateway)
         self.clock = clock or (lambda: datetime.now(timezone.utc))
+        minutes = int(os.environ.get('RESOURCE_ALLOCATION_OFFER_MINUTES', '30')) if offer_minutes is None else offer_minutes
+        if type(minutes) is not int or not 1 <= minutes <= 1440:
+            raise ValueError('Offer confirmation must be between 1 and 1440 minutes.')
+        self.offer_window = timedelta(minutes=minutes)
 
     def policy(self):
         with self.database.transaction(read_only=True) as session:
@@ -167,6 +172,11 @@ class WaitingListService:
         return session.scalar(select(ApplicationState).where(ApplicationState.id == 1)
             .with_for_update(read=True).execution_options(populate_existing=True)) or state_row(session)
 
+    @staticmethod
+    def _deadline(entry, parent, state, deadline):
+        notice = max(entry.notice_minutes or 0, state.waiting_notice_minutes or 0)
+        return min(deadline, parent.start_at - timedelta(minutes=notice))
+
     def _kind(self, entry):
         return 'room' if entry.room_request_id is not None else 'equipment'
 
@@ -182,8 +192,9 @@ class WaitingListService:
                 'description': row.description, 'club': row.club_affiliation,
                 'faculty': row.preferred_faculty_id, 'building': row.preferred_building}
 
-    def _room_match(self, session, actor, values, faculty, *, eligibility=False):
-        snapshot, _ = room_snapshot(session, actor, 'Student', values, (values['start'], values['end']), self.rooms.strategy)
+    def _room_match(self, session, actor, values, faculty, *, eligibility=False, room_id=None):
+        snapshot, _ = room_snapshot(session, actor, 'Student', values, (values['start'], values['end']),
+            self.rooms.strategy, room_id, 'validate' if room_id is not None else 'recommend')
         snapshot['rooms'] = [r for r in snapshot['rooms'] if r['facultyId'] == faculty]
         if eligibility:
             # Hypothetical physical availability ignores occupancy/out-of-service.
@@ -279,11 +290,14 @@ class WaitingListService:
         for entry in entries:
             if entry.status not in WAITING_ACTIVE:
                 continue
+            offer = session.get(WaitingOffer, entry.id)
+            if offer and offer.status == 'Open':
+                continue
             estimates[entry.queue_key] = estimates.get(entry.queue_key, 0) + 1
             position = estimates[entry.queue_key]
             if entry.status == 'Preapproved':
                 parent = self._parent(session, entry)
-                if notice is None or (parent.start_at-self.clock()).total_seconds() < max(notice, entry.notice_minutes or 0)*60:
+                if notice is None or (parent.start_at-self.clock()).total_seconds() <= max(notice, entry.notice_minutes or 0)*60:
                     result[entry.id] = None
                     continue
                 eligible[entry.queue_key] = eligible.get(entry.queue_key, 0) + 1
@@ -342,6 +356,7 @@ class WaitingListService:
 
     def _close(self, session, entry, actor, status, explanation):
         parent = self._parent(session, entry)
+        release_offer(session, entry, 'Expired' if status == 'Expired' else 'Invalidated')
         entry.status, entry.explanation = status, explanation
         parent.status = 'Cancelled' if status in {'Cancelled', 'Expired'} else 'Rejected'
         if entry.room_request_id is not None:
@@ -363,23 +378,51 @@ class WaitingListService:
             self._positions(session, self._active(session, kind, faculty))
             refresh_after_commit(session, self.database, self.gateway, kind, faculty, self.rooms.strategy, self.clock)
 
-    def process(self, kind, faculty, contender_id=None):
+    def process(self, kind, faculty, contender_id=None, *, check_budget=lambda: None):
         """Internal processing has no caller authority: stored pre-approval is revalidated."""
+        self.expire_offers(kind, faculty, check_budget=check_budget)
+        return self.issue_offers(kind, faculty, contender_id, check_budget=check_budget)
+
+    def expire_offers(self, kind, faculty, *, check_budget=lambda: None):
+        with self.database.transaction() as session:
+            state = self._lock(session, kind, faculty)
+            self._end_offers(session, kind, faculty, state, check_budget)
+
+    def issue_offers(self, kind, faculty, contender_id=None, *, check_budget=lambda: None):
         with self.database.transaction() as session:
             state = self._lock(session, kind, faculty)
             contender=session.get(StudentRoomRequest if kind=='room' else BorrowRequest,contender_id) if contender_id is not None else None
-            return self._process_locked(session, kind, faculty, state, contender)
+            return self._process_locked(session, kind, faculty, state, contender, check_budget=check_budget)
 
-    def _process_locked(self, session, kind, faculty, state, contender=None):
+    def _end_offers(self, session, kind, faculty, state, check_budget):
+        reviewer = self._reviewer(session, kind, faculty)
+        open_entries = session.execute(select(WaitingListEntry, WaitingOffer)
+            .join(WaitingOffer, WaitingOffer.entry_id == WaitingListEntry.id)
+            .where(WaitingListEntry.faculty_id == faculty, WaitingOffer.status == 'Open',
+                   (WaitingListEntry.room_request_id if kind == 'room' else WaitingListEntry.borrow_request_id).is_not(None)))
+        for entry, offer in open_entries:
+            check_budget()
+            deadline = self._deadline(entry, self._parent(session, entry), state, offer.deadline)
+            if self.clock() >= deadline:
+                self._close(session, entry, reviewer or entry.owner_id, 'Expired',
+                            'The confirmation deadline passed and the hold was released.')
+            elif reviewer != entry.approved_by:
+                self._close(session, entry, reviewer or entry.owner_id, 'Ineligible',
+                            'The responsible approver changed; the hold was released.')
+
+    def _process_locked(self, session, kind, faculty, state, contender=None, *, check_budget=lambda: None):
         entries = self._active(session, kind, faculty)
-        assigned = []
+        issued = []
+        reviewer = self._reviewer(session, kind, faculty)
         for entry in entries:
+            check_budget()
+            if entry.status not in WAITING_ACTIVE or session.get(WaitingOffer, entry.id) is not None:
+                continue
             parent = self._parent(session, entry)
             # Existing pre-approved queues are already eligible. A pending series
             # cannot overtake peers merely because it was drafted earlier.
             if contender is not None and parent.priority<contender.priority:
                 continue
-            reviewer = self._reviewer(session, kind, faculty)
             if parent.start_at <= self.clock():
                 self._close(session, entry, reviewer or entry.approved_by or entry.owner_id, 'Expired', 'Automatic policy expiry: the requested start passed without assignment. No reservation or penalty was created.')
                 continue
@@ -393,7 +436,7 @@ class WaitingListService:
                     parent.approver_id = reviewer
                 queue_event(session, entry, entry.owner_id, entry.explanation)
             if reviewer is None:
-                entry.explanation = 'Responsible staff configuration is unavailable; automatic assignment is blocked.'
+                entry.explanation = 'Offers require a current responsible faculty approver or custodian.'
                 continue
             try:
                 self.equipment._user(session, entry.owner_id, student=True)
@@ -407,7 +450,7 @@ class WaitingListService:
                     items = self.equipment._needs(self.equipment._lines(session, parent.id))
                     match = self.equipment._match(session, entry.owner_id, faculty, items, parent.start_at, parent.due_at)
                     eligible = all(i['reasonCode'] in {'AVAILABLE', 'INSUFFICIENT_QUANTITY'} for i in match['items'])
-            except PermissionError:
+            except (CalendarError, PermissionError):
                 eligible, match = False, None
             if not eligible:
                 self._close(session, entry, reviewer, 'Ineligible', 'Mandatory eligibility or calendar requirements no longer hold. Submit a corrected request for a new review.')
@@ -416,32 +459,113 @@ class WaitingListService:
                 continue
             notice = state.waiting_notice_minutes
             if notice is None:
-                entry.explanation = 'Automatic assignment is disabled until administration explicitly configures minimum advance notice.'
+                entry.explanation = 'Offers are disabled until administration explicitly configures minimum advance notice.'
                 continue
             entry.notice_minutes = max(entry.notice_minutes or 0, notice)
-            if (parent.start_at - self.clock()).total_seconds() < entry.notice_minutes * 60:
-                entry.explanation = 'Too little advance notice for automatic assignment. No last-minute booking or penalty will be created.'
+            now = self.clock()
+            deadline = self._deadline(entry, parent, state, now + self.offer_window)
+            if deadline <= now:
+                entry.explanation = 'There is no time to confirm an offer within the minimum advance notice.'
                 continue
             if not match['feasible']:
                 entry.explanation = 'Still waiting for the complete compatible request at its original interval.'
                 continue
-            # Positions are computed before consumption, so one-time milestones
-            # and the reservation become visible in the same transaction.
             self._positions(session, entries)
-            if kind == 'room':
-                choice = match['candidates'][0]
-                parent.resource_id, parent.approver_id = choice['roomId'], reviewer
-                self.rooms._confirm(session, parent, reviewer, state)
-                parent.explanation = 'Automatically confirmed under the owning faculty pre-approval and accepted waiting-list policy.'
-            else:
-                self.equipment._reserve(session, parent, match)
-            entry.status, entry.explanation = 'Assigned', 'Automatically assigned the complete original request; no second acceptance is required.'
-            queue_event(session, entry, reviewer, entry.explanation + (' Physical equipment handover is still required.' if kind == 'equipment' else ''),
-                        include_participants=True)
-            session.flush()
-            assigned.append(entry.id)
+            self._create_offer(session, entry, parent, kind, reviewer, match, now, deadline, state)
+            issued.append(entry.id)
         self._positions(session, entries)
-        return assigned
+        return issued
+
+    def _create_offer(self, session, entry, parent, kind, reviewer, match, now, deadline, state):
+        if kind == 'room':
+            room_id = match['candidates'][0]['roomId']
+            label = session.get(Resource, room_id).name
+            resources = [{'room_id': room_id}]
+            end = parent.end_at
+            state.calendar_revision += 1
+        else:
+            resources = [{'unit_id': unit} for unit in sorted(unit for item in match['items'] for unit in item['unitIds'])]
+            label = ', '.join(f"{session.get(EquipmentType, item['typeId']).name} × {len(item['unitIds'])}"
+                              for item in match['items'])
+            end = parent.due_at
+        session.add(WaitingOffer(entry_id=entry.id, created_at=now, deadline=deadline, status='Open',
+                                 resource_label=label))
+        session.flush()
+        session.add_all(WaitingResourceHold(offer_id=entry.id, start_at=parent.start_at, end_at=end, **resource)
+                        for resource in resources)
+        session.flush()
+        zone = university_zone()
+        entry.explanation = 'A resource is held for your decision. Accept the offer before the deadline to reserve it.'
+        queue_event(session, entry, reviewer,
+            f"Offer: {label}, {parent.start_at.astimezone(zone):%Y-%m-%d %H:%M %Z} to "
+            f"{end.astimezone(zone):%Y-%m-%d %H:%M %Z}. Confirm by {deadline.astimezone(zone):%Y-%m-%d %H:%M %Z}.",
+            student_only=True)
+
+    def respond_offer(self, key, actor, accept):
+        with self.database.transaction() as session:
+            entry = self._access(session, key, actor)
+            if entry.owner_id != actor:
+                raise PermissionError('Only the student who requested this offer can decide.')
+            kind, faculty = self._kind(entry), entry.faculty_id
+            state = self._lock(session, kind, faculty)
+            session.refresh(entry)
+            offer = session.get(WaitingOffer, entry.id)
+            if offer is None or offer.status != 'Open' or entry.status != 'Preapproved':
+                raise WaitingListError('No current offer remains to confirm.')
+            parent = self._parent(session, entry)
+            now = self.clock()
+            status = 'Expired'
+            if now < self._deadline(entry, parent, state, offer.deadline):
+                status = 'Accept' if accept else 'Declined'
+            reviewer = self._reviewer(session, kind, faculty)
+            if status == 'Accept' and (reviewer != entry.approved_by or reviewer is None
+                                      or state.waiting_notice_minutes is None or entry.policy_version != POLICY_VERSION):
+                status = 'Invalidated'
+            if status == 'Accept':
+                held = list(session.scalars(select(WaitingResourceHold).where(WaitingResourceHold.offer_id == key)))
+                release_offer(session, entry, 'Accepted')
+                try:
+                    self.equipment._user(session, actor, student=True)
+                    match = self._check_offer(session, kind, parent, held) if held else None
+                except (CalendarError, PermissionError):
+                    match = None
+                if match and match['feasible']:
+                    if kind == 'room':
+                        parent.resource_id, parent.approver_id = held[0].room_id, reviewer
+                        self.rooms._confirm(session, parent, reviewer, state)
+                        parent.explanation = 'Confirmed with faculty preapproval and explicit student acceptance.'
+                    else:
+                        self.equipment._reserve(session, parent, match)
+                    entry.status, entry.explanation = 'Assigned', 'You accepted the offer and the complete reservation was recorded.'
+                    queue_event(session, entry, actor, entry.explanation, include_participants=True)
+                    return 'Accepted'
+                offer.status = status = 'Invalidated'
+            release_offer(session, entry, status)
+            self._close(session, entry, actor, {'Expired': 'Expired', 'Declined': 'Cancelled', 'Invalidated': 'Ineligible'}[status],
+                        {'Expired': 'The confirmation deadline passed.',
+                         'Declined': 'You declined the offer.',
+                         'Invalidated': 'Current eligibility or availability could not be confirmed.'}[status])
+            refresh_after_commit(session, self.database, self.gateway, kind, faculty, self.rooms.strategy, self.clock,
+                                 int(self.offer_window.total_seconds() // 60))
+            return status
+
+    def _check_offer(self, session, kind, parent, held):
+        end = parent.end_at if kind == 'room' else parent.due_at
+        if any(hold.start_at != parent.start_at or hold.end_at != end for hold in held):
+            return None
+        if kind == 'room':
+            if len(held) != 1 or held[0].room_id is None:
+                return None
+            invitees, students = self.rooms._member_ids(session, parent.id)
+            values = self.rooms._validate(session, parent.organizer_id,
+                {**self._room_values(parent), 'participantIds': students}, invitees)
+            return self._room_match(session, parent.organizer_id, values, parent.faculty_id, room_id=held[0].room_id)
+        items = self.equipment._needs(self.equipment._lines(session, parent.id))
+        units = {hold.unit_id for hold in held}
+        if None in units or len(units) != sum(item['quantity'] for item in items):
+            return None
+        return self.equipment._match(session, parent.borrower_id, parent.faculty_id, items, parent.start_at,
+                                     parent.due_at, only_units=units)
 
     def refresh_for(self, actor):
         """Refresh only queues visible to this identity; never accept a supplied actor."""
@@ -508,10 +632,16 @@ class WaitingListService:
             for line in requirements:
                 line['name'] = session.get(EquipmentType, line['typeId']).name
         reviewer = actor == self._reviewer(session, kind, entry.faculty_id) and (kind != 'room' or actor != entry.owner_id)
+        offer = session.get(WaitingOffer, entry.id)
+        open_offer = offer is not None and offer.status == 'Open'
+        state = state_row(session)
+        expiry = self._deadline(entry, parent, state, offer.deadline) if open_offer else None
         return {'id': entry.id, 'kind': kind, 'ownerId': entry.owner_id, 'owner': session.get(User, entry.owner_id).name,
                 'faculty': session.get(OrganizationUnit, entry.faculty_id).name, 'facultyId': entry.faculty_id,
-                'status': entry.status, 'explanation': entry.explanation, 'purpose': parent.purpose,
-                'priority':parent.priority,'priorities':state_row(session).reservation_priorities,
+                'status': 'Offered' if open_offer else entry.status, 'explanation': entry.explanation, 'purpose': parent.purpose,
+                'offer': offer, 'offerDeadline': expiry if open_offer else offer.deadline if offer else None,
+                'canConfirm': open_offer and actor == entry.owner_id and self.clock() < expiry,
+                'priority':parent.priority,'priorities':state.reservation_priorities,
                 'start': parent.start_at, 'end': parent.end_at if kind == 'room' else parent.due_at,
                 'requirements': requirements, 'requestId': parent.id, 'position': position,
                 'positionLabel': 'Eligible' if eligible else 'Estimated', 'acceptedAt': entry.accepted_at,

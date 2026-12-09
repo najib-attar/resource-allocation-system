@@ -3,6 +3,7 @@
 import math
 import os
 from contextlib import contextmanager
+from contextvars import ContextVar
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
@@ -48,6 +49,15 @@ class Database:
         self.engine = create_engine(self.url, pool_pre_ping=True, connect_args={"connect_timeout": 5})
         self.sessions = sessionmaker(self.engine, expire_on_commit=False)
         self._runtime_check = None
+        self._statement_budget = ContextVar("database_statement_budget", default=None)
+
+    @contextmanager
+    def statement_budget(self, remaining_ms):
+        token = self._statement_budget.set(remaining_ms)
+        try:
+            yield
+        finally:
+            self._statement_budget.reset(token)
 
     @contextmanager
     def transaction(self, read_only=False):
@@ -58,6 +68,10 @@ class Database:
                 else:
                     session.execute(text("SELECT set_config('lock_timeout', :timeout, true)"),
                                     {"timeout": f"{max(1, int(self.lock_timeout * 1000))}ms"})
+                remaining_ms = self._statement_budget.get()
+                if remaining_ms is not None:
+                    session.execute(text("SELECT set_config('statement_timeout', :timeout, true)"),
+                                    {"timeout": f"{remaining_ms()}ms"})
                 if self._runtime_check is not None:
                     self._runtime_check(session)
                 yield session

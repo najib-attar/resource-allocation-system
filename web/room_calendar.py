@@ -6,7 +6,7 @@ from sqlalchemy import select
 from .calendar_service import COMMITMENT_MODELS, CalendarError, epoch, expand_weekly, legacy_intervals
 from .persistence.models import (AcademicPeriod, Allocation, CalendarBlock,
     FacultyRoomApprover, LegacyCalendarBinding, LoginAccount, Resource,
-    RoomAccess, RoomClosure, RoomOrganizerCommitment, RoomPolicy, RoomReservation, Role, User)
+    RoomAccess, RoomClosure, RoomOrganizerCommitment, RoomPolicy, RoomReservation, Role, User, WaitingResourceHold)
 from .persistence.repository import state_row
 from .room_booking_policy import independent_categories
 from .teaching_calendar import overlaps_intervals, teaching_room_bounds, teaching_room_intervals
@@ -63,6 +63,9 @@ def room_usage_intervals(session, room_ids, start, end, active_run_id, exclude_r
             query = query.where(model.request_id != exclude_request)
         busy.extend({"resourceId": row.resource_id, "start": epoch(row.start_at), "end": epoch(row.end_at)}
                     for row in session.scalars(query))
+    busy.extend({"resourceId": row.room_id, "start": epoch(row.start_at), "end": epoch(row.end_at)}
+                for row in session.scalars(select(WaitingResourceHold).where(WaitingResourceHold.room_id.in_(room_ids),
+                    WaitingResourceHold.start_at < end, WaitingResourceHold.end_at > start)))
     return busy, unresolved
 
 
@@ -112,16 +115,18 @@ def assert_room_publication(session, run_id):
     """Final exclusivity gate under the same lock as approval; shared exams stay valid."""
     if run_id is None:
         return
-    protected = [row for model in (RoomReservation, RoomClosure) for row in session.scalars(select(model))]
+    protected = [(row.resource_id, row.start_at, row.end_at)
+                 for model in (RoomReservation, RoomClosure) for row in session.scalars(select(model))]
+    protected.extend((row.room_id, row.start_at, row.end_at) for row in session.scalars(
+        select(WaitingResourceHold).where(WaitingResourceHold.room_id.is_not(None))))
     if protected:
-        values, unresolved = academic_room_intervals(session, {row.resource_id for row in protected},
-            min(row.start_at for row in protected), max(row.end_at for row in protected), run_id)
+        values, unresolved = academic_room_intervals(session, {rid for rid, _, _ in protected},
+            min(start for _, start, _ in protected), max(end for _, _, end in protected), run_id)
         if unresolved:
             raise CalendarError('Academic room allocations have unresolved dates for reserved/closed rooms. Configure explicit calendar bindings before publishing.')
-        dated = [{"resourceId": row.resource_id, "start": row.start_at.timestamp(), "end": row.end_at.timestamp()}
-                 for row in protected]
+        dated = [{"resourceId": rid, "start": start.timestamp(), "end": end.timestamp()} for rid, start, end in protected]
         if overlaps_intervals(values, dated, "resourceId"):
-            raise CalendarError('Academic allocation conflicts with a confirmed student room reservation or closure. Previous results remain active.')
+            raise CalendarError('Academic allocation conflicts with a student reservation, room closure or waiting-list hold. Previous results remain active.')
 
     room_ids, start, end = teaching_room_bounds(session,
         select(Allocation.resource_id).where(Allocation.run_id == run_id))

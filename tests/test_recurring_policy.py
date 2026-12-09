@@ -107,6 +107,9 @@ class RecurringRoomPolicyTests(RoomFixture):
         from web.persistence.models import RoomClosure
         with self.database.transaction(read_only=True) as session:closure=session.scalar(select(RoomClosure.id).where(RoomClosure.resource_id==302))
         self.rooms.reopen_room(6,closure)
+        self.assertEqual(waiting.detail(keys[1],4)['status'],'Offered')
+        self.assertEqual(self.totals(),(0,0))
+        self.assertEqual(waiting.respond_offer(keys[1],4,True),'Accepted')
         self.assertEqual(waiting.detail(keys[1],4)['status'],'Assigned')
         self.assertEqual(waiting.detail(keys[0],1)['status'],'Preapproved')
 

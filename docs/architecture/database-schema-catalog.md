@@ -1,6 +1,6 @@
 # Physical schema catalog
 
-Generated from SQLAlchemy metadata. `alembic_version` is migration infrastructure, not one of the 77 application tables.
+Generated from SQLAlchemy metadata. `alembic_version` is migration infrastructure, not one of the 80 application tables.
 
 Foreign keys use PostgreSQL **NO ACTION** unless explicitly marked RESTRICT; no implicit cascading deletion. Nullable columns are explicitly listed; all others are NOT NULL.
 ORM Python defaults are not server defaults. SQL import/admin tools must supply required values unless an identity/server default is listed.
@@ -1004,6 +1004,17 @@ Bounded weekly published office-hour patterns and date exceptions.
 - Check: `valid_from <= valid_until`.
 - Index: `ix_professor_availability_user_id (user_id)`.
 
+## reminder_delivery
+
+Atomic Inbox delivery key for a reminder phase and commitment or loan occurrence.
+
+| Column | PostgreSQL Type | Keys | Nullable | Generated / Default |
+|---|---|---|---|---|
+| key | varchar(64) | PK | no | - |
+| delivered_at | timestamp with time zone | - | no | - |
+
+- Primary key: `key`.
+
 ## request_decision
 
 One decision per run/request, including immutable engine detail/history.
@@ -1805,6 +1816,45 @@ Shared consent, responsible-staff preapproval, contextual FCFS identity and noti
 - Index: `ix_waiting_list_entry_approved_by (approved_by)`.
 - Index: `ix_waiting_list_entry_owner_id (owner_id)`.
 - Index: `ix_waiting_queue_status_id (queue_key, status, id)`.
+
+## waiting_offer
+
+One explicit, time-limited confirmation offer per queue entry, with its outcome retained.
+
+| Column | PostgreSQL Type | Keys | Nullable | Generated / Default |
+|---|---|---|---|---|
+| entry_id | bigint | PK; FK -> waiting_list_entry.id | no | - |
+| created_at | timestamp with time zone | - | no | - |
+| deadline | timestamp with time zone | - | no | - |
+| status | varchar(20) | - | no | - |
+| resource_label | text | - | no | - |
+
+- Primary key: `entry_id`.
+- Foreign key: `(entry_id) -> waiting_list_entry (id)`; NO ACTION.
+- Check: `created_at < deadline`.
+- Check: `status IN ('Open','Accepted','Declined','Expired','Invalidated')`.
+- Index: `ix_waiting_offer_status_deadline (status, deadline)`.
+
+## waiting_resource_hold
+
+Exact held room or equipment unit and interval, protected against conflicting holds and reservations.
+
+| Column | PostgreSQL Type | Keys | Nullable | Generated / Default |
+|---|---|---|---|---|
+| id | bigint | PK | no | identity |
+| offer_id | bigint | FK -> waiting_offer.entry_id | no | - |
+| room_id | integer | FK -> resource.id | yes | - |
+| unit_id | integer | FK -> equipment_unit.id | yes | - |
+| start_at | timestamp with time zone | - | no | - |
+| end_at | timestamp with time zone | - | no | - |
+| period | tstzrange | - | no | computed: tstzrange(start_at, end_at, '[)') |
+
+- Primary key: `id`.
+- Foreign key: `(offer_id) -> waiting_offer (entry_id)`; NO ACTION.
+- Foreign key: `(room_id) -> resource (id)`; NO ACTION.
+- Foreign key: `(unit_id) -> equipment_unit (id)`; NO ACTION.
+- Check: `num_nonnulls(room_id, unit_id) = 1 AND start_at < end_at`.
+- Index: `ix_waiting_resource_hold_offer_id (offer_id)`.
 
 ## Confirmed appointment overlap protection
 

@@ -7,13 +7,22 @@
 {% block service_actions %}<a class="service-button" href="{{ url_for('waiting.index') }}">All waiting lists</a>{% endblock %}
 {% block service_content %}<section class="panel"><p class="eyebrow">{{ item.kind|title }} &middot; {{ item.faculty }}</p><h2>Queue status</h2>{{ status(item.status) }}
 <div class="service-metrics"><div><span>{{ item.positionLabel }} position</span><strong>{{ '#' ~ item.position if item.position else 'Not active' }}</strong></div><div><span>Resource</span><strong>{{ item.kind|title }}</strong></div><div><span>Assignment</span><strong>{{ 'Recorded' if item.status == 'Assigned' else 'Not assigned' }}</strong></div></div>
-{% if item.status in ['Pending Review','Preapproved'] %}<p class="service-notice">Preapproval does not reserve a resource. Assignment can happen only after current eligibility, availability and policy checks pass.</p>{% endif %}
+{% if item.status in ['Pending Review','Preapproved'] %}<p class="service-notice">Preapproval places you in the queue for an offer. You must accept an offer before a reservation is recorded.</p>{% endif %}
+{% if item.offer %}
+<section aria-label="Reservation offer"><h3>{{ item.offer.resource_label }}</h3>
+<p>Offer status: {{ item.offer.status }}. Confirmation deadline: <strong>{{ item.offerDeadline|university_time(true) }}</strong>.</p>
+{% if item.canConfirm %}<form method="post" action="{{ url_for('waiting.offer', entry_id=item.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button name="decision" value="accept">Accept offer</button>
+<button class="button-secondary" name="decision" value="decline">Decline offer</button>
+</form>{% endif %}</section>
+{% endif %}
 <p>{{ item.owner|person_name }} &middot; {{ item.start|university_time }} to {{ item.end|university_time }}</p>
 <p role="status">{{ item.explanation }}</p>
 {% if item.position %}<p><strong>{{ item.positionLabel }} position {{ item.position }}</strong> for the same requirements, faculty and interval. Other compatible queues may compete; this is not a reservation guarantee.</p>{% endif %}
 {% if item.kind == 'room' %}<p>{{ item.requirements.count }} attendees &middot; {{ item.requirements.category }} &middot; {{ item.requirements.duration }} minutes &middot; facilities {{ item.requirements.features|join(', ') or 'None' }}</p><p>{{ item.requirements.description }}</p>{% else %}<ul>{% for line in item.requirements %}<li>{{ line.name }} &times; {{ line.quantity }} &middot; {{ line.specifications }}</li>{% endfor %}</ul>{% endif %}
 <p>Explicit consent: {{ item.policyVersion }}, {{ item.acceptedAt|university_time }}. Recorded minimum notice: {{ item.noticeMinutes ~ ' minutes' if item.noticeMinutes else 'awaiting configuration' }}.</p>
-{% if item.canReview and item.status == 'Pending Review' %}<form method="post" action="{{ url_for('waiting.review',entry_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Decision explanation<textarea name="reason" maxlength="2000"></textarea></label><div class="equipment-actions"><button name="decision" value="approve">Pre-approve automatic assignment</button><button name="decision" value="reject" class="button-secondary">Reject waiting request</button></div><p>Pre-approval authorizes only this complete request under your current faculty/custodian responsibility; it reserves nothing.</p></form>{% endif %}
+{% if item.canReview and item.status == 'Pending Review' %}<form method="post" action="{{ url_for('waiting.review',entry_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Decision explanation<textarea name="reason" maxlength="2000"></textarea></label><div class="equipment-actions"><button name="decision" value="approve">Preapprove for an offer</button><button name="decision" value="reject" class="button-secondary">Reject waiting request</button></div><p>Preapproval applies to this complete request. The student decides whether to accept an offer.</p></form>{% endif %}
 {% if item.status in ['Pending Review','Preapproved'] %}<form method="post" action="{{ url_for('waiting.cancel',entry_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button-secondary">Cancel waiting request without penalty</button></form>{% endif %}
 {% if item.status == 'Assigned' %}<p><a class="button-primary" href="{{ url_for('rooms.detail' if item.kind == 'room' else 'equipment.detail',request_id=item.requestId) }}">Open assigned reservation</a></p>{% if item.kind == 'equipment' %}<p>Collection still requires physical handover by the custodian. Check the loan's current status and pickup instructions.</p>{% endif %}{% endif %}
 <p><a href="{{ url_for('waiting.index') }}">Back to waiting lists</a> &middot; <a href="{{ url_for('waiting.policy') }}">Waiting-list policy</a></p></section>

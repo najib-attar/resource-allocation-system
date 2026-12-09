@@ -7,7 +7,7 @@ from sqlalchemy import func, select, union
 from .calendar_service import COMMITMENT_MODELS, CalendarError, epoch, expand_weekly
 from .persistence.models import (AcademicPeriod, Allocation, AllocationParticipant,
     Course, CourseSection, CourseSession, Enrollment, LegacyCalendarBinding, Resource,
-    RoomReservation, TeachingAssignment)
+    RoomReservation, TeachingAssignment, WaitingResourceHold)
 
 
 def _personal_sections(people):
@@ -105,14 +105,16 @@ def assert_teaching_commitments_compatible(session):
         if overlaps_intervals(intervals, protected, "userId"):
             raise CalendarError("Published teaching conflicts with a confirmed appointment or room booking.")
 
-    reservations = list(session.scalars(select(RoomReservation)))
+    reservations = [(row.resource_id, row.start_at, row.end_at) for row in session.scalars(select(RoomReservation))]
+    reservations.extend((row.room_id, row.start_at, row.end_at) for row in session.scalars(
+        select(WaitingResourceHold).where(WaitingResourceHold.room_id.is_not(None))))
     if reservations:
-        teaching = teaching_room_intervals(session, {row.resource_id for row in reservations},
-            min(row.start_at for row in reservations), max(row.end_at for row in reservations))
-        protected = [{"resourceId": row.resource_id, "start": epoch(row.start_at), "end": epoch(row.end_at)}
-                     for row in reservations]
+        teaching = teaching_room_intervals(session, {rid for rid, _, _ in reservations},
+            min(start for _, start, _ in reservations), max(end for _, _, end in reservations))
+        protected = [{"resourceId": rid, "start": epoch(start), "end": epoch(end)}
+                     for rid, start, end in reservations]
         if overlaps_intervals(teaching, protected, "resourceId"):
-            raise CalendarError("Published teaching conflicts with a confirmed classroom reservation.")
+            raise CalendarError("Published teaching conflicts with a confirmed classroom reservation or waiting-list hold.")
 
 
 def assert_teaching_participants_compatible(session, run_id):

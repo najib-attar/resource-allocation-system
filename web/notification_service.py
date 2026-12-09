@@ -12,7 +12,7 @@ from .persistence.models import (Appointment, AppointmentEvent, AppointmentInvit
     AppointmentProfessor, Notification, RoomEvent, RoomInvitation, StudentRoomRequest, User,
     BorrowRequest, EquipmentCustodian, EquipmentEvent, WaitingListEntry, FeedbackEvent, ResourceFeedback,
     EligibilityEvent, GroupMeeting, GroupMeetingEvent, GroupMeetingParticipant,
-    LoginAccount, RequestEligibility, ResourceRequest, Role)
+    LoginAccount, RequestEligibility, ResourceRequest, Role, WaitingOffer)
 
 
 INBOX_KINDS = {
@@ -214,10 +214,20 @@ class NotificationService:
             .where(*clauses).order_by(visible.c.created_at.desc(), visible.c.id.desc()).limit(limit)).mappings()
         items = [dict(row) for row in rows]
         for kind in ('room', 'equipment'):
-            series = dated_occurrences(session, kind, {r['subject_id'] for r in items if r['kind'] == kind})
+            subject_ids = {r['subject_id'] for r in items if r['kind'] == kind}
+            series = dated_occurrences(session, kind, subject_ids)
+            parent = WaitingListEntry.room_request_id if kind == 'room' else WaitingListEntry.borrow_request_id
+            waiting = {(subject, owner): (entry, offer_status) for subject, owner, entry, offer_status in session.execute(
+                select(parent, WaitingListEntry.owner_id, WaitingListEntry.id, WaitingOffer.status)
+                .outerjoin(WaitingOffer, WaitingOffer.entry_id == WaitingListEntry.id)
+                .where(parent.in_(subject_ids), WaitingListEntry.status != 'Assigned'))}
             for row in items:
-                if row['kind'] == kind and row['subject_id'] in series:
-                    row['current_status'] = occurrence_summary(series[row['subject_id']])
+                if row['kind'] == kind:
+                    if row['subject_id'] in series:
+                        row['current_status'] = occurrence_summary(series[row['subject_id']])
+                    row['waiting_entry_id'], offer_status = waiting.get((row['subject_id'], row['recipient_id']), (None, None))
+                    if offer_status == 'Open':
+                        row['current_status'] = 'Waiting list: Offered'
         return items
 
     def inbox_page(self, actor, *, kind='all', read_state='all', before=None):

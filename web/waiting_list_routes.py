@@ -48,6 +48,14 @@ def create_waiting_blueprint(database_provider, gateway_provider, strategy_provi
         service().cancel(entry_id, g.principal.user_id)
         return redirect(url_for('waiting.detail', entry_id=entry_id))
 
+    @blueprint.post('/<int:entry_id>/offer')
+    def offer(entry_id):
+        decision = request.form.get('decision')
+        if decision not in {'accept', 'decline'}:
+            raise WaitingListError('Choose accept or decline.')
+        service().respond_offer(entry_id, g.principal.user_id, decision == 'accept')
+        return redirect(url_for('waiting.detail', entry_id=entry_id), code=303)
+
     @blueprint.post('/refresh')
     def refresh():
         service().refresh_for(g.principal.user_id)

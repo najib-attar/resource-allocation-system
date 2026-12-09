@@ -20,7 +20,7 @@ from web.engine_gateway import EngineGateway, EngineIntegrationError
 from web.notification_service import NotificationService
 from web.persistence.database import Database
 from web.persistence.models import (ApplicationState, BorrowRequest, EquipmentReservation, EquipmentType,
-    RoomEvent, WaitingListEntry)
+    RoomEvent, WaitingListEntry, WaitingResourceHold)
 from web.waiting_list_service import POLICY_VERSION, WaitingListError, WaitingListService
 
 
@@ -73,12 +73,15 @@ class WaitingRoomTests(RoomFixture):
         self.assertEqual(self.totals(), (0, 0))
         with self.assertRaises(WaitingListError): self.join(key=key, count=7)
 
-    def test_registered_student_group_survives_review_and_automatic_assignment(self):
+    def test_registered_student_group_survives_review_and_offer_acceptance(self):
         key=self.waiting.join_room(1,self.values(participantIds=[4]),[2],self.other_faculty,
             POLICY_VERSION,True,uuid.uuid4().hex)
         self.waiting.review(key,7,True)
         self.assertEqual(self.waiting.detail(key,1)['status'],'Preapproved')
         self.open_room()
+        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Offered')
+        self.assertEqual(self.totals(), (0, 0))
+        self.waiting.respond_offer(key, 1, True)
         entry=self.waiting.detail(key,1)
         self.assertEqual(entry['status'],'Assigned')
         booking=self.rooms.detail(entry['requestId'],1)
@@ -99,12 +102,15 @@ class WaitingRoomTests(RoomFixture):
         self.assertIsNone(self.waiting.detail(key, 1)['position'])
         self.assertEqual(self.totals(), (0, 0))
 
-    def test_room_reopening_automatically_confirms_fcfs_without_second_acceptance(self):
+    def test_room_reopening_offers_fcfs_and_requires_acceptance(self):
         first, second = self.join(), self.join(actor=4)
         self.waiting.review(first, 7, True)
         self.waiting.review(second, 7, True)
         self.assertEqual(self.waiting.detail(second, 4)['position'], 2)
         self.open_room()
+        self.assertEqual(self.waiting.detail(first, 1)['status'], 'Offered')
+        self.assertEqual(self.totals(), (0, 0))
+        self.waiting.respond_offer(first, 1, True)
         winner = self.waiting.detail(first, 1)
         self.assertEqual(winner['status'], 'Assigned')
         self.assertEqual(self.waiting.detail(second, 4)['status'], 'Preapproved')
@@ -112,8 +118,8 @@ class WaitingRoomTests(RoomFixture):
         self.assertEqual((parent['status'], parent['roomId'], parent['start'], parent['count']), ('Confirmed', 302, START, 5))
         self.assertEqual(self.totals(), (1, 1))
         self.rooms.cancel(parent['id'], 1, 1)
-        self.assertEqual(self.waiting.detail(second, 4)['status'], 'Assigned')
-        self.assertEqual(self.totals(), (1, 1))
+        self.assertEqual(self.waiting.detail(second, 4)['status'], 'Offered')
+        self.assertEqual(self.totals(), (0, 0))
 
     def test_queue_cancellation_updates_positions_and_milestones_once(self):
         keys = [self.join(actor=actor) for actor in (1, 4)]
@@ -129,6 +135,116 @@ class WaitingRoomTests(RoomFixture):
         self.assertEqual(sum('First entry into the top three' in m for m in messages), 1)
         self.assertEqual(sum('You reached eligible waiting position one' in m for m in messages), 1)
         self.assertTrue(any('Joined waiting list' in row['message'] for row in NotificationService(self.database).inbox(4)['items']))
+
+    def test_decline_and_expiry_release_exact_hold_and_progress_queue(self):
+        first, second = self.join(), self.join(actor=4)
+        for entry in (first, second):
+            self.waiting.review(entry, 7, True)
+        self.open_room()
+        initial = self.waiting.detail(first, 1)['offer']
+        with self.database.transaction(read_only=True) as session:
+            hold = session.scalar(select(WaitingResourceHold))
+            self.assertEqual((hold.room_id, hold.start_at, hold.end_at), (302, START, START + timedelta(hours=1)))
+        restarted = WaitingListService(self.database, EngineGateway(ROOT), clock=lambda: initial.created_at)
+        self.assertEqual(restarted.detail(first, 1)['offer'].deadline, initial.deadline)
+        self.assertEqual(restarted.respond_offer(first, 1, False), 'Declined')
+        self.assertEqual(restarted.detail(first, 1)['offer'].status, 'Declined')
+        second_offer = restarted.detail(second, 4)['offer']
+        self.assertIsNotNone(second_offer)
+        expired = WaitingListService(self.database, EngineGateway(ROOT), clock=lambda: second_offer.deadline)
+        self.assertEqual(expired.respond_offer(second, 4, True), 'Expired')
+        self.assertEqual(self.totals(), (0, 0))
+        with self.database.transaction(read_only=True) as session:
+            self.assertIsNone(session.scalar(select(WaitingResourceHold.id)))
+
+    def test_acceptance_and_expiry_are_serialized(self):
+        from threading import Barrier
+
+        entry = self.join()
+        self.waiting.review(entry, 7, True)
+        self.open_room()
+        offer = self.waiting.detail(entry, 1)['offer']
+        accepting = WaitingListService(self.database, EngineGateway(ROOT), clock=lambda: offer.deadline - timedelta(seconds=1))
+        expiring = WaitingListService(self.database, EngineGateway(ROOT), clock=lambda: offer.deadline)
+        barrier = Barrier(2)
+
+        def accept():
+            barrier.wait(10)
+            try:
+                return accepting.respond_offer(entry, 1, True)
+            except WaitingListError:
+                return 'Already expired'
+
+        def expire():
+            barrier.wait(10)
+            return expiring.process('room', self.other_faculty)
+
+        with ThreadPoolExecutor(2) as workers:
+            accepted, expired = workers.submit(accept), workers.submit(expire)
+            outcome = accepted.result(timeout=20)
+            self.assertEqual(expired.result(timeout=20), [])
+        final = self.waiting.detail(entry, 1)['offer'].status
+        self.assertEqual(final, 'Accepted' if outcome == 'Accepted' else 'Expired')
+        self.assertEqual(self.totals(), (1, 1) if final == 'Accepted' else (0, 0))
+        with self.assertRaises(WaitingListError):
+            accepting.respond_offer(entry, 1, True)
+
+    def test_scheduler_commits_expiry_even_if_matching_next_entry_fails(self):
+        first, second = self.join(), self.join(actor=4)
+        for entry in (first, second):
+            self.waiting.review(entry, 7, True)
+        self.open_room()
+        deadline = self.waiting.detail(first, 1)['offer'].deadline
+        scheduler = WaitingListService(self.database, self.waiting.gateway, clock=lambda: deadline)
+        with mock.patch.object(scheduler.gateway, 'execute_room', side_effect=EngineIntegrationError('fixture outage')):
+            with self.assertRaises(EngineIntegrationError):
+                scheduler.process('room', self.other_faculty)
+        self.assertEqual(scheduler.detail(first, 1)['offer'].status, 'Expired')
+        self.assertEqual(scheduler.detail(second, 4)['status'], 'Preapproved')
+        with self.database.transaction(read_only=True) as session:
+            self.assertIsNone(session.scalar(select(WaitingResourceHold.id)))
+        self.assertEqual(scheduler.process('room', self.other_faculty), [second])
+
+    def test_0051l_upgrade_preserves_recorded_preapproval_and_requires_acceptance(self):
+        from alembic import command
+        from alembic.config import Config
+        import os
+
+        entry = self.join()
+        self.waiting.review(entry, 7, True)
+        with mock.patch.dict(os.environ, {'DATABASE_URL': self.url}):
+            config = Config(str(ROOT / 'alembic.ini'))
+            command.downgrade(config, '0051k')
+            with self.database.transaction(read_only=True) as session:
+                row = session.get(WaitingListEntry, entry)
+                self.assertEqual((row.status, row.approved_by), ('Preapproved', 7))
+            command.upgrade(config, 'head')
+        self.open_room()
+        self.assertEqual(self.waiting.detail(entry, 1)['status'], 'Offered')
+        self.assertEqual(self.totals(), (0, 0))
+        self.assertEqual(self.waiting.respond_offer(entry, 1, True), 'Accepted')
+
+    def test_room_hold_blocks_physical_meeting_and_academic_publication(self):
+        from academic_fixtures import execute_reviewed_allocation
+        from web.calendar_service import CalendarError
+        from web.group_meeting_rooms import meeting_room_candidates
+        from web.persistence.models import RoomClosure
+
+        self.rooms.configure_room(6, 302, self.other_faculty, True, ['study'], physical_meetings=True)
+        entry = self.join()
+        self.waiting.review(entry, 7, True)
+        self.open_room()
+        self.assertEqual(self.waiting.detail(entry, 1)['status'], 'Offered')
+        with self.database.transaction(read_only=True) as session:
+            session.info['group_meeting_pilot'] = True
+            self.assertNotIn(302, {room.room_id for room in meeting_room_candidates(session, 4, [4, 2], [START], 60)
+                                   .get(START, [])})
+        with self.assertRaises(IntegrityError), self.database.transaction() as session:
+            session.add(RoomClosure(resource_id=302, start_at=START, end_at=START + timedelta(hours=1)))
+        repository = self.academic(room=302)
+        with self.assertRaisesRegex(CalendarError, 'waiting-list hold'):
+            execute_reviewed_allocation(repository, EngineGateway(ROOT))
+        self.assertEqual(self.totals(), (0, 0))
 
     def test_pending_and_preapproved_cancellation_remove_active_eligibility_not_history(self):
         pending, approved = self.join(), self.join(actor=4)
@@ -151,7 +267,8 @@ class WaitingRoomTests(RoomFixture):
         self.assertEqual(self.waiting.detail(key, 1)['status'], 'Pending Review')
         self.assertEqual(self.totals(), (0, 0))
         self.waiting.review(key, 7, True)
-        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Assigned')
+        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Offered')
+        self.waiting.respond_offer(key, 1, True)
         with self.assertRaises(WaitingListError): self.waiting.review(key, 7, True)
         self.assertEqual(self.totals(), (1, 1))
 
@@ -165,7 +282,7 @@ class WaitingRoomTests(RoomFixture):
         self.assertEqual(self.waiting.detail(second, 4)['position'], 1)
         self.assertEqual(self.totals(), (0, 0))
         self.open_room()
-        self.assertEqual(self.waiting.detail(second, 4)['status'], 'Assigned')
+        self.assertEqual(self.waiting.detail(second, 4)['status'], 'Offered')
 
     def test_rejection_is_durable_when_other_waiters_cannot_be_rechecked(self):
         first, second = self.join(), self.join(actor=4)
@@ -176,7 +293,7 @@ class WaitingRoomTests(RoomFixture):
         self.assertEqual(self.waiting.detail(first, 1)['status'], 'Rejected')
         self.assertIsNone(self.waiting.detail(first, 1)['position'])
         self.open_room()
-        self.assertEqual(self.waiting.detail(second, 4)['status'], 'Assigned')
+        self.assertEqual(self.waiting.detail(second, 4)['status'], 'Offered')
 
     def test_normal_approval_competing_with_queue_promotion_reserves_only_once(self):
         from threading import Barrier
@@ -204,11 +321,11 @@ class WaitingRoomTests(RoomFixture):
             ordinary, queued = workers.submit(approve_normal), workers.submit(promote)
             ordinary.result(timeout=30), queued.result(timeout=30)
         confirmed = self.rooms.detail(normal, 4)['status'] == 'Confirmed'
-        assigned = self.waiting.detail(key, 1)['status'] == 'Assigned'
-        self.assertEqual(int(confirmed) + int(assigned), 1)
-        self.assertEqual(self.totals(), (1, 1))
+        offered = self.waiting.detail(key, 1)['status'] == 'Offered'
+        self.assertEqual(int(confirmed) + int(offered), 1)
+        self.assertEqual(self.totals(), (int(confirmed), int(confirmed)))
 
-    def test_cancellation_racing_with_assignment_cannot_erase_confirmed_reservation(self):
+    def test_cancellation_racing_with_offer_creation_releases_hold(self):
         from threading import Event
         from web.persistence.models import RoomClosure
         key = self.join()
@@ -229,9 +346,11 @@ class WaitingRoomTests(RoomFixture):
             cancellation = workers.submit(self.waiting.cancel, key, 1)
             release.set()
             self.assertEqual(assignment.result(timeout=20), [key])
-            with self.assertRaises(WaitingListError): cancellation.result(timeout=20)
-        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Assigned')
-        self.assertEqual(self.totals(), (1, 1))
+            cancellation.result(timeout=20)
+        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Cancelled')
+        self.assertEqual(self.totals(), (0, 0))
+        with self.database.transaction(read_only=True) as session:
+            self.assertEqual(session.scalar(select(func.count()).select_from(WaitingResourceHold)), 0)
 
     def test_assignment_notification_failure_rolls_back_then_retries_without_duplicates(self):
         from web.notification_service import publish_event
@@ -243,18 +362,18 @@ class WaitingRoomTests(RoomFixture):
 
         def fail_after_write(session, event, **kwargs):
             publish_event(session, event, **kwargs)
-            if event.message.startswith('Automatically assigned'):
+            if event.message.startswith('Offer:'):
                 raise RuntimeError('Injected notification failure')
 
         with mock.patch('web.waiting_list_state.publish_event', side_effect=fail_after_write):
             with self.assertRaises(RuntimeError): self.waiting.process('room', self.other_faculty)
         self.assertEqual(self.waiting.detail(key, 1)['status'], 'Preapproved')
         self.assertEqual(self.totals(), (0, 0))
-        self.assertFalse(any('Automatically assigned' in row['message'] for row in NotificationService(self.database).inbox(1)['items']))
+        self.assertFalse(any('Offer:' in row['message'] for row in NotificationService(self.database).inbox(1)['items']))
         self.assertEqual(self.waiting.process('room', self.other_faculty), [key])
         self.assertEqual(self.waiting.process('room', self.other_faculty), [])
         messages = NotificationService(self.database).inbox(1)['items']
-        self.assertEqual(sum('Automatically assigned' in row['message'] for row in messages), 1)
+        self.assertEqual(sum('Offer:' in row['message'] for row in messages), 1)
 
     def test_adjacent_intervals_can_use_same_room_without_overlapping(self):
         from web.persistence.models import RoomClosure
@@ -266,6 +385,8 @@ class WaitingRoomTests(RoomFixture):
             for closure in session.scalars(select(RoomClosure).where(RoomClosure.resource_id == 302)):
                 session.delete(closure)
         self.assertEqual(self.waiting.process('room', self.other_faculty), keys)
+        self.assertEqual(self.totals(), (0, 0))
+        for key in keys: self.waiting.respond_offer(key, 1, True)
         self.assertEqual(self.totals(), (2, 2))
 
     def test_exact_notice_boundary_and_equivalent_timezones_keep_correct_queue(self):
@@ -281,7 +402,12 @@ class WaitingRoomTests(RoomFixture):
         self.assertEqual(late.process('room', self.other_faculty), [])
         self.assertEqual(self.totals(), (0, 0))
         boundary = WaitingListService(self.database, EngineGateway(ROOT), clock=lambda: START-timedelta(minutes=60))
-        self.assertEqual(boundary.process('room', self.other_faculty), [first])
+        self.assertEqual(boundary.process('room', self.other_faculty), [])
+        early = WaitingListService(self.database, EngineGateway(ROOT), clock=lambda: START-timedelta(minutes=61))
+        self.assertEqual(early.process('room', self.other_faculty), [first])
+        self.assertEqual(early.detail(first, 1)['offer'].deadline, START-timedelta(minutes=60))
+        self.assertEqual(self.totals(), (0, 0))
+        early.respond_offer(first, 1, True)
         self.assertEqual(boundary.detail(second, 4)['status'], 'Preapproved')
         self.assertEqual(self.totals(), (1, 1))
 
@@ -390,7 +516,9 @@ class WaitingRoomTests(RoomFixture):
         self.assertFalse(any('waiting position' in row['message'] for row in NotificationService(self.database).inbox(2)['items']))
         with self.assertRaises(PermissionError): self.waiting.detail(key, 2)
         self.open_room()
-        self.assertTrue(any('Automatically assigned' in row['message'] for row in NotificationService(self.database).inbox(2)['items']))
+        self.assertFalse(any('Offer:' in row['message'] for row in NotificationService(self.database).inbox(2)['items']))
+        self.waiting.respond_offer(key, 1, True)
+        self.assertTrue(any('accepted the offer' in row['message'] for row in NotificationService(self.database).inbox(2)['items']))
         self.assertFalse(any('position one' in row['message'] for row in NotificationService(self.database).inbox(2)['items']))
 
     def test_academic_publication_rechecks_newly_freed_rooms(self):
@@ -414,8 +542,8 @@ class WaitingRoomTests(RoomFixture):
             'Synthetic academic activity no longer eligible for replacement publication.')
         self.assertEqual(self.waiting.detail(key, 1)['status'], 'Preapproved')
         execute_allocation(repository, EngineGateway(ROOT))
-        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Assigned')
-        self.assertEqual(self.totals(), (1, 1))
+        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Offered')
+        self.assertEqual(self.totals(), (0, 0))
 
     def test_engine_failure_rolls_back_publication_and_keeps_release_committed(self):
         key = self.join()
@@ -425,7 +553,7 @@ class WaitingRoomTests(RoomFixture):
         self.assertEqual(self.waiting.detail(key, 1)['status'], 'Preapproved')
         self.assertEqual(self.totals(), (0, 0))
         self.waiting.process('room', self.other_faculty)
-        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Assigned')
+        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Offered')
 
     def test_flask_join_review_privacy_csrf_and_existing_calendar(self):
         from web import app as web_app
@@ -521,6 +649,16 @@ class WaitingRoomTests(RoomFixture):
                 .where(RoomEvent.request_id == entry.room_request_id)), 2)
         self.assertIn(b'<h2>Waiting list: Preapproved</h2>', client.get('/rooms/' + str(parent)).data)
         self.open_room()
+        page = client.get(path)
+        self.assertIn(b'Accept offer', page.data)
+        offered = client.get('/notifications/feed').json['html']
+        self.assertIn('Current status: Waiting list: Offered', offered)
+        self.assertIn(path, offered)
+        self.assertEqual(self.totals(), (0, 0))
+        self.assertEqual(client.post(path + '/offer', data={'decision': 'accept'}).status_code, 400)
+        outsider = authorized_client(web_app.app, 4)
+        self.assertEqual(outsider.post(path + '/offer', data={'decision': 'accept'}).status_code, 403)
+        self.assertEqual(client.post(path + '/offer', data={'decision': 'accept', 'csrf_token': csrf(page)}).status_code, 303)
         feed = client.get('/notifications/feed').json['html']
         self.assertIn('Current status: Confirmed', feed)
         self.assertNotIn('Current status: Waiting list:', feed)
@@ -543,8 +681,8 @@ class WaitingRoomTests(RoomFixture):
         results = [output.get(timeout=5) for _ in workers]
         self.assertTrue(all(isinstance(result, list) for result in results), results)
         self.assertEqual(sum(len(result) for result in results), 1)
-        self.assertEqual(self.waiting.detail(first, 1)['status'], 'Assigned')
-        self.assertEqual(self.totals(), (1, 1))
+        self.assertEqual(self.waiting.detail(first, 1)['status'], 'Offered')
+        self.assertEqual(self.totals(), (0, 0))
 
     def test_room_worker_lock_timeout_has_no_partial_assignment_and_can_retry(self):
         from web.persistence.models import RoomClosure
@@ -585,7 +723,8 @@ class WaitingRoomTests(RoomFixture):
             self.assertEqual(compete(), 'DatabaseBusy')
         self.assertEqual(snapshot(), before)
         self.assertEqual(compete(), [first])
-        self.assertEqual(self.totals(), (1, 1))
+        self.assertEqual(self.totals(), (0, 0))
+        self.assertEqual(self.waiting.detail(first, 1)['status'], 'Offered')
         self.assertEqual(self.waiting.detail(second, 4)['status'], 'Preapproved')
 
 
@@ -625,8 +764,10 @@ class WaitingEquipmentTests(EquipmentFixture):
         self.assertEqual(entry['status'], 'Pending Review')
         self.assertEqual(self.service.detail(1, entry['requestId'])['units'], [])
         self.waiting.review(key, 6, True)
-        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Assigned')
+        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Offered')
         with self.assertRaises(WaitingListError): self.waiting.review(key, 6, True)
+        self.assertEqual(self.service.detail(1, entry['requestId'])['units'], [])
+        self.waiting.respond_offer(key, 1, True)
         self.assertEqual(len(self.service.detail(1, entry['requestId'])['units']), 2)
 
     def test_equipment_waiter_expiry_does_not_release_an_existing_physical_loan(self):
@@ -650,7 +791,7 @@ class WaitingEquipmentTests(EquipmentFixture):
         self.assertEqual(self.waiting.detail(first, 1)['status'], 'Cancelled')
         self.assertEqual(self.waiting.detail(second, 5)['position'], 1)
         self.service.cancel(4, self.blocker)
-        self.assertEqual(self.waiting.detail(second, 5)['status'], 'Assigned')
+        self.assertEqual(self.waiting.detail(second, 5)['status'], 'Offered')
 
     def test_equipment_normal_approval_competes_with_queue_for_same_units(self):
         from threading import Barrier
@@ -678,11 +819,12 @@ class WaitingEquipmentTests(EquipmentFixture):
             ordinary, queued = workers.submit(approve_normal), workers.submit(promote)
             ordinary.result(timeout=30), queued.result(timeout=30)
         approved = self.service.detail(5, normal)['status'] == 'Approved'
-        assigned = self.waiting.detail(key, 1)['status'] == 'Assigned'
-        self.assertEqual(int(approved) + int(assigned), 1)
+        offered = self.waiting.detail(key, 1)['status'] == 'Offered'
+        self.assertEqual(int(approved) + int(offered), 1)
         with self.database.transaction(read_only=True) as session:
             self.assertEqual(session.scalar(select(func.count()).select_from(EquipmentReservation)
-                .where(EquipmentReservation.released.is_(False))), 2)
+                .where(EquipmentReservation.released.is_(False))), 2 if approved else 0)
+            self.assertEqual(session.scalar(select(func.count()).select_from(WaitingResourceHold)), 2 if offered else 0)
 
     def test_partial_availability_never_silently_reduces_requested_quantity(self):
         self.handover(self.blocker)
@@ -693,7 +835,9 @@ class WaitingEquipmentTests(EquipmentFixture):
         parent = self.waiting.detail(key, 1)['requestId']
         self.assertEqual(self.service.detail(1, parent)['units'], [])
         self.return_units(self.blocker, self.units[1:], 'usable', 'Remaining physical unit returned')
-        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Assigned')
+        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Offered')
+        self.assertEqual(self.service.detail(1, parent)['units'], [])
+        self.waiting.respond_offer(key, 1, True)
         loan = self.service.detail(1, parent)
         self.assertEqual(len(loan['units']), 2)
         self.assertEqual(len({unit['id'] for unit in loan['units']}), 2)
@@ -709,7 +853,7 @@ class WaitingEquipmentTests(EquipmentFixture):
 
         def fail_after_write(session, event, **kwargs):
             publish_event(session, event, **kwargs)
-            if event.message.startswith('Automatically assigned'):
+            if event.message.startswith('Offer:'):
                 raise RuntimeError('Injected notification failure')
 
         with mock.patch('web.waiting_list_state.publish_event', side_effect=fail_after_write):
@@ -719,7 +863,7 @@ class WaitingEquipmentTests(EquipmentFixture):
         self.assertEqual(self.service.detail(1, entry['requestId'])['units'], [])
         self.assertEqual(self.waiting.process('equipment', self.faculty), [key])
         self.assertEqual(self.waiting.process('equipment', self.faculty), [])
-        self.assertEqual(sum('Automatically assigned' in row['message']
+        self.assertEqual(sum('Offer:' in row['message']
             for row in NotificationService(self.database).inbox(1)['items']), 1)
 
     def test_changed_equipment_specifications_cannot_fulfill_original_mandatory_needs(self):
@@ -739,7 +883,9 @@ class WaitingEquipmentTests(EquipmentFixture):
         self.waiting.review(second, 6, True)
         self.service.cancel(4, self.blocker)
         entry = self.waiting.detail(first, 1)
-        self.assertEqual(entry['status'], 'Assigned')
+        self.assertEqual(entry['status'], 'Offered')
+        self.assertEqual(self.service.detail(1, entry['requestId'])['units'], [])
+        self.waiting.respond_offer(first, 1, True)
         loan = self.service.detail(1, entry['requestId'])
         self.assertEqual((loan['status'], len(loan['units'])), ('Approved', 2))
         self.assertTrue(all(u['handed'] is None for u in loan['units']))
@@ -754,7 +900,7 @@ class WaitingEquipmentTests(EquipmentFixture):
         self.waiting.process('equipment', self.faculty)
         self.assertEqual(self.waiting.detail(key, 1)['status'], 'Preapproved')
         self.return_units(self.blocker, [self.units[0]], 'usable', 'Verified physically')
-        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Assigned')
+        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Offered')
         self.assertEqual(self.service.detail(4, self.blocker)['status'], 'Partially Returned')
 
     def test_damaged_return_does_not_allocate_and_repair_triggers_recheck(self):
@@ -764,7 +910,7 @@ class WaitingEquipmentTests(EquipmentFixture):
         self.return_units(self.blocker, self.units, 'damaged', 'Not usable')
         self.assertEqual(self.waiting.detail(key, 1)['status'], 'Preapproved')
         for unit in self.units: self.service.set_condition(6, unit, 'usable', 'Repair inspected')
-        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Assigned')
+        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Offered')
 
     def test_duplicate_submissions_threads_and_process_refresh_are_idempotent(self):
         identity = uuid.uuid4().hex
@@ -792,8 +938,9 @@ class WaitingEquipmentTests(EquipmentFixture):
         self.assertEqual(sum(len(row) for row in results), 1)
         with self.database.transaction(read_only=True) as session:
             self.assertEqual(session.scalar(select(func.count()).select_from(WaitingListEntry)), 2)
-            self.assertEqual(session.scalar(select(func.count()).select_from(EquipmentReservation).where(EquipmentReservation.released.is_(False))), 2)
-        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Assigned')
+            self.assertEqual(session.scalar(select(func.count()).select_from(EquipmentReservation).where(EquipmentReservation.released.is_(False))), 0)
+            self.assertEqual(session.scalar(select(func.count()).select_from(WaitingResourceHold)), 2)
+        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Offered')
         self.assertEqual(self.waiting.detail(second, 5)['status'], 'Preapproved')
 
     def test_database_rejects_parent_mismatch_and_active_direct_publication(self):
@@ -842,7 +989,7 @@ class WaitingEquipmentTests(EquipmentFixture):
         with self.assertRaises(PermissionError): self.waiting.review(key, 6, True)
         self.waiting.review(key, 7, True)
         self.service.cancel(4, self.blocker)
-        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Assigned')
+        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Offered')
 
     def test_notice_change_cannot_overtake_in_flight_equipment_assignment(self):
         import threading
@@ -870,7 +1017,7 @@ class WaitingEquipmentTests(EquipmentFixture):
                 release.set()
             self.assertEqual(processing.result(timeout=15), [key])
             configuration.result(timeout=15)
-        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Assigned')
+        self.assertEqual(self.waiting.detail(key, 1)['status'], 'Offered')
 
     def test_migration_keeps_single_queue_and_can_upgrade_from_previous_head(self):
         self.assertIn('waiting_list_entry', inspect(self.database.engine).get_table_names())
@@ -900,6 +1047,8 @@ class WaitingEquipmentTests(EquipmentFixture):
             self.assertIn('Current status: Waiting list: Preapproved', feed)
             self.assertNotIn('Current status: Pending Approval', feed)
             self.service.cancel(4, self.blocker)
+            self.assertIn('Waiting list: Offered', student.get('/notifications/feed').json['html'])
+            self.assertEqual(student.post(response.location+'/offer', data={'decision': 'accept'}).status_code, 303)
             feed = student.get('/notifications/feed').json['html']
             self.assertIn('Current status: Approved', feed)
             self.assertNotIn('Current status: Waiting list:', feed)

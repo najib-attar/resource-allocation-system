@@ -18,7 +18,7 @@ from .reservation_policy import check_limits, policy_directory, semester
 from .persistence.repository import state_row
 from .persistence.models import (BorrowExtension, BorrowItem, BorrowRequest, EquipmentCategory,
     EquipmentCustodian, EquipmentEvent, EquipmentReservation, EquipmentType, EquipmentUnit,
-    EQUIPMENT_CONDITIONS, LoginAccount, OrganizationUnit, Role, User)
+    EQUIPMENT_CONDITIONS, LoginAccount, OrganizationUnit, Role, User, WaitingResourceHold)
 
 
 class EquipmentError(CalendarError):
@@ -124,6 +124,10 @@ class EquipmentService:
         bookings = {}
         for row in session.scalars(query):
             bookings.setdefault(row.unit_id, []).append(row)
+        holds = {}
+        for row in session.scalars(select(WaitingResourceHold).where(
+                WaitingResourceHold.unit_id.in_([unit.id for unit in units]))):
+            holds.setdefault(row.unit_id, []).append({'start': epoch(row.start_at), 'end': epoch(row.end_at)})
         return {'protocolVersion': 1, 'operation': 'equipment', 'runId': uuid.uuid4().hex, 'facultyId': faculty,
             'custodianActive': self._custodian(session, faculty) is not None, 'borrowerFacultyIds': self._faculties(session, user),
             'proposed': {'start': epoch(start), 'end': epoch(due)}, 'items': items,
@@ -131,7 +135,8 @@ class EquipmentService:
                        'maxLoanDays': t.max_loan_days, 'specifications': t.specifications, 'eligibleFacultyIds': t.eligible_faculty_ids} for t in types],
             'units': [{'id': u.id, 'typeId': u.type_id, 'condition': u.condition,
                        'held': any(b.handed_at is not None and b.returned_at is None for b in bookings.get(u.id, [])),
-                       'reservations': [{'start': epoch(b.start_at), 'end': epoch(b.due_at)} for b in bookings.get(u.id, [])]}
+                       'reservations': [{'start': epoch(b.start_at), 'end': epoch(b.due_at)} for b in bookings.get(u.id, [])]
+                           + holds.get(u.id, [])}
                       for u in units if only_units is None or u.id in only_units]}
 
     def _match(self, session, actor, faculty, items, start, due, exclude=None, only_units=None, periods=None, exclude_occurrence=None):
@@ -718,15 +723,12 @@ class EquipmentService:
             return [{'id': u.id, 'name': u.name, 'role': role} for u, a, role in rows if a.administrator or role in {'Staff', 'Administrator'}]
 
     def refresh_overdue_alerts(self, actor):
-        # No scheduler or automatic return: refresh durable alerts only for visible loans.
-        for item in self.list_for(actor):
-            if not item['overdue']:
-                continue
-            with self.database.transaction() as session:
-                row = self._request(session, actor, item['id'], True)
-                dues=sorted({b.due_at for b in self._reservations(session,row.id)
-                    if b.handed_at is not None and b.returned_at is None and b.due_at<datetime.now(timezone.utc)})
-                for due in dues:
-                    message = 'Overdue equipment: due '+due.isoformat()+'. Physical return is required; affected reservations need custodian attention.'
-                    if not session.scalar(select(EquipmentEvent.id).where(EquipmentEvent.request_id == row.id, EquipmentEvent.message == message)):
-                        self._event(session, actor, row.faculty_id, message, row.id)
+        from .reminder_service import ReminderService
+
+        with self.database.transaction(read_only=True) as session:
+            self._user(session, actor)
+            faculties = set(session.scalars(select(BorrowRequest.faculty_id).where(BorrowRequest.borrower_id == actor)))
+            faculties.update(session.scalars(custodian_faculties(actor)))
+        reminders = ReminderService(self.database, clock=lambda: datetime.now(timezone.utc))
+        for faculty in faculties:
+            reminders.equipment(faculty, actor=actor)

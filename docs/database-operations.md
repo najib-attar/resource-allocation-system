@@ -525,14 +525,14 @@ a verified return. Cancellation and rescheduling remain in the original workflow
 
 ## Resource waiting lists
 
-Back up first, then run `python -m alembic upgrade head` before serving waiting-list
-pages (revision `0047a`). This is additive: original room, equipment, appointment
-and academic records are retained. There are now 48 application tables plus Alembic.
+Back up first, then run `python -m alembic upgrade head` before enabling the
+processor. Revision `0051l` adds offers, holds and reminder delivery keys while
+retaining historical assignments and notification records.
 
 An administrator must open **Administration -> Waiting-list Policy** and explicitly
 set positive minimum advance-notice minutes. No university default is assumed.
-Until configured, students may consent/join and staff may review, but no automatic
-assignment occurs. Larger minima already recorded for entries are not reduced.
+Students may join and staff may review while notice is unset. Offer issuance
+starts once a minimum is configured. Larger recorded minima still apply.
 
 Students join from an unavailable eligible room/equipment form after reading and
 accepting policy `waiting-lists-v1`. **Waiting Lists** displays their own queue;
@@ -540,18 +540,58 @@ responsible faculty staff use the same page for scoped pre-approval/rejection.
 Release/return and relevant configuration actions trigger rechecks after commit.
 Equipment must be physically returned; a due date alone releases nothing.
 
-For periodic expiry, recovery after interruption, or explicit external maintenance:
+Run the following from the checkout using the same university timezone, PostgreSQL
+configuration and verified native backend as the app:
 
 ```powershell
 python scripts/process_waiting_lists.py
 python scripts/process_waiting_lists.py --kind equipment
 ```
 
-Use the application's existing `DATABASE_URL` and authoritative engine build.
-An operating-system timer may run this command. It is idempotent; no job broker or
-second persistence system is needed. Post-commit refresh errors are logged while
-the completed physical return/cancellation stays committed. Retry after fixing
-engine/database availability; never manually insert a fake confirmation.
+Invoke the same command through an operating-system or future production
+scheduler every minute, using the application's `DATABASE_URL` and backend
+configuration. A PostgreSQL advisory lease makes concurrent invocations skip
+the same pass. Each faculty queue and reminder pass has its own transaction.
+Completed passes survive interruption. The next invocation retries unfinished
+work and sends the current reminder phase. `--budget-seconds` sets the processing
+budget (default 45). On a persistent budget failure, increase the budget or
+schedule separate `--kind` and `--faculty-id` scopes. Omitting the faculty scope
+includes appointment, room and enabled CDMCS commitment reminders.
+
+For the owned fictional CDMCS profile, enable the scheduler on the serving
+launcher. It starts one worker after ownership, schema and executable
+verification. The worker runs immediately, waits the configured interval
+between passes, and retries failures while the web server continues to serve.
+It uses the same runtime database checks and PostgreSQL lease as the standalone
+processor. Its transaction budget applies only to its own work. On shutdown the
+launcher signals the worker and joins it before closing the database. An
+in-flight PostgreSQL or native call may need to finish or time out first.
+
+```powershell
+python scripts/run_cdmcs_faculty.py --profile <a3-profile> --postgres-bin <postgres-bin> serve --enable-cdmcs --engine <cdmcs-exe> --engine-sha256 <approved-digest> --backend <allocation-exe> --schedule-every-seconds 60
+```
+
+Omit `--schedule-every-seconds` to serve without the local worker. A separate
+one-shot maintenance pass can use the launcher-owned profile while it is
+offline. The profile lock rejects a second launcher while the app is serving.
+
+```powershell
+python scripts/process_waiting_lists.py --profile <a3-profile> --postgres-bin <postgres-bin> --engine <cdmcs-exe> --engine-sha256 <approved-digest> --backend <allocation-exe>
+```
+
+An explicit `--backend` selects the verified allocation executable for
+scheduled matching. The CDMCS executable retains its separate pinned digest.
+
+Configure `RESOURCE_ALLOCATION_OFFER_MINUTES` (default 30) and
+`RESOURCE_ALLOCATION_REMINDER_{PICKUP,RETURN,FINAL,OVERDUE,COMMITMENT}_MINUTES`
+(defaults 1440, 1440, 60, 1440 and 60). Both the app and processor must share the
+offer setting. The reminder ledger and Inbox event commit together. Keys are
+scoped to the commitment revision or actual equipment occurrence, timestamp and
+phase. Cancellation, extension and physical return take effect on the next scan;
+previously delivered updates remain in Inbox history. The overdue phase repeats
+while at least one unit of the occurrence remains physically outstanding.
+Recurring room reminders follow reserved occurrences, including in a series
+with dates still awaiting approval.
 
 See [queue architecture, notice, privacy and limitations](architecture/waiting-lists-design.md)
 and [current requirements](srs/UC-STU-05-requirements.md). Live verification uses

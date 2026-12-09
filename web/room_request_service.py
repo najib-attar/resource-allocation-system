@@ -10,7 +10,7 @@ from .calendar_service import CalendarError, aware, epoch, local_instant, univer
 from .group_meeting_rooms import allowed_group_rooms, current_replacement_room, group_room_members, meeting_room_features
 from .persistence.models import (FacultyRoomApprover, GroupMeeting, GroupMeetingReschedule, LoginAccount, OrganizationUnit, Resource, Role, User,
     ROOM_CATEGORIES, RoomAccess, RoomClosure, RoomEvent, RoomInvitation, RoomOrganizerCommitment,
-    RoomPolicy, RoomReservation, StudentRoomRequest)
+    RoomPolicy, RoomReservation, StudentRoomRequest, WaitingResourceHold)
 from .persistence.repository import state_row
 from .room_calendar import assert_room_publication, room_snapshot, room_usage_intervals, valid_approvers
 from .room_booking_policy import independent_categories, physical_meeting_policy
@@ -739,6 +739,9 @@ class RoomRequestService:
                 raise RoomRequestError('Select an existing room.')
             if session.scalar(select(RoomReservation.request_id).where(RoomReservation.resource_id == room_id,RoomReservation.start_at < end,RoomReservation.end_at > start).limit(1)) is not None:
                 raise RoomRequestError('Cancel conflicting confirmed student bookings before closing a room.')
+            if session.scalar(select(WaitingResourceHold.id).where(WaitingResourceHold.room_id == room_id,
+                    WaitingResourceHold.start_at < end, WaitingResourceHold.end_at > start).limit(1)) is not None:
+                raise RoomRequestError('A waiting-list offer currently holds this room during the closure interval.')
             session.add(RoomClosure(resource_id=room_id,start_at=start,end_at=end,reason=reason))
             session.flush()
             assert_room_publication(session,state.active_run_id)

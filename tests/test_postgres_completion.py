@@ -179,6 +179,10 @@ class PostgresCompletionTests(PostgresTestCase):
             "check_applied_replacement_room": (True, True),
             "check_reschedule_room_scope": (False, False),
             "protect_replacement_room_scope": (False, False),
+            "check_waiting_hold_conflict": (False, False),
+            "check_room_against_waiting_hold": (False, False),
+            "check_closure_against_waiting_hold": (False, False),
+            "check_equipment_against_waiting_hold": (False, False),
         })
         self.assertEqual({row[0]: (row[1], row[2]) for row in rows}, expected)
 

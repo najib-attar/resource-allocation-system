@@ -1,17 +1,19 @@
 """Initialize, serve or back up a separate loopback-only fictional faculty profile."""
 
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import csv
 from datetime import datetime, time, timedelta
 from hashlib import sha256
 import json
+import logging
 import os
 from pathlib import Path
 import re
 import secrets
 import subprocess
 import sys
+from threading import Event, Thread
 from time import monotonic, sleep
 from zoneinfo import ZoneInfo
 
@@ -31,6 +33,7 @@ from web.backend_executable import BackendExecutableError, file_sha256, resolve_
 from web.cdmcs_faculty_profile import (FACULTY_DATABASE, FACULTY_USER, MANIFEST, OWNER_MARKER,
     PROFILE_KIND, TERM, FacultyOwnership, profile_manifest)
 from web.cdmcs_runtime import MeetingMode, MeetingRuntime, bind_meeting_runtime
+from web.engine_gateway import EngineGateway
 from web.persistence.cdmcs_faculty_data import ACADEMIC_INPUTS, seed_faculty, verified_academic_sources
 from web.persistence.database import Database, DatabaseConfigurationError
 from web.persistence.itu_course_inputs import TERM_END, TERM_START, TIMEZONE
@@ -279,17 +282,48 @@ def faculty_app(database, ownership, settings, engine, digest, backend):
 
 
 @contextmanager
-def faculty_server(args, directory):
+def scheduled_worker(database, backend, interval, clock=None):
+    from scripts.process_waiting_lists import process
+
+    stop = Event()
+    gateway = EngineGateway(ROOT, backend_path=backend.path)
+
+    def run():
+        while not stop.is_set():
+            try:
+                process(database, gateway, clock=clock, stopping=stop.is_set)
+            except Exception as error:
+                # Avoid printing connection details or data from a failed pass.
+                if not stop.is_set():
+                    logging.getLogger(__name__).warning("Scheduled pass failed (%s); it will retry.", type(error).__name__)
+            stop.wait(interval)
+
+    worker = Thread(target=run, name="faculty-scheduled-work", daemon=False)
+    worker.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        worker.join()
+
+
+@contextmanager
+def faculty_server(args, directory, *, scheduler_clock=None):
     from werkzeug.serving import make_server
 
     if not args.enable_cdmcs or not 0 <= args.port <= 65535:
         raise ValueError("Enable CDMCS explicitly and use a valid loopback web port.")
+    interval = getattr(args, "schedule_every_seconds", None)
+    if interval is not None and (type(interval) is not int or not 1 <= interval <= 3600):
+        raise ValueError("Choose a scheduler interval between 1 and 3600 seconds.")
     engine, digest = _engine(args)
     backend = resolve_backend_executable(ROOT, str(args.backend) if args.backend else None)
     with open_profile(directory, args.postgres_bin) as (database, ownership, settings):
         app = faculty_app(database, ownership, settings, engine, digest, backend)
         with make_server("127.0.0.1", args.port, app, threaded=True) as server:
-            yield server
+            worker = scheduled_worker(database, backend, interval, scheduler_clock) if interval is not None else nullcontext()
+            with worker:
+                yield server
 
 
 def backup(directory, database, tools, name):
@@ -322,6 +356,8 @@ def main():
     serve.add_argument("--enable-cdmcs", required=True, action="store_true")
     serve.add_argument("--port", type=int, default=55547)
     serve.add_argument("--backend", type=Path)
+    serve.add_argument("--schedule-every-seconds", type=int, metavar="1..3600",
+                       help="Run reminders and offers in the owned launcher while serving (suggested: 60).")
     for command in (init, serve):
         command.add_argument("--engine", required=True, type=Path)
         command.add_argument("--engine-sha256", required=True)

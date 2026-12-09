@@ -96,7 +96,7 @@ class A2RoomCatalogTests(RoomFixture):
         with self.database.transaction(read_only=True) as session:
             policy = session.get(RoomPolicy, 302)
             self.assertEqual((policy.categories, policy.physical_meetings), ([], True))
-            self.assertEqual(session.scalar(text("SELECT version_num FROM alembic_version")), "0051k")
+            self.assertEqual(session.scalar(text("SELECT version_num FROM alembic_version")), self.head_revision)
 
     def test_legacy_broad_policy_does_not_imply_cross_context_permission(self):
         with self.database.transaction() as session:

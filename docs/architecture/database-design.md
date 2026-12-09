@@ -471,9 +471,20 @@ confirmed parents. Unique student/submission identity and fingerprints protect
 retries; queue/faculty/status indexes support fair scans. Consent version/time,
 current pre-approval, contextual queue key and durable notification milestone
 flags live here. `application_state.waiting_notice_minutes` is nullable with a
-positive-value check; NULL intentionally disables automatic assignment.
+positive-value check; NULL intentionally disables offer issuance.
 
 Existing calendar-state/faculty locks, GiST exclusions, aggregate integrity,
 event tables and notification receipts are reused. See the focused
 [waiting-list ER](waiting-list-er.svg), [Mermaid source](waiting-list-er.mmd)
 and [transaction/authority design](waiting-lists-design.md).
+
+## Waiting offers and reminders (0051l)
+
+`waiting_offer` records one offer per entry and retains its final outcome.
+`waiting_resource_hold` stores a room or one equipment unit per row. GiST
+exclusions prevent overlap between offer holds. Resource-row locks and
+cross-table triggers protect those holds from reservations and room closures.
+The academic and teaching publication gates check the same room intervals.
+`reminder_delivery` stores the delivery key committed with the Inbox event.
+The additive migration leaves existing requests, queue assignments and
+notification history in place. Downgrade is gated when A3 history exists.

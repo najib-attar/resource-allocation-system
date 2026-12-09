@@ -1,14 +1,15 @@
 """Small shared queue guards and post-commit refresh hooks, not booking rules."""
 
 import logging
-from sqlalchemy import event, select
+from sqlalchemy import delete, event, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from .calendar_service import CalendarError
 from .engine_gateway import EngineIntegrationError
 from .notification_service import publish_event
 from .persistence.database import DatabaseBusy
-from .persistence.models import WaitingListEntry, WAITING_ACTIVE, RoomEvent, EquipmentEvent
+from .persistence.models import WaitingListEntry, WAITING_ACTIVE, RoomEvent, EquipmentEvent, WaitingOffer, WaitingResourceHold
+from .persistence.repository import state_row
 
 
 def linked_entry(session, *, room=None, equipment=None):
@@ -41,11 +42,22 @@ def queue_event(session, entry, actor, message, *, student_only=False, include_p
 def close_waiting(session, actor, *, room=None, equipment=None):
     entry = linked_entry(session, room=room, equipment=equipment)
     if entry and entry.status in WAITING_ACTIVE:
+        release_offer(session, entry, 'Invalidated')
         entry.status, entry.explanation = 'Cancelled', 'Withdrawn without penalty; no active queue position remains.'
         queue_event(session, entry, actor, 'Waiting list cancelled. ' + entry.explanation)
 
 
-def refresh_after_commit(session, database, gateway, kind, faculty, strategy='best_fit', clock=None):
+def release_offer(session, entry, status):
+    offer = session.get(WaitingOffer, entry.id)
+    if offer is not None and offer.status == 'Open':
+        session.execute(delete(WaitingResourceHold).where(WaitingResourceHold.offer_id == offer.entry_id))
+        offer.status = status
+        if entry.room_request_id is not None:
+            state_row(session, True).calendar_revision += 1
+    return offer
+
+
+def refresh_after_commit(session, database, gateway, kind, faculty, strategy='best_fit', clock=None, offer_minutes=None):
     """Release must commit even if the engine is temporarily unavailable afterwards."""
     key = (kind, faculty)
     pending = session.info.setdefault('waiting_refresh', set())
@@ -56,7 +68,7 @@ def refresh_after_commit(session, database, gateway, kind, faculty, strategy='be
     def refresh(_):
         from .waiting_list_service import WaitingListService
         try:
-            WaitingListService(database, gateway, strategy, clock=clock).process(kind, faculty)
+            WaitingListService(database, gateway, strategy, clock=clock, offer_minutes=offer_minutes).process(kind, faculty)
         except (CalendarError, EngineIntegrationError, SQLAlchemyError, DatabaseBusy):
             logging.getLogger(__name__).exception('Waiting-list refresh failed after committed availability change; eligible entries remain retryable.')
 

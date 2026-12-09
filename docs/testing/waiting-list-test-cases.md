@@ -36,7 +36,7 @@ Pre-approval does not mean a room or equipment is already reserved.
 | W07 | Responsible staff pre-approve while unavailable | Preapproved; eligible contextual position; still unreserved | Both |
 | W08 | Responsible staff reject | Rejected; no active position; decision/history/notification retained | Both |
 | W09 | Availability returns before review | Stay Pending Review; availability alone cannot authorize assignment | Both |
-| W10 | Availability returns after pre-approval | Assign complete original requirements automatically; no second acceptance | Both |
+| W10 | Availability returns after pre-approval | Offer holds the complete request; only student acceptance creates a reservation | Both |
 | W11 | Two compatible eligible requests compete | Process join sequence deterministically; no duplicate reservation | Both |
 | W12 | Request first enters the eligible top three | One durable student notification; no repeated movement spam | Shared |
 | W13 | Request reaches eligible position one | One durable student notification, including after earlier cancellation | Shared |
@@ -47,18 +47,18 @@ Pre-approval does not mean a room or equipment is already reserved.
 | W18 | Cancellation races with final assignment | Serialized outcome; an already assigned request requires normal cancellation | Room/shared locking |
 | W19 | Engine fails during promotion | Roll back all new reservations/results; request remains retryable | Both |
 | W20 | Engine fails after another request is cancelled or rejected | Withdrawal/decision stays committed; positions update; failed refresh is logged | Both/shared rejection |
-| W21 | Notification persistence fails during assignment | Roll back reservation and assignment together; retry sends one assignment | Both |
-| W22 | Minimum notice has never been configured | No automatic assignment; explicit paused explanation | Shared |
-| W23 | Exactly enough notice, then one second too late | Exact boundary allowed; insufficient notice blocked | Shared |
+| W21 | Notification persistence fails during assignment | Roll back the offer and its holds; retry sends one offer | Both |
+| W22 | Minimum notice has never been configured | No offer; explicit paused explanation | Shared |
+| W23 | Exactly enough notice, then one second too late | A positive confirmation period is required; at the exact boundary no offer is issued | Shared |
 | W24 | Current notice is reduced after a larger minimum was recorded | Do not reduce the entry's recorded protection | Shared |
 | W25 | Requested start passes without assignment | Expired; no reservation or penalty; one expiry notification | Both |
-| W26 | Policy version changes or student identity is disabled | Ineligible; no automatic assignment under obsolete authority | Shared |
+| W26 | Policy version changes or student identity is disabled | Ineligible; obsolete authority cannot create an offer or reservation | Shared |
 | W27 | Faculty reviewer/custodian is replaced or disabled | Fresh Pending Review required; old staff cannot authorize assignment | Both |
 | W28 | Room policy or equipment specifications become incompatible | Ineligible; never silently relax mandatory requirements | Both |
 | W29 | Only one of two required devices becomes usable | Keep waiting until the complete quantity is available | Equipment |
 | W30 | Equipment becomes due, overdue, or has return intent only | Remains held; only verified physical return releases it | Equipment |
 | W31 | Returned equipment is damaged | Do not allocate until an explicit usable-condition repair/update | Equipment |
-| W32 | Equipment is assigned automatically | Approved/reserved physical units; handover remains a separate action | Equipment |
+| W32 | Student accepts a complete equipment offer | Approved/reserved physical units; handover remains a separate action | Equipment |
 | W33 | Adjacent intervals and equivalent UTC/Istanbul timestamps | Half-open intervals do not conflict; equivalent times share queue context | Room/shared dates |
 | W34 | Academic allocation publication releases a compatible room | Re-evaluate waiting requests using authoritative current commitments | Room |
 | W35 | Optional professor invitation | No private queue-position/consent access; normal assignment notification | Room |

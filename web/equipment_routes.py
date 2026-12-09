@@ -49,7 +49,6 @@ def create_equipment_blueprint(database_provider, gateway_provider):
 
     @blueprint.get('/')
     def index():
-        service().refresh_overdue_alerts(actor())
         return render_template('equipment_requests.html', items=service().list_for(actor()), directory=service().directory(actor()))
 
     @blueprint.route('/catalog', methods=['GET', 'POST'])

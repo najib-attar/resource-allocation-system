@@ -1126,6 +1126,46 @@ class WaitingListEntry(Base):
     explanation: Mapped[str] = mapped_column(Text, default='Awaiting responsible staff review; no resource is reserved.')
 
 
+class WaitingOffer(Base):
+    __tablename__ = 'waiting_offer'
+    __table_args__ = (
+        CheckConstraint(allowed('status', ('Open', 'Accepted', 'Declined', 'Expired', 'Invalidated')),
+                        name='ck_waiting_offer_status'),
+        CheckConstraint('created_at < deadline', name='ck_waiting_offer_deadline'),
+        Index('ix_waiting_offer_status_deadline', 'status', 'deadline'),
+    )
+    entry_id: Mapped[int] = mapped_column(ForeignKey('waiting_list_entry.id'), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    deadline: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(20))
+    resource_label: Mapped[str] = mapped_column(Text)
+
+
+class WaitingResourceHold(Base):
+    __tablename__ = 'waiting_resource_hold'
+    __table_args__ = (
+        CheckConstraint('num_nonnulls(room_id, unit_id) = 1 AND start_at < end_at',
+                        name='ck_waiting_hold_resource'),
+        ExcludeConstraint(('room_id', '='), ('period', '&&'), where='room_id IS NOT NULL',
+                          name='ex_waiting_room_hold', using='gist'),
+        ExcludeConstraint(('unit_id', '='), ('period', '&&'), where='unit_id IS NOT NULL',
+                          name='ex_waiting_unit_hold', using='gist'),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    offer_id: Mapped[int] = mapped_column(ForeignKey('waiting_offer.entry_id'), index=True)
+    room_id: Mapped[int | None] = mapped_column(ForeignKey('resource.id'))
+    unit_id: Mapped[int | None] = mapped_column(ForeignKey('equipment_unit.id'))
+    start_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    period: Mapped[object] = mapped_column(TSTZRANGE, Computed("tstzrange(start_at, end_at, '[)')", persisted=True))
+
+
+class ReminderDelivery(Base):
+    __tablename__ = 'reminder_delivery'
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    delivered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 FEEDBACK_CATEGORIES = ('problem', 'improvement', 'general')
 FEEDBACK_STATES = ('Submitted', 'Under Review', 'Resolved', 'Closed')
 FEEDBACK_PRIORITIES = ('low', 'normal', 'high', 'urgent')

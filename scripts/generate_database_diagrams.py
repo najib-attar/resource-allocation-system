@@ -27,6 +27,9 @@ PURPOSES = {
     'resource_feedback': 'Private optional room/equipment usage report, immutable reporter/booking association, current review state and retry identity.',
     'feedback_event': 'Private actor/time/status history, staff responses and idempotent actions; existing notification receipts are reused.',
     "waiting_list_entry": "Shared consent, responsible-staff preapproval, contextual FCFS identity and notification milestones; requirements and reservations remain in the original room/borrowing records.",
+    "waiting_offer": "One explicit, time-limited confirmation offer per queue entry, with its outcome retained.",
+    "waiting_resource_hold": "Exact held room or equipment unit and interval, protected against conflicting holds and reservations.",
+    "reminder_delivery": "Atomic Inbox delivery key for a reminder phase and commitment or loan occurrence.",
     "role": "Primary engine roles and preserved assigned-role labels; not authentication permissions.",
     "organization_unit": "Named university units with optional known type and parent.",
     "university_user": "University identity and profile; primary role and optional primary unit.",
@@ -212,7 +215,8 @@ def artifacts():
                 'university_user', 'student_room_request', 'room_reservation', 'notification'}], False),
             "waiting-list-er.mmd": er_source([item for item in tables if item.name in {
                 'waiting_list_entry', 'student_room_request', 'borrow_request', 'university_user',
-                'login_account', 'organization_unit','reservation_priority_override'}], True),
+                'login_account', 'organization_unit','reservation_priority_override',
+                'waiting_offer', 'waiting_resource_hold', 'resource', 'equipment_unit'}], True),
             "feedback-er.mmd": er_source([item for item in tables if item.name in {
                 'resource_feedback', 'feedback_event', 'notification', 'student_room_request',
                 'equipment_reservation', 'university_user', 'organization_unit'}], False),

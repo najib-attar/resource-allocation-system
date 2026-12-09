@@ -82,8 +82,8 @@ by hand or bypass physical-return verification.
 If the complete eligible request cannot currently be fulfilled, expand the waiting
 option in the catalog, read the policy and explicitly agree before joining.
 **Waiting Lists** shows review status and contextual estimated/eligible position.
-The current faculty custodian can pre-approve without reserving stock. A later
-safe automatic assignment reserves the full request, but never counts as pickup.
+The current faculty custodian can pre-approve without reserving stock. An Inbox offer holds the complete request until its confirmation deadline.
+Accept it to reserve the equipment, then follow the normal pickup procedure.
 The existing handover, physical return and cancellation rules still apply.
 See [waiting-list requirements](srs/UC-STU-05-requirements.md) and
 [advance-notice configuration/recovery](database-operations.md#resource-waiting-lists).

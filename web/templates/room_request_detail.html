@@ -2,7 +2,7 @@
 {% from 'components/services.html' import status %}
 {% block page_heading %}{{ item.purpose }}{% endblock %}
 {% block title %}Room Request Details{% endblock %}
-{% set waiting_active = waiting and waiting.status in ['Pending Review','Preapproved'] %}
+{% set waiting_active = waiting and waiting.status in ['Pending Review','Preapproved','Offered'] %}
 {% block service_eyebrow %}Rooms / Request details{% endblock %}
 {% block service_intro %}{{ item.roomName }} &middot; {{ item.facultyName }}{% endblock %}
 {% block service_actions %}<a class="service-button" href="{{ url_for('rooms.index') }}">All room requests</a>{% endblock %}

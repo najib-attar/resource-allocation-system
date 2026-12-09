@@ -142,8 +142,10 @@ class RecurringRoomWorkflowTests(RoomFixture):
         with self.database.transaction(read_only=True) as session:
             closure=session.scalar(select(RoomClosure.id).where(RoomClosure.resource_id==302))
         self.rooms.reopen_room(6,closure)
-        self.assertEqual(waiting.detail(entry,4)['status'],'Assigned')
+        self.assertEqual(waiting.detail(entry,4)['status'],'Offered')
         self.assertEqual(self.rooms.decide(key,7,1,True),'Needs Revision')
+        self.assertEqual(self.totals(),(0,0))
+        self.assertEqual(waiting.respond_offer(entry,4,True),'Accepted')
         self.assertEqual(self.totals(),(1,1))
 
     def test_optional_professor_checks_remaining_dates_after_first_cancellation(self):
@@ -252,7 +254,8 @@ class RecurringEquipmentWorkflowTests(EquipmentFixture):
         self.service.refresh_overdue_alerts(1);self.service.refresh_overdue_alerts(1)
         messages=[e['message'] for e in self.service.detail(1,key)['history'] if e['message'].startswith('Overdue equipment:')]
         self.assertEqual(len(messages),2)
-        self.assertTrue(any(second['end'].isoformat() in m for m in messages))
+        self.assertTrue(any(second['end'].astimezone(university_zone()).strftime('%Y-%m-%d %H:%M %Z') in m
+                            for m in messages))
 
     def test_unreturned_previous_occurrence_blocks_same_units_at_later_pickup(self):
         key=self.series(quantity=2);self.service.decide(6,key,True)
@@ -309,6 +312,7 @@ class RecurringEquipmentWorkflowTests(EquipmentFixture):
         entry=waiting.join_equipment(5,self.faculty,[{'typeId':self.type_id,'quantity':2}],START,START+timedelta(hours=2),
             'Earlier eligible queue','',POLICY_VERSION,True,uuid.uuid4().hex)
         waiting.review(entry,6,True);self.service.cancel(4,blocker)
-        self.assertEqual(waiting.detail(entry,5)['status'],'Assigned')
+        self.assertEqual(waiting.detail(entry,5)['status'],'Offered')
         with self.assertRaises(EquipmentError):self.service.decide(6,series,True)
         self.assertEqual(self.service.detail(1,series)['units'],[])
+        self.assertEqual(waiting.respond_offer(entry,5,True),'Accepted')

@@ -1,11 +1,12 @@
 """Run the browser and actual faculty launcher under one loopback network context."""
 
 import argparse
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 import subprocess
 import sys
 from threading import Thread
+import uuid
 
 from sqlalchemy import select
 
@@ -13,9 +14,44 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from scripts.run_cdmcs_faculty import faculty_server, profile_path
+from web.cdmcs_faculty_profile import profile_manifest
 from web.cdmcs_runtime import RUNTIME_EXTENSION
+from web.engine_gateway import EngineGateway
+from web.equipment_service import EquipmentService
 from web.persistence.models import (GroupMeeting, GroupMeetingCommitment, GroupMeetingConsent, GroupMeetingReschedule,
-    GroupMeetingRescheduleDecision, RoomReservation, StudentRoomRequest)
+    GroupMeetingRescheduleDecision, LoginAccount, OrganizationUnit, RoomReservation, StudentRoomRequest)
+from web.waiting_list_service import POLICY_VERSION, WaitingListService
+
+
+def prepare_waiting_offer(runtime, directory):
+    database = runtime.database
+    with database.transaction(read_only=True) as session:
+        administrator = session.scalar(select(LoginAccount.user_id).where(LoginAccount.administrator.is_(True),
+            LoginAccount.enabled.is_(True)).order_by(LoginAccount.user_id))
+        faculty = session.scalar(select(OrganizationUnit.id).where(OrganizationUnit.unit_type == 'Faculty')
+                                 .order_by(OrganizationUnit.id))
+    manifest, _ = profile_manifest(directory)
+    borrower, blocker = [row[0] for row in manifest['roster'] if row[2] == 'Student' and row[5]][:2]
+    gateway = EngineGateway(ROOT)
+    equipment = EquipmentService(database, gateway)
+    waiting = WaitingListService(database, gateway)
+    equipment.assign_custodian(administrator, faculty, administrator)
+    waiting.configure_notice(administrator, 60)
+    category = 'Fictional toolkit ' + uuid.uuid4().hex[:6]
+    kind = equipment.create_type(administrator, faculty, category, 'Fictional electronics kit', '', {}, 14,
+                                 'Collect at the faculty equipment desk.')
+    equipment.add_unit(administrator, kind, category)
+    start = datetime.now(timezone.utc).replace(second=0, microsecond=0) + timedelta(days=2)
+    due = start + timedelta(days=1)
+    items = [{'typeId': kind, 'quantity': 1}]
+    blocking = equipment.submit(blocker, faculty, items, start, due, 'Fictional availability fixture', '', uuid.uuid4().hex)
+    equipment.decide(administrator, blocking, True)
+    entry = waiting.join_equipment(borrower, faculty, items, start, due, 'A3 fictional equipment offer', '',
+                                   POLICY_VERSION, True, uuid.uuid4().hex)
+    waiting.review(entry, administrator, True)
+    equipment.cancel(blocker, blocking)
+    assert waiting.detail(entry, borrower)['status'] == 'Offered'
+    return str(entry)
 
 
 def verify_evaluation_records(database, day, replacement_date):
@@ -72,6 +108,12 @@ def main(args):
                     raise ValueError("Use a separate A2 faculty profile for A2 screenshots.")
                 script = "a2_room_catalog_browser.cjs"
                 evidence.append(str(args.a2_evidence.resolve()))
+            if args.a3_evidence:
+                if not args.profile.startswith("a3-"):
+                    raise ValueError("Use a separate A3 faculty profile for waiting-list screenshots.")
+                script = "a3_waiting_offer_browser.cjs"
+                runtime = server.app.extensions[RUNTIME_EXTENSION]
+                evidence.extend((str(args.a3_evidence.resolve()), prepare_waiting_offer(runtime, directory)))
             if args.p5_evidence:
                 evidence.extend((args.replacement_date, args.channel))
             subprocess.run(["node", str(ROOT / "tests" / script),
@@ -98,6 +140,7 @@ if __name__ == "__main__":
     evidence.add_argument("--p5-evidence", type=Path)
     evidence.add_argument("--a1-evidence", type=Path)
     evidence.add_argument("--a2-evidence", type=Path)
+    evidence.add_argument("--a3-evidence", type=Path)
     parser.add_argument("--replacement-date")
     parser.add_argument("--channel", choices=("msedge", "chrome"), default="msedge")
     parser.set_defaults(enable_cdmcs=True, port=0)
