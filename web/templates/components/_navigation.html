@@ -27,7 +27,7 @@
     <p class="app-nav-label">Your workspace</p>
     {{ nav_link('student.home', 'Home', 'home') }}
     {% if unified_meetings_enabled %}{{ nav_link('group_meetings.index', 'Meetings', 'meeting') }}{% endif %}
-    <a class="app-nav-link" href="{{ url_for('student.home') }}#my-activity">{{ icon('book', 19) }}<span>My Activity</span></a>
+    {{ nav_link('student.activity', 'My Activity', 'book') }}
     <a class="app-nav-link" href="{{ url_for('calendar.index') }}" aria-label="University Calendar"{% if request.endpoint and request.endpoint.startswith('calendar.') %} aria-current="page"{% endif %}>{{ icon('calendar', 19) }}<span class="student-calendar-label">University Calendar</span><span class="student-calendar-short" aria-hidden="true">Calendar</span></a>
     {{ nav_link('notifications.index', 'Inbox', 'meeting', 'notifications.') }}
     {% elif g.principal.role == 'Instructor' and not g.principal.administrator %}

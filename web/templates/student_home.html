@@ -1,81 +1,79 @@
 {% extends 'base.html' %}
-{% from 'components/ui.html' import icon %}
+{% from 'components/_student_activity_cards.html' import activity_cards %}
 {% block title %}Student Home | Resource Allocation System{% endblock %}
 {% block page_heading %}Student Home{% endblock %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='campus-home.css') }}">{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='campus-home.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='campus-services.css') }}">
+{% endblock %}
 {% block content %}
-<div class="student-home">
-    <section class="student-welcome" aria-labelledby="welcome-heading">
-        <p class="student-eyebrow">Student workspace / Overview</p>
-        {% if campus_shell %}<h1 id="welcome-heading">Your campus, in order.</h1>{% else %}<h2 id="welcome-heading">Your campus, in order.</h2>{% endif %}
-        <p>Start a service, follow a request, or see what's coming up.</p>
-        <div class="student-welcome-meta"><span>Welcome, {{ home.profile.name|person_name }}.</span><time datetime="{{ home.now.date().isoformat() }}">{{ home.now.strftime('%A, %d %B %Y') }}</time></div>
-    </section>
-    <div class="student-home-columns">
-        <section aria-labelledby="services-heading">
-            <div class="student-section-heading"><h2 id="services-heading">What would you like to do?</h2><span>Student services</span></div>
-            <article class="student-service student-service-appointments">
-                <div class="student-service-copy"><p class="student-eyebrow">{{ 'Meetings' if unified_meetings_enabled else 'Meetings & appointments' }}</p><h3>Make time to meet.</h3><p>{{ 'Plan an appointment or group meeting, manage invitations and follow approvals.' if unified_meetings_enabled else 'Request a meeting with professors, manage invitations and follow approvals.' }}</p><a href="{{ url_for('group_meetings.index' if unified_meetings_enabled else 'appointments.index') }}">{{ 'Open Meetings' if unified_meetings_enabled else 'Open Appointments' }} {{ icon('arrow', 15) }}</a></div>
-                <svg class="student-service-art" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="16" y="27" width="83" height="72" rx="8"/><path d="M16 43h83M38 18v18M75 18v18"/><rect x="29" y="57" width="14" height="11" rx="2"/><rect x="49" y="57" width="14" height="11" rx="2"/><rect x="69" y="57" width="14" height="11" rx="2"/><path d="m60 83 8 7 16-19"/></svg>
-            </article>
-            <div class="student-service-pair">
-                <article class="student-service student-service-rooms"><span class="student-service-icon">{{ icon('room', 21) }}</span><h3>Rooms &amp; spaces</h3><p>Find a suitable university room and manage your reservations.</p><a href="{{ url_for('rooms.index') }}">Explore rooms {{ icon('arrow', 15) }}</a></article>
-                <article class="student-service student-service-equipment"><span class="student-service-icon">{{ icon('equipment', 21) }}</span><h3>Equipment borrowing</h3><p>Browse items, request loans and check your return dates.</p><a href="{{ url_for('equipment.index') }}">Explore equipment {{ icon('arrow', 15) }}</a></article>
-            </div>
-            <div class="student-more-services">
-                {% if group_meetings_enabled and not unified_meetings_enabled %}<a href="{{ url_for('group_meetings.index') }}"><strong>Group meetings</strong>{{ icon('arrow', 17) }}<span>Choose participants and review a proposed time.</span></a>{% endif %}
-                <a href="{{ url_for('waiting.index') }}"><strong>Waiting lists</strong>{{ icon('arrow', 17) }}<span>Follow requests when a resource isn't available.</span></a>
-                <a href="{{ url_for('feedback.index') }}"><strong>Feedback &amp; issues</strong>{{ icon('arrow', 17) }}<span>Report a problem with a resource you've used.</span></a>
-            </div>
-            <a class="student-schedule-link" href="{{ url_for('appointments.new') }}">{{ icon('plus', 16) }} Schedule an appointment</a>
-        </section>
-        <div class="student-home-secondary">
-            <section id="my-activity" class="student-activity" aria-labelledby="activity-heading" tabindex="-1">
-                <div class="student-section-heading"><h2 id="activity-heading">Things in motion</h2><span>Your activity</span></div>
-                {# Existing snapshot has current cards, not update timestamps or a complete cross-service feed. #}
-                {% set activity = namespace(items=[]) %}
-                {% for group, kind, symbol in [(home.pending, 'Appointment request', 'meeting'), (home.bookings, 'My confirmed booking', 'meeting'), (home.invitations, 'Optional invitation', 'users'), (home.roomCards, 'Room request', 'room')] %}
-                    {% for item in group %}{% set activity.items = activity.items + [dict(item, kind=kind, symbol=symbol)] %}{% endfor %}
-                {% endfor %}
-                <div class="student-activity-list">
-                    {% for item in (activity.items|sort(attribute='start'))[:5] %}
-                    <article class="student-activity-row">
-                        <span class="student-activity-icon{% if item.symbol == 'room' %} student-activity-icon-room{% endif %}">{{ icon(item.symbol, 17) }}</span>
-                        <div><h3><a href="{{ url_for('rooms.detail', request_id=item.id) if item.symbol == 'room' else url_for('appointments.detail', appointment_id=item.id) }}">{{ item.purpose }}</a></h3>
-                            <p class="student-activity-meta">{{ item.kind }} &middot; <time datetime="{{ item.start.isoformat() }}">{{ item.start.strftime('%d %b %Y, %H:%M') }}</time></p>
-                            <span class="student-request-status{% if item.status == 'Confirmed' and item.kind != 'Optional invitation' %} is-confirmed{% endif %}">{{ item.status }}{% if item.kind == 'Optional invitation' %} &middot; Attendance optional{% endif %}</span>
-                            {% if item.expired %}<p class="student-activity-meta">Requested time has passed.</p>{% endif %}
-                        </div>
-                    </article>
-                    {% else %}<div class="student-empty">{{ icon('check', 24) }}<h3>A fresh start.</h3><p>No current appointment or room requests. Choose a service to get started.</p></div>{% endfor %}
-                </div>
-                <p class="student-caption">Current appointment and room requests, ordered by scheduled time. Open a service for its full history.</p>
-                <p class="student-caption">Pending requests do not reserve time. Optional invitations are separate from your bookings.</p>
-                {% if home.nextMeeting %}<a class="student-inline-link" href="{{ url_for('appointments.detail', appointment_id=home.nextMeeting.id) }}">{{ 'Open optional meeting invitation' if not home.nextMeeting.organizedByMe else 'Open meeting details' }} {{ icon('arrow', 15) }}</a>{% endif %}
-            </section>
-            <section class="student-planning" aria-labelledby="preview-heading">
-                <div class="student-section-heading"><h2 id="preview-heading">Your week</h2><span>Calendar preview</span></div>
-                <div class="student-week-preview">
-                    <p class="student-week-range">{{ home.weekStart.strftime('%d %b') }} &ndash; {{ home.weekEnd.strftime('%d %b %Y') }} <span>{{ home.zone }}</span></p>
-                    <div class="student-week-days" aria-label="Weekdays in the selected week">
-                        {% for day in home.schedule.days %}<a href="{{ url_for('calendar.index', view='day', date=day.date.isoformat()) }}"{% if day.date == home.schedule.today %} class="is-today" aria-current="date"{% endif %} aria-label="{{ day.date.strftime('%A, %d %B') }}, {{ day.entries|length }} entries"><span>{{ day.date.strftime('%a') }}</span><strong>{{ day.date.strftime('%d') }}</strong><span class="student-day-marker{% if day.entries %} has-entries{% endif %}" aria-hidden="true"></span></a>{% endfor %}
-                    </div>
-                    {% set preview = namespace(events=[]) %}
-                    {% for day in home.schedule.days %}{% for event in day.entries %}{% if event not in preview.events %}{% set preview.events = preview.events + [event] %}{% endif %}{% endfor %}{% endfor %}
-                    {% for event in home.schedule.weekend %}{% if event not in preview.events %}{% set preview.events = preview.events + [event] %}{% endif %}{% endfor %}
-                    <div class="student-week-events">
-                        {% for event in (preview.events|sort(attribute='start'))[:3] %}<article class="student-week-event"><p><time datetime="{{ event.start.isoformat() }}">{{ event.start.strftime('%a %d %b, %H:%M') }}</time> &ndash; {{ event.end.strftime('%H:%M') }}{% if event.start.date() != event.end.date() %} (ends {{ event.end.strftime('%d %b') }}){% endif %}</p>
-                            {% if event.appointmentId %}<a href="{{ url_for('appointments.detail', appointment_id=event.appointmentId) }}">{{ event.title }}</a>{% elif event.roomRequestId %}<a href="{{ url_for('rooms.detail', request_id=event.roomRequestId) }}">{{ event.title }}</a>{% else %}<strong>{{ event.title }}</strong>{% endif %}<span>{{ event.kind }}{% if event.kind == 'Optional invitation' %} &middot; Attendance optional{% endif %}</span></article>
-                        {% else %}<p class="student-calendar-empty">No dated entries for this week.</p>{% endfor %}
-                    </div>
-                    <a class="student-inline-link" href="{{ url_for('calendar.index', view='week', date=home.weekStart.isoformat()) }}">View week {{ icon('arrow', 15) }}</a>
-                </div>
-                <p class="student-caption">Your own dated commitments. Equipment reminders appear in the <a href="{{ url_for('calendar.index') }}">University Calendar</a>; they do not reserve time.</p>
-                <a class="student-inline-link" href="{{ url_for('courses.mine', date=home.weekStart) }}">My Courses {{ icon('arrow', 15) }}</a>
-                <a class="student-inline-link" href="{{ url_for('appointments.calendar', month=home.schedule.month, week=home.weekStart.isoformat()) }}">My schedule &amp; personal blocks {{ icon('arrow', 15) }}</a>
-                {% if home.calendarUnresolved %}<p class="student-calendar-warning" role="status">{{ icon('info', 18) }} Some university commitments need an academic-period binding. Open your schedule for details; empty cells are not proof of availability.</p>{% endif %}
-            </section>
-        </div>
+<div class="student-home student-dashboard">
+  <header class="student-welcome student-dashboard-header">
+    <div>
+      <p class="student-eyebrow"><time datetime="{{ home.today.isoformat() }}">{{ home.now.strftime('%A, %d %B %Y') }}</time></p>
+      <h1>Welcome, {{ home.profile.name|person_name }}</h1>
     </div>
+    <a class="button-secondary" href="{{ url_for('appointments.new') }}">Schedule an appointment</a>
+  </header>
+
+  <nav class="student-dashboard-metrics" aria-label="Activity summary">
+    {% for key, label, filter in [('actions', 'Requires attention', 'action'), ('upcoming', 'Upcoming', 'upcoming'), ('pending', 'Pending', 'pending')] %}
+    <a href="{{ url_for('student.activity', status=filter) }}"><span>{{ label }}</span><strong>{{ home.summary[key] }}</strong></a>
+    {% endfor %}
+  </nav>
+
+  <div class="student-dashboard-grid">
+    <div class="student-dashboard-column">
+      <section class="panel" aria-labelledby="attention-heading">
+        <div class="student-section-heading"><h2 id="attention-heading">Requires your attention</h2>
+          {% if home.summary.actions > home.actions|length %}<a class="student-inline-link" href="{{ url_for('student.activity', status='action') }}">View all actions</a>{% endif %}
+        </div>
+        {{ activity_cards(home.actions, 'Nothing needs your attention right now.') }}
+      </section>
+      <section class="panel" aria-labelledby="schedule-heading">
+        <div class="student-section-heading"><h2 id="schedule-heading">Today's schedule</h2>
+          <a class="student-inline-link" href="{{ url_for('calendar.index', view='day', date=home.today.isoformat()) }}">Open calendar</a>
+        </div>
+        {% for warning in home.warnings %}<p class="student-calendar-warning" role="status">{{ warning }}</p>{% endfor %}
+        <ol class="student-agenda" aria-label="Today's dated entries">
+        {% for event in home.todayEvents %}
+          <li>
+            <p class="student-agenda-time"><time datetime="{{ event.start.isoformat() }}">{{ event.start.strftime('%H:%M' if event.start.date() == home.today else '%d %b %H:%M') }}</time>
+              {% if event.end %}– <time datetime="{{ event.end.isoformat() }}">{{ event.end.strftime('%H:%M' if event.end.date() == home.today else '%d %b %H:%M') }}</time>{% endif %}
+            </p>
+            <div><a href="{{ event.url }}">{{ event.title }}</a>
+              <p>{% if event.reminder %}Equipment deadline{% elif event.busy %}Commitment{% elif event.category == 'room' %}Room participation{% else %}Optional attendance{% endif %}{% if event.location %} · {{ event.location }}{% endif %}</p>
+            </div>
+          </li>
+        {% else %}<li class="student-calendar-empty">No dated entries today.</li>{% endfor %}
+        </ol>
+        {% if home.todayCount > home.todayEvents|length %}<p class="student-caption">Showing the first {{ home.todayEvents|length }} of {{ home.todayCount }} entries.</p>{% endif %}
+        <p class="student-caption">{{ home.zone }} · Equipment deadlines and optional attendance do not block your time.</p>
+      </section>
+    </div>
+    <div class="student-dashboard-column">
+      <section class="panel" aria-labelledby="upcoming-heading">
+        <div class="student-section-heading"><h2 id="upcoming-heading">Upcoming commitments</h2><a class="student-inline-link" href="{{ url_for('student.activity') }}">My Activity</a></div>
+        {{ activity_cards(home.upcoming, 'No upcoming commitments.') }}
+      </section>
+      <section class="panel" aria-labelledby="pending-heading">
+        <div class="student-section-heading"><h2 id="pending-heading">Pending requests</h2><a class="student-inline-link" href="{{ url_for('student.activity', status='pending') }}">View requests</a></div>
+        {{ activity_cards(home.pending, 'No pending requests.') }}
+      </section>
+    </div>
+  </div>
+
+  <section aria-labelledby="services-heading" class="panel student-dashboard-services">
+    <div class="student-section-heading"><h2 id="services-heading">Student services</h2></div>
+    <div class="service-actions">
+      <a class="button-secondary" href="{{ url_for('group_meetings.index' if unified_meetings_enabled else 'appointments.index') }}">{{ 'Meetings' if unified_meetings_enabled else 'Appointments' }}</a>
+      {% if group_meetings_enabled and not unified_meetings_enabled %}<a class="button-secondary" href="{{ url_for('group_meetings.index') }}">Group meetings</a>{% endif %}
+      <a class="button-secondary" href="{{ url_for('rooms.index') }}">Rooms</a>
+      <a class="button-secondary" href="{{ url_for('equipment.index') }}">Equipment</a>
+      <a class="button-secondary" href="{{ url_for('waiting.index') }}">Waiting Lists</a>
+      <a class="button-secondary" href="{{ url_for('courses.mine', date=home.today) }}">My Courses</a>
+      <a class="button-secondary" href="{{ url_for('feedback.index') }}">Report a resource issue</a>
+    </div>
+  </section>
 </div>
 {% endblock %}

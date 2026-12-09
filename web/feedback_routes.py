@@ -12,6 +12,9 @@ def create_feedback_blueprint(database_provider):
     def service():
         return FeedbackService(database_provider())
 
+    def student_portal():
+        return g.principal.role == 'Student' and not g.principal.administrator
+
     @blueprint.after_request
     def private_response(response):
         response.headers['Cache-Control'] = 'private, no-store'
@@ -37,6 +40,8 @@ def create_feedback_blueprint(database_provider):
     @blueprint.get('/')
     def index():
         current, actor = service(), g.principal.user_id
+        if student_portal():
+            return render_template('student_resource_reports.html', reports=current.receipts(actor))
         managed = current.can_manage(actor)
         scope = request.args.get('scope', 'managed' if managed else 'mine')
         filters = {key:request.args.get(key, '') for key in ('status','category','kind','resource')}
@@ -58,6 +63,9 @@ def create_feedback_blueprint(database_provider):
 
     @blueprint.get('/<int:report_id>')
     def detail(report_id):
+        if student_portal():
+            return render_template('student_resource_reports.html',
+                receipt=service().receipt(report_id, g.principal.user_id))
         return render_template('feedback_detail.html', item=service().detail(report_id, g.principal.user_id),
             action_key=uuid.uuid4().hex, states=FEEDBACK_STATES, priorities=FEEDBACK_PRIORITIES), 200, {'Cache-Control':'private, no-store'}
 

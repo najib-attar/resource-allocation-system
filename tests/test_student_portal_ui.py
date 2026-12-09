@@ -74,13 +74,11 @@ class Document(HTMLParser):
 class StudentPortalTemplateTests(TestCase):
     def setUp(self):
         self.now = datetime(2030, 1, 7, 9, tzinfo=ZoneInfo('Europe/Istanbul'))
-        days = [{'date': (self.now + timedelta(days=n)).date(), 'entries': [], 'outsideMonth': False} for n in range(5)]
         self.home = {
             'profile': {'name': 'Fictional Student'}, 'now': self.now, 'zone': 'Europe/Istanbul',
-            'weekStart': days[0]['date'], 'weekEnd': days[0]['date'] + timedelta(days=6),
-            'pending': [], 'bookings': [], 'invitations': [], 'roomCards': [], 'nextMeeting': None,
-            'calendarUnresolved': False,
-            'schedule': {'days': days, 'today': days[0]['date'], 'weekend': [], 'month': '2030-01'},
+            'today': self.now.date(), 'todayEvents': [], 'todayCount': 0, 'warnings': [],
+            'actions': [], 'upcoming': [], 'pending': [],
+            'summary': {'actions': 0, 'upcoming': 0, 'pending': 0},
         }
         self.settings = mock.patch.dict(web_app.app.config, {'SECRET_KEY': 'isolated-template-test-key-not-for-production'})
         self.settings.start()
@@ -94,17 +92,16 @@ class StudentPortalTemplateTests(TestCase):
 
     def appointment(self, key, purpose, status, hour=10):
         start = self.now.replace(hour=hour)
-        return {'id': key, 'purpose': purpose, 'status': status, 'start': start, 'end': start + timedelta(hours=1),
-                'expired': False, 'organizedByMe': True, 'inProgress': False, 'professors': ['Fictional Professor'],
-                'organizerName': 'Fictional Student'}
+        return {'id': key, 'title': purpose, 'kind': 'appointment', 'status': status,
+                'start': start, 'end': start + timedelta(hours=1), 'action': None,
+                'endpoint': 'appointments.detail', 'params': {'appointment_id': key}}
 
     def test_primary_navigation_has_four_cross_service_destinations(self):
         _, page = self.render()
         links = page.find('nav', **{'aria-label': 'Main navigation'})[0].find('a')
-        self.assertEqual([a.attrs['href'] for a in links], ['/student/', '/student/#my-activity', '/calendar/', '/notifications/'])
+        self.assertEqual([a.attrs['href'] for a in links], ['/student/', '/student/activity', '/calendar/', '/notifications/'])
         self.assertEqual([a.attrs.get('aria-label', a.text) for a in links], ['Home', 'My Activity', 'University Calendar', 'Inbox'])
         self.assertEqual(links[0].attrs.get('aria-current'), 'page')
-        self.assertEqual(len(page.find('section', id='my-activity')), 1)
 
     def test_five_service_hubs_link_to_existing_routes(self):
         _, page = self.render()
@@ -117,8 +114,8 @@ class StudentPortalTemplateTests(TestCase):
 
     def test_empty_dashboard_is_honest_and_has_no_mock_search_or_filters(self):
         source, page = self.render()
-        self.assertIn('No current appointment or room requests.', page.text)
-        self.assertIn('No dated entries for this week.', page.text)
+        self.assertIn('Nothing needs your attention right now.', page.text)
+        self.assertIn('No dated entries today.', page.text)
         self.assertFalse(page.find('input', type='search'))
         self.assertFalse(page.find('form', role='search'))
         for node in page.find():
@@ -127,50 +124,39 @@ class StudentPortalTemplateTests(TestCase):
         for fictional_prototype_text in ['2 of 3 approvals', 'Seminar room reservation', 'Lab equipment borrowing', 'Project discussion with professors']:
             self.assertNotIn(fictional_prototype_text, source)
 
-    def test_statuses_keep_pending_optional_and_partial_reservations_distinct(self):
+    def test_dashboard_renders_actions_and_domain_statuses(self):
+        self.home['actions'] = [dict(self.appointment(13, 'Fictional invitation', 'Confirmed'),
+            action='Respond to invitation', note='Optional invitation')]
+        self.home['upcoming'] = [dict(self.appointment(14, 'Fictional recurring room', 'Confirmed'), kind='room',
+            series='Partially Confirmed', endpoint='rooms.detail', params={'request_id':14})]
         self.home['pending'] = [self.appointment(11, 'Fictional pending request', 'Pending Approval')]
-        self.home['bookings'] = [self.appointment(12, 'Fictional confirmed meeting', 'Confirmed', 11)]
-        self.home['invitations'] = [self.appointment(13, 'Fictional optional invitation', 'Confirmed', 12)]
-        self.home['roomCards'] = [self.appointment(14, 'Fictional recurring room', 'Partially Confirmed', 13)]
         _, page = self.render()
-        activity = page.find('section', id='my-activity')[0]
-        articles = activity.find('article')
-        self.assertEqual(len(articles), 4)
-        self.assertIn('Pending Approval', articles[0].text)
-        self.assertIn('My confirmed booking', articles[1].text)
-        self.assertIn('Optional invitation', articles[2].text)
-        self.assertIn('Attendance optional', articles[2].text)
-        self.assertIn('Partially Confirmed', articles[3].text)
-        self.assertEqual(articles[3].find('a')[0].attrs['href'], '/rooms/14')
-        self.assertIn('Pending requests do not reserve time.', activity.text)
+        self.assertIn('Respond to invitation', page.text)
+        self.assertIn('Optional invitation', page.text)
+        self.assertIn('Pending Approval', page.text)
+        self.assertIn('Partially Confirmed', page.text)
+        self.assertIn('/rooms/14', [a.attrs['href'] for a in page.find('a')])
 
-    def test_calendar_uses_supplied_entries_once_and_includes_weekend(self):
-        optional = {'title': 'Fictional invitation entry', 'kind': 'Optional invitation', 'appointmentId': 21,
-                    'start': self.now.replace(hour=10), 'end': self.now.replace(hour=11)}
-        weekend = {'title': 'Fictional weekend room', 'kind': 'Room booking', 'appointmentId': None, 'roomRequestId': 22,
-                   'start': self.now + timedelta(days=5), 'end': self.now + timedelta(days=5, hours=1)}
-        self.home['schedule']['days'][0]['entries'] = [optional]
-        self.home['schedule']['days'][1]['entries'] = [optional]
-        self.home['schedule']['weekend'] = [weekend]
+    def test_today_uses_dated_entries_and_distinguishes_optional_attendance(self):
+        start = self.now.replace(hour=10)
+        self.home['todayEvents'] = [
+            {'title':'Optional appointment', 'start':start, 'end':start + timedelta(hours=1), 'url':'/appointments/21',
+             'busy':False, 'reminder':False, 'category':'appointment'},
+            {'title':'Equipment collection', 'start':start + timedelta(hours=2), 'end':None, 'url':'/equipment/22',
+             'busy':False, 'reminder':True, 'category':'equipment'},
+        ]
+        self.home['todayCount'] = 2
         _, page = self.render()
-        planning = page.find('section', **{'aria-labelledby': 'preview-heading'})[0]
-        self.assertEqual(planning.text.count('Fictional invitation entry'), 1)
-        self.assertIn('Optional invitation', planning.text)
-        self.assertIn('Attendance optional', planning.text)
-        self.assertIn('Fictional weekend room', planning.text)
-        links = [a.attrs['href'] for a in planning.find('a')]
-        self.assertIn('/appointments/21', links)
-        self.assertIn('/rooms/22', links)
-        self.assertIn('/calendar/?view=week&date=2030-01-07', links)
-        self.assertIn('Equipment reminders appear in the University Calendar', planning.text)
-        self.assertIn('they do not reserve time.', planning.text)
-        self.assertNotIn('No dated entries', planning.text)
+        schedule = page.find('section', **{'aria-labelledby': 'schedule-heading'})[0]
+        self.assertEqual(schedule.text.count('Optional appointment'), 1)
+        self.assertIn('Optional attendance', schedule.text)
+        self.assertIn('Equipment deadline', schedule.text)
+        self.assertIn('/calendar/?view=day&date=2030-01-07', [a.attrs['href'] for a in schedule.find('a')])
 
     def test_unresolved_dates_remain_a_visible_warning(self):
-        self.home['calendarUnresolved'] = True
+        self.home['warnings'] = ['Some university commitments have unresolved academic dates.']
         _, page = self.render()
-        warnings = page.find('p', role='status')
-        self.assertTrue(any('empty cells are not proof of availability' in node.text for node in warnings))
+        self.assertTrue(any('unresolved academic dates' in node.text for node in page.find('p', role='status')))
 
     def test_untrusted_names_and_titles_are_escaped(self):
         self.home['profile']['name'] = '<script>profile()</script>'
@@ -206,7 +192,7 @@ class StudentPortalTemplateTests(TestCase):
                 self.assertNotIn('/static/campus-home.css', sheets)
                 navigation = page.find('nav', **{'aria-label': 'Main navigation'})[0]
                 self.assertIn('/administration/' if administrator else '/professor/' if role == 'Instructor' else '/appointments/', [a.attrs['href'] for a in navigation.find('a')])
-                self.assertNotIn('/student/#my-activity', [a.attrs['href'] for a in navigation.find('a')])
+                self.assertNotIn('/student/activity', [a.attrs['href'] for a in navigation.find('a')])
                 if role == 'Instructor':
                     self.assertIn('/professor/', [a.attrs['href'] for a in navigation.find('a')])
                 if administrator:

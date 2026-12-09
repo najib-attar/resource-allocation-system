@@ -303,12 +303,20 @@ class FeedbackRoomTests(RoomFixture):
             response=student.post(path,data={'resourceId':'302','category':'problem','description':'<script>private</script>','submission_key':submission})
             self.assertEqual(response.status_code,302);detail=response.location
             self.assertIn(b'&lt;script&gt;',student.get(detail).data)
+            self.assertIn(b'Your report was sent to the responsible staff.',student.get(detail).data)
             self.assertEqual(other.get(detail).status_code,403)
             page=staff.get(detail);self.assertEqual(page.status_code,200)
             action=re.search(r'name="action_key" value="([^"]+)"',page.text).group(1)
             self.assertEqual(staff.client.post(detail+'/update',data={}).status_code,400)
             self.assertEqual(staff.post(detail+'/update',data={'action':'review','revision':'1','status':'Under Review','priority':'urgent','response':'Inspection started','action_key':action}).status_code,302)
-            self.assertIn('Private resource report',student.get('/notifications/feed').json['html'])
+            inbox=student.get('/notifications/feed').json['html']
+            self.assertIn('Private resource report',inbox)
+            student_receipt=student.get(detail).data
+            for private in ('Under Review','urgent priority','Inspection started'):
+                self.assertNotIn(private.encode(),student_receipt)
+                self.assertNotIn(private,inbox)
+                self.assertNotIn(private.encode(),student.get('/feedback/?scope=managed').data)
+            self.assertIn(b'Inspection started',staff.get(detail).data)
             self.assertEqual(student.get('/feedback/?scope=mine').status_code,200)
             self.assertEqual(staff.get('/feedback/?scope=managed&status=Under+Review').status_code,200)
 

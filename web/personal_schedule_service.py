@@ -59,7 +59,7 @@ def group_meeting_entries(session, actor, start, end):
         yield {"id": meeting.id, "title": meeting.purpose, "start": meeting.start_at, "end": meeting.end_at,
                "status": meeting.status, "revision": meeting.revision, "decision": participant.decision,
                "required": required, "busy": required and meeting.status == "Confirmed" and commitment_id is not None,
-               "scopedRoomId": meeting.room_request_id if scoped_room else None,
+               "scopedRoomId": meeting.room_request_id if scoped_room else None, "roomRequestId": meeting.room_request_id,
                "location": "Online" if meeting.location_mode == "online" else " - ".join(filter(None, (room, building)))}
 
 

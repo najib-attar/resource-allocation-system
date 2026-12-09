@@ -150,7 +150,7 @@ exit $LASTEXITCODE
         result = subprocess.run([sys.executable, "-m", "flask", "--app", "web.app", "routes"],
             cwd=ROOT, env=environment, capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
-        for endpoint in ("student.home", "appointments.index", "rooms.index", "equipment.index",
+        for endpoint in ("student.home", "student.activity", "appointments.index", "rooms.index", "equipment.index",
                          "equipment.catalog", "equipment.custodians", "notifications.feed", "allocation_summary"):
             with self.subTest(endpoint=endpoint):
                 self.assertIn(endpoint, result.stdout)

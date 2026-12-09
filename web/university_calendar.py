@@ -127,7 +127,7 @@ class UniversityCalendarService:
             result.append({'label': f'{hour:02d}:00', 'cells': cells})
         return result
 
-    def _read(self, session, actor, selected, categories, scope):
+    def _read(self, session, actor, selected, categories, scope, *, dashboard=False):
         events, warnings = [], set()
         scoped_rooms = set()
         start, end, now = selected['start'], selected['end'], selected['now']
@@ -172,8 +172,8 @@ class UniversityCalendarService:
                     state='rejected' if row.status != 'Cancelled' and not mandatory and invited[row.id] == 'Declined' else None)
             for entry in group_meeting_entries(session, actor, start, end):
                 status, decision = entry['status'], entry['decision']
-                if entry['busy'] and entry['scopedRoomId']:
-                    scoped_rooms.add(entry['scopedRoomId'])
+                if entry['status'] == 'Confirmed' and entry['roomRequestId']:
+                    scoped_rooms.add(entry['roomRequestId'])
                 if entry['required']:
                     note, state = f'Required participant. Your decision for revision {entry["revision"]} is {decision.lower()}.', None
                 else:
@@ -199,7 +199,7 @@ class UniversityCalendarService:
                 .where(RoomInvitation.user_id == actor)).all())
             for row, room in room_rows:
                 own = row.organizer_id == actor
-                if own and row.id in scoped_rooms:
+                if row.id in scoped_rooms:
                     continue
                 periods=series.get(row.id,[None])
                 for occurrence in periods:
@@ -214,7 +214,7 @@ class UniversityCalendarService:
                             ('Organizer booking.' if own else 'Assigned review or optional invitation; not a personal reservation.'),
                         state='rejected' if status!='Cancelled' and not own and invitations.get(row.id)=='Declined' else None)
         if 'equipment' in categories:
-            self._equipment(session, actor, start, end, scope, now, add)
+            self._equipment(session, actor, start, end, scope, now, add, deadlines_only=dashboard)
         if 'personal' in categories:
             for row in session.scalars(select(CalendarBlock).where(CalendarBlock.user_id == actor,
                     CalendarBlock.start_at < end, CalendarBlock.end_at > start)):
@@ -270,7 +270,7 @@ class UniversityCalendarService:
                 '/calendar/academic/'+str(key)+'?date='+a.astimezone(university_zone()).date().isoformat() if request else '/appointments/calendar',
                 busy=not published, note=note, location='; '.join(sorted(group['rooms'])))
 
-    def _equipment(self, session, actor, start, end, scope, now, add):
+    def _equipment(self, session, actor, start, end, scope, now, add, *, deadlines_only=False):
         physical = select(BorrowItem.request_id).join(EquipmentReservation, EquipmentReservation.item_id == BorrowItem.id).where(or_(
             and_(EquipmentReservation.handed_at >= start, EquipmentReservation.handed_at < end),
             and_(EquipmentReservation.returned_at >= start, EquipmentReservation.returned_at < end)))
@@ -301,10 +301,20 @@ class UniversityCalendarService:
                     else 'Pending Approval') if occurrence else row.status
                 suffix=':occurrence:'+str(occurrence.id) if occurrence else ''
                 target=path+('#occurrence-'+str(occurrence.id) if occurrence else '')
+                if deadlines_only:
+                    if any(not r.released and r.handed_at is None and r.due_at > now for r in own):
+                        add('pickup:'+str(row.id)+suffix, 'equipment', 'Scheduled pickup: '+row.purpose,
+                            a, None, status, target, note=note, state='confirmed')
+                    for deadline in sorted({r.due_at for r in held}):
+                        add('due:'+str(row.id)+suffix+':'+deadline.isoformat(), 'equipment', 'Return due: '+row.purpose,
+                            deadline, None, status, target, note=note, state='overdue' if deadline <= now else 'confirmed')
+                    continue
                 add('pickup:'+str(row.id)+suffix,'equipment','Scheduled pickup: '+row.purpose,a,None,status,target,note=note,
                     state='completed' if any(r.handed_at for r in own) else None)
                 add('due:'+str(row.id)+suffix,'equipment','Return due: '+row.purpose,b,None,status,target,note=note,
                     state='overdue' if any(r.due_at<now for r in held) else None)
+            if deadlines_only:
+                continue
             for booking, asset in values:
                 if booking.handed_at is not None:
                     add('handover:'+str(booking.id), 'equipment', 'Collected: '+asset, booking.handed_at, None,

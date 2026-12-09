@@ -1,0 +1,31 @@
+{% extends 'service_base.html' %}
+{% from 'components/ui.html' import icon %}
+{% block page_heading %}{{ 'Report submitted' if receipt else 'Resource issue reports' }}{% endblock %}
+{% block service_intro %}Report a problem from a room reservation or equipment loan you used.{% endblock %}
+{% block service_content %}
+{% if receipt %}
+<section class="panel">
+  <h2>Your report about {{ receipt.resource }}</h2>
+  <p role="status">Your report was sent to the responsible staff.</p>
+  <p>{{ receipt.category|capitalize }} · {{ receipt.created|university_time }}</p>
+  <p class="feedback-text">{{ receipt.description }}</p>
+  <div class="service-actions">
+    <a class="button-secondary" href="{{ url_for('rooms.detail' if receipt.kind == 'room' else 'equipment.detail', request_id=receipt.bookingId) }}">Related reservation or loan</a>
+    <a class="button-secondary" href="{{ url_for('feedback.index') }}">My submitted reports</a>
+  </div>
+</section>
+{% else %}
+<section class="panel">
+  <h2>Report a problem</h2>
+  <p>Open an eligible booking, then select Report issue / Give feedback.</p>
+  <div class="service-actions"><a class="button-secondary" href="{{ url_for('student.activity', kind='room') }}">Find a room reservation</a><a class="button-secondary" href="{{ url_for('student.activity', kind='equipment') }}">Find an equipment loan</a></div>
+</section>
+<section class="panel">
+  <h2>My submitted reports</h2>
+  <div class="service-list">
+    {% for report in reports %}<article class="service-row"><span class="service-row-icon">{{ icon('info',18) }}</span><div><h3><a href="{{ url_for('feedback.detail', report_id=report.id) }}">{{ report.resource }}</a></h3><p>{{ report.category|capitalize }} · {{ report.created|university_time }}</p></div></article>
+    {% else %}<p class="service-empty">No reports submitted.</p>{% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

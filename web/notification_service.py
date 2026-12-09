@@ -151,11 +151,16 @@ def _visible(actor, pilot_enabled=False):
         EquipmentEvent, EquipmentEvent.id == Notification.equipment_event_id).join(
         BorrowRequest, BorrowRequest.id == EquipmentEvent.request_id).outerjoin(
         WaitingListEntry, WaitingListEntry.borrow_request_id == BorrowRequest.id).where(Notification.recipient_id == actor, equipment_scope)
+    student_reporter = select(User.id).join(Role, Role.id == User.primary_role_id).join(
+        LoginAccount, LoginAccount.user_id == User.id).where(
+        User.id == actor, Role.name == 'Student', LoginAccount.administrator.is_(False)).exists()
     feedback = select(Notification.id, Notification.read_at, FeedbackEvent.created_at,
-        literal('A private resource report has an update. Open it to review.').label('message'),
+        case((student_reporter, 'Your private report is on file.'),
+             else_='A private resource report has an update. Open it to review.').label('message'),
         literal('Resource feedback').label('subject'), ResourceFeedback.id.label('subject_id'),
         literal('feedback').label('kind'), FeedbackEvent.actor_id, Notification.recipient_id,
-        ResourceFeedback.status.label('current_status'), literal(0).label('review_version')).join(FeedbackEvent, FeedbackEvent.id == Notification.feedback_event_id).join(
+        case((student_reporter, 'Submitted'),
+             else_=ResourceFeedback.status).label('current_status'), literal(0).label('review_version')).join(FeedbackEvent, FeedbackEvent.id == Notification.feedback_event_id).join(
         ResourceFeedback, ResourceFeedback.id == FeedbackEvent.report_id).where(Notification.recipient_id == actor, visible_scope(actor))
     instructor = select(User.id).join(LoginAccount, LoginAccount.user_id == User.id).join(
         Role, Role.id == User.primary_role_id).where(User.id == actor, User.status.ilike('active'),

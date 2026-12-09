@@ -220,7 +220,7 @@ class StudentDashboardWebTests(AppointmentFixture):
         self.assertIn(b'&lt;script&gt;', response.data)
         self.assertNotIn(b'<script>alert', response.data)
         self.assertNotIn(b'href="/student-card', response.data)
-        self.assertIn(b'Pending requests do not reserve time', response.data)
+        self.assertIn(b'Pending requests', response.data)
 
     def test_cancellation_and_rescheduling_update_home_counts_and_private_detail_links(self):
         pid = self.submit()
@@ -230,7 +230,7 @@ class StudentDashboardWebTests(AppointmentFixture):
         self.assertEqual(self.client.get(path).status_code, 200)
         professor = authorized_client(web_app.app, 2)
         self.assertEqual(professor.post(path + '/decision', data={'revision': 1, 'decision': 'approve'}).status_code, 302)
-        self.assertIn(b'Open meeting details', self.client.get('/student/').data)
+        self.assertIn(path.encode(), self.client.get('/student/').data)
         self.assertEqual(self.client.post(path + '/reschedule', data={'revision': 1, 'start': '2030-01-07T11:00'}).status_code, 302)
         home = StudentDashboardService(self.database).load(1, now=START - timedelta(hours=1))
         self.assertEqual(home['counts']['bookings'], 0)

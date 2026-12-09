@@ -2,13 +2,15 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 
 from .calendar_service import aware, university_zone
 from .personal_schedule_service import read_schedule, select_calendar
 from .recurring_records import dated_occurrences
 from .reservation_policy import occurrence_summary
 from .persistence.models import Appointment, AppointmentInvitation, AppointmentProfessor, Role, User, StudentRoomRequest, Resource
+from .student_activity_service import StudentActivityService, student_identity
+from .university_calendar import CATEGORIES, UniversityCalendarService, selection as calendar_selection
 
 
 class StudentDashboardService:
@@ -16,6 +18,36 @@ class StudentDashboardService:
 
     def __init__(self, database):
         self.database = database
+
+    def overview(self, actor, now=None, week=None, month=None):
+        now = aware(now or datetime.now(timezone.utc))
+        select_calendar(month, week, now)  # Keep validation for existing dashboard links.
+        today = calendar_selection('day', now=now)
+        with self.database.transaction(read_only=True) as session:
+            student = student_identity(session, actor)
+            source = StudentActivityService.projection(session, actor, now)
+            cols = source.c
+            counts = session.execute(select(func.count().filter(cols.action.is_not(None)).label('actions'),
+                func.count().filter(cols.bucket == 'pending').label('pending'),
+                func.count().filter(cols.upcoming).label('upcoming')).select_from(source)).one()._mapping
+            actions = session.execute(select(source).where(cols.action.is_not(None)).order_by(
+                case((cols.action == 'Return overdue equipment', 0), else_=1),
+                cols.deadline.asc().nulls_last(), cols.start, cols.kind, cols.id).limit(self.CARD_LIMIT)).mappings()
+            action_cards = StudentActivityService.cards(session, actions, now)
+            upcoming = session.execute(select(source).where(cols.upcoming).order_by(
+                cols.start, cols.kind, cols.id).limit(self.CARD_LIMIT)).mappings()
+            upcoming_cards = StudentActivityService.cards(session, upcoming, now)
+            pending = session.execute(select(source).where(cols.bucket == 'pending').order_by(
+                cols.start, cols.kind, cols.id).limit(self.CARD_LIMIT)).mappings()
+            pending_cards = StudentActivityService.cards(session, pending, now)
+            events, warnings = UniversityCalendarService(self.database)._read(
+                session, actor, today, set(CATEGORIES), 'personal', dashboard=True)
+            events = sorted((event for event in events if event['state'] not in {'cancelled', 'rejected'}
+                and (event['status'] in {'Confirmed', 'Completed'} or event['category'] == 'equipment')),
+                key=lambda event: (event['start'], event['category'], event['id']))
+            return {'profile': {'name': student.name}, 'now': now.astimezone(university_zone()), 'zone': today['zone'],
+                    'summary': counts, 'actions': action_cards, 'upcoming': upcoming_cards, 'pending': pending_cards,
+                    'today': today['today'], 'todayEvents': events[:12], 'todayCount': len(events), 'warnings': sorted(warnings)}
 
     def load(self, actor, now=None, week=None, month=None):
         if type(actor) is not int or actor <= 0:

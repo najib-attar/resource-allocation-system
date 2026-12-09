@@ -1,0 +1,18 @@
+{% from 'components/services.html' import status %}
+{% from 'components/ui.html' import icon %}
+{% macro activity_cards(items, empty) %}
+<div class="service-list">
+  {% for item in items %}
+  <article class="service-row">
+    <span class="service-row-icon">{{ icon({'appointment':'meeting','meeting':'meeting','room':'room','equipment':'equipment','waiting':'clock'}[item.kind], 18) }}</span>
+    <div>
+      <small class="service-row-kind">{{ {'appointment':'Appointment','meeting':'Group meeting','room':'Room reservation','equipment':'Equipment loan','waiting':'Waiting list'}[item.kind] }}{% if item.series %} · Recurring series{% endif %}</small>
+      <h3><a href="{{ url_for(item.endpoint, **item.params) }}">{{ item.title }}</a></h3>
+      <p>{{ item.start|university_time }} – {{ item.end|university_time }}{% if item.note %} · {{ item.note }}{% endif %}</p>
+      {% if item.action %}<p><a class="student-action-link" href="{{ url_for(item.endpoint, **item.params) }}"><strong>{{ item.action }}</strong></a>{% if item.deadline %} · {{ 'Confirm by' if item.kind == 'waiting' else 'Scheduled for' if item.action == 'Collect equipment' else 'Due' }} {{ item.deadline|university_time }}{% endif %}</p>{% endif %}
+    </div>
+    <div class="service-row-state">{{ status(item.series or item.status) }}{% if item.series and item.status != item.series and item.kind == 'equipment' %} {{ status(item.status) }}{% endif %}</div>
+  </article>
+  {% else %}<p class="service-empty">{{ empty }}</p>{% endfor %}
+</div>
+{% endmacro %}

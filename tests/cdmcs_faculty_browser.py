@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 from threading import Thread
+from unittest import mock
 import uuid
 
 from sqlalchemy import select
@@ -18,12 +19,13 @@ from web.cdmcs_faculty_profile import profile_manifest
 from web.cdmcs_runtime import RUNTIME_EXTENSION
 from web.engine_gateway import EngineGateway
 from web.equipment_service import EquipmentService
-from web.persistence.models import (GroupMeeting, GroupMeetingCommitment, GroupMeetingConsent, GroupMeetingReschedule,
-    GroupMeetingRescheduleDecision, LoginAccount, OrganizationUnit, RoomReservation, StudentRoomRequest)
+from web.persistence.models import (BorrowRequest, GroupMeeting, GroupMeetingCommitment, GroupMeetingConsent,
+    GroupMeetingReschedule, GroupMeetingRescheduleDecision, LoginAccount, OrganizationUnit, RoomReservation,
+    StudentRoomRequest, WaitingListEntry, WaitingOffer)
 from web.waiting_list_service import POLICY_VERSION, WaitingListService
 
 
-def prepare_waiting_offer(runtime, directory):
+def prepare_waiting_offer(runtime, directory, purpose='A3 fictional equipment offer'):
     database = runtime.database
     with database.transaction(read_only=True) as session:
         administrator = session.scalar(select(LoginAccount.user_id).where(LoginAccount.administrator.is_(True),
@@ -46,12 +48,49 @@ def prepare_waiting_offer(runtime, directory):
     items = [{'typeId': kind, 'quantity': 1}]
     blocking = equipment.submit(blocker, faculty, items, start, due, 'Fictional availability fixture', '', uuid.uuid4().hex)
     equipment.decide(administrator, blocking, True)
-    entry = waiting.join_equipment(borrower, faculty, items, start, due, 'A3 fictional equipment offer', '',
+    entry = waiting.join_equipment(borrower, faculty, items, start, due, purpose, '',
                                    POLICY_VERSION, True, uuid.uuid4().hex)
     waiting.review(entry, administrator, True)
     equipment.cancel(blocker, blocking)
     assert waiting.detail(entry, borrower)['status'] == 'Offered'
     return str(entry)
+
+
+def prepare_student_portal(runtime, directory):
+    database = runtime.database
+    manifest, _ = profile_manifest(directory)
+    owner = next(row[0] for row in manifest['roster'] if row[2] == 'Student' and row[5])
+    now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+    with database.transaction(read_only=True) as session:
+        offer = session.scalar(select(WaitingOffer.entry_id).join(WaitingListEntry).join(
+            BorrowRequest, WaitingListEntry.borrow_request_id == BorrowRequest.id).where(
+            WaitingListEntry.owner_id == owner, WaitingOffer.status == 'Open', WaitingOffer.deadline > now,
+            BorrowRequest.purpose == 'Electronics kit waiting-list offer').order_by(WaitingOffer.entry_id.desc()))
+        existing = session.scalar(select(BorrowRequest.id).where(BorrowRequest.borrower_id == owner,
+            BorrowRequest.purpose == 'Field recording project', BorrowRequest.status == 'Partially Returned')
+            .order_by(BorrowRequest.id.desc()))
+        if offer and existing:
+            return str(offer), str(existing)
+        admin = session.scalar(select(LoginAccount.user_id).where(LoginAccount.administrator.is_(True),
+            LoginAccount.enabled.is_(True)).order_by(LoginAccount.user_id))
+        faculty = session.scalar(select(OrganizationUnit.id).where(OrganizationUnit.unit_type == 'Faculty')
+                                 .order_by(OrganizationUnit.id))
+    equipment = EquipmentService(database, EngineGateway(ROOT))
+    offer = prepare_waiting_offer(runtime, directory, 'Electronics kit waiting-list offer')
+    label = 'A4 fictional recorder ' + uuid.uuid4().hex[:6]
+    kind = equipment.create_type(admin, faculty, label, 'Fictional field recorder', '', {}, 7, 'Faculty desk')
+    first, _ = [equipment.add_unit(admin, kind, f'{label}-{n}') for n in range(2)]
+    start, due = now - timedelta(days=1), now - timedelta(hours=1)
+    with mock.patch('web.equipment_service.datetime', wraps=datetime) as clock:
+        clock.now.return_value = start - timedelta(hours=1)
+        loan = equipment.submit(owner, faculty, [{'typeId': kind, 'quantity': 2}], start, due,
+            'Field recording project', '', uuid.uuid4().hex)
+        equipment.decide(admin, loan, True)
+        clock.now.return_value = start + timedelta(minutes=15)
+        equipment.handover(admin, loan, 'Both units inspected')
+        clock.now.return_value = now - timedelta(hours=2)
+        equipment.return_units(admin, loan, [first], 'usable', 'First recorder returned')
+    return offer, str(loan)
 
 
 def verify_evaluation_records(database, day, replacement_date):
@@ -114,6 +153,12 @@ def main(args):
                 script = "a3_waiting_offer_browser.cjs"
                 runtime = server.app.extensions[RUNTIME_EXTENSION]
                 evidence.extend((str(args.a3_evidence.resolve()), prepare_waiting_offer(runtime, directory)))
+            if args.a4_evidence:
+                if not args.profile.startswith("a4-"):
+                    raise ValueError("Use a separate A4 faculty profile for student portal screenshots.")
+                script = "a4_student_portal_browser.cjs"
+                runtime = server.app.extensions[RUNTIME_EXTENSION]
+                evidence.extend((str(args.a4_evidence.resolve()), *prepare_student_portal(runtime, directory)))
             if args.p5_evidence:
                 evidence.extend((args.replacement_date, args.channel))
             subprocess.run(["node", str(ROOT / "tests" / script),
@@ -141,6 +186,7 @@ if __name__ == "__main__":
     evidence.add_argument("--a1-evidence", type=Path)
     evidence.add_argument("--a2-evidence", type=Path)
     evidence.add_argument("--a3-evidence", type=Path)
+    evidence.add_argument("--a4-evidence", type=Path)
     parser.add_argument("--replacement-date")
     parser.add_argument("--channel", choices=("msedge", "chrome"), default="msedge")
     parser.set_defaults(enable_cdmcs=True, port=0)

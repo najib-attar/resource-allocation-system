@@ -244,3 +244,18 @@ class FeedbackService:
         with self.database.transaction(read_only=True) as session:
             self._identity(session, actor)
             return bool(session.scalar(room_faculties(actor).limit(1)) or session.scalar(custodian_faculties(actor).limit(1)))
+
+    def receipt(self, key, actor):
+        with self.database.transaction(read_only=True) as session:
+            report = self._access(session, key, actor)
+            if report.reporter_id != actor:
+                raise PermissionError('This private report belongs to another reporter.')
+            row = session.execute(self._query().where(ResourceFeedback.id == key)).one()
+            return self._receipt_fields(self._summary(row))
+
+    def receipts(self, actor):
+        return [self._receipt_fields(report) for report in self.list_for(actor)]
+
+    @staticmethod
+    def _receipt_fields(report):
+        return {field: report[field] for field in ('id', 'kind', 'resource', 'bookingId', 'category', 'description', 'created')}

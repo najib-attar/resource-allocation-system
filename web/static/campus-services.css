@@ -60,6 +60,7 @@
 .service-row h3 { font-size: 14px; margin: 0 0 6px; }
 .service-row h3 a { color: var(--ink); text-decoration: none; }
 .service-row h3 a:hover { color: var(--accent); text-decoration: underline; }
+.service-row .student-action-link { color: var(--accent, #204b69); }
 .service-row p { font-size: 12px; color: var(--muted); margin: 4px 0; }
 .service-row-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; background: #eaf2f7; color: #2b6282; }
 .service-row-kind { display: block; font-size: 10px; color: var(--muted); margin-bottom: 4px; }

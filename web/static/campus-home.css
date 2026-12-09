@@ -116,6 +116,30 @@
 }
 
 /* Additional home groups reuse the same cards, palette and type scale. */
+.student-dashboard-header { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+.student-dashboard-header h1 { margin-bottom: 0; }
+.student-dashboard-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
+.student-dashboard-metrics a { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 5px 10px; padding: 14px; border: 1px solid var(--student-line); border-radius: 12px; background: #fff; color: var(--student-blue); font-size: 13px; }
+.student-dashboard-metrics strong { font-size: 21px; }
+.student-dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; }
+.student-dashboard-column { display: grid; gap: 18px; align-content: start; min-width: 0; }
+.student-dashboard .panel { margin: 0; }
+.student-dashboard .service-row { overflow-wrap: anywhere; }
+.student-dashboard .student-dashboard-services { margin-top: 20px; }
+.student-agenda { list-style: none; margin: 0; padding: 0; }
+.student-agenda li { display: grid; grid-template-columns: 95px minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--student-line); overflow-wrap: anywhere; }
+.student-agenda li.student-calendar-empty { display: block; }
+.student-agenda p { margin: 0; color: var(--student-muted); font-size: 12px; }
+.student-agenda a { color: var(--student-blue); font-weight: 650; }
+.student-agenda-time { font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) {
+    .student-dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 450px) {
+    .student-dashboard-metrics { gap: 5px; }
+    .student-dashboard-metrics a { padding: 9px; font-size: 11px; }
+    .student-agenda li { grid-template-columns: 80px minmax(0, 1fr); }
+}
 .workspace-home-column { display: grid; gap: 32px; min-width: 0; }
 .professor-home details { margin-top: 16px; color: var(--student-muted); font-size: 12px; }
 .professor-home details summary { cursor: pointer; min-height: 44px; padding-block: 12px; color: var(--student-blue); }
