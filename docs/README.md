@@ -83,3 +83,4 @@ a standalone student office-hours browser and a unified cross-service activity A
 Appointment notifications/cancellation and existing service-specific activity pages
 are implemented. Production deployment and real-data CDMCS activation require
 separate work; no prototype or research document implies their availability.
+[Project roadmap](roadmap.md) records packages and deferred implementation.

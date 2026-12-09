@@ -1,5 +1,7 @@
 # Professor use-case and backend traceability
 
+**Outstanding R10 requirements.** Published cancellation and modification require owner proposals, revision-scoped administrative decisions, atomic effective activation, and transactional Inbox notices. The current publication must stay in force through approval and unsuccessful replacement. Unrelated assignments and split/shared-room integrity must be preserved. The [accepted B2.1 architecture](published-allocation-architecture-decision.md) is scheduled for the [Administration Portal package](../roadmap.md).
+
 Inherited Student base: `747c925`; Student PR #24 merged normally as `1969335` after evidence cleanup at `8f17dec`; professor frontend base: `5a7f0b0`, not current main. PROF-UI-08 reviews the complete branch from Student base, starting at `6545a4a`. The backend provides revision-bound eligibility, professor intake/revisions and owner tracking; the frontend reuses those contracts. All mutations below use the existing signed session identity and CSRF guard; all service writes commit or roll back atomically. The [approved contracts](../srs/professor-workflows.md) control the scope. Exact executed results are in [acceptance](acceptance-report.md).
 
 | UC / control or input | Actor and Flask endpoint | Service → PostgreSQL / C++ → response and visible result | Verification / disposition |

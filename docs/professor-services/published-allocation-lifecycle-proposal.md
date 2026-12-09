@@ -1,5 +1,7 @@
 # R10 published allocation changes
 
+The [B2.1 architecture decision](published-allocation-architecture-decision.md) compares this proposal with a guarded whole-run approach under the approved cancellation and replacement policy.
+
 ## Review boundary
 
 The current repository stores one authoritative `ApplicationState.active_run_id`. A successful run contains its own eligibility proof, immutable input snapshot, decisions, allocations, participants, and suggestions. The publication trigger requires the run to represent all current eligible input revisions. The calendar, room occupancy, Professor Portal and administrative reports all project from that run. Academic bindings still refer to request identities, so editing a binding in place can affect an existing publication.
