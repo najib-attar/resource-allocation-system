@@ -99,11 +99,13 @@ def create_professor_blueprint(database_provider):
     def service():
         return ProfessorService(database_provider())
 
-    def form_values():
+    def selected_sections(values):
+        return [integer(value, 'section', 1) for value in values.getlist('sectionIds')]
+
+    def form_values(kind):
         if any(name in request.form for name in ('userId','requesterId','reviewerId','eligibilityStatus')):
             raise ProfessorRequestError('Identity and eligibility decisions are assigned by the server.')
         form=request.form
-        kind=form.get('requestType','')
         try:
             slots=parse_time_slots(form.get('timeData','') if kind=='Recurring' else
                 f"{form.get('day','')}-{form.get('startTime','')}-{form.get('endTime','')}")
@@ -119,6 +121,8 @@ def create_professor_blueprint(database_provider):
             if kind=='CommitteeMeeting':
                 values['participants']=[dict(userId=integer(value,'participant',1),
                     role=form.get('participantRole_'+value,'Participant')) for value in form.getlist('requiredParticipantIds')]
+            if 'sectionIds' in form:
+                values['courseSectionIds'] = selected_sections(form)
             return values
         except EngineIntegrationError as error:
             raise ProfessorRequestError(str(error)) from error
@@ -141,6 +145,15 @@ def create_professor_blueprint(database_provider):
     def page(request_id):
         return render_template('professor_request.html',data=service().detail(g.principal.user_id,request_id))
 
+    @blueprint.post('/requests/<int:request_id>/withdraw')
+    def withdraw(request_id):
+        try:
+            revision = integer(request.form.get('revision'), 'revision', 1)
+        except EngineIntegrationError as error:
+            raise ProfessorRequestError(str(error)) from error
+        service().withdraw(g.principal.user_id, request_id, revision)
+        return redirect(url_for('professor.page', request_id=request_id), code=303)
+
     @blueprint.route('/requests/new',methods=['GET','POST'])
     @blueprint.route('/requests/<int:request_id>/revise',methods=['GET','POST'])
     def form(request_id=None):
@@ -153,17 +166,46 @@ def create_professor_blueprint(database_provider):
             for person in item['participants']:
                 values['participantRole_'+str(person['id'])]=person['declaredRole']
         kind=values.get('requestType',request.args.get('type',item['type'] if item else 'OneTime'))
+        course = None
+        course_action = request.args.get('courseAction')
+        try:
+            if item and item['linkedSections']:
+                course = service().course_context(g.principal.user_id, [row['id'] for row in item['linkedSections']])
+            elif course_action or 'sectionIds' in request.args or 'sectionIds' in request.form:
+                if item:
+                    raise ProfessorRequestError('A manual request cannot be linked through revision.')
+                sections = selected_sections(request.form if request.method == 'POST' else request.args)
+                course = service().course_context(g.principal.user_id, sections)
+        except EngineIntegrationError as failure:
+            raise ProfessorRequestError(str(failure)) from failure
+        if course_action:
+            actions = {'exam': ('Exam', 'Exam'), 'lecture': ('OneTime', 'Additional lecture'),
+                       'lab': ('OneTime', 'Laboratory session')}
+            if item or course_action not in actions or course is None:
+                raise ProfessorRequestError('Choose an exam, additional lecture or laboratory session for your course.')
+            kind, label = actions[course_action]
+            if request.method == 'GET':
+                values.update(title=f"{course['code']} · {label}", courseCode=course['code'], courseName=course['title'])
+                if all(row['enrollment'] is not None for row in course['sections']):
+                    values['participantCount'] = course['recordedParticipants']
         if kind not in {'Exam','OneTime','Recurring','CommitteeMeeting'}:
             raise ProfessorRequestError('Choose a supported academic request type.')
+        directory = service().directory(g.principal.user_id)
+        if course_action == 'lab':
+            directory['resources'] = [row for row in directory['resources'] if row['type'] == 'Laboratory']
         error=None
         if request.method=='POST':
             try:
                 revision=integer(request.form.get('revision'),'revision',1) if item else None
-                result=service().submit(g.principal.user_id,form_values(),request.form.get('submissionKey'),request_id,revision)
+                submitted = form_values(kind)
+                if course_action == 'lab' and not any(row['id'] == submitted['spaceId'] for row in directory['resources']):
+                    raise ProfessorRequestError('Choose a configured laboratory for this request.')
+                result=service().submit(g.principal.user_id,submitted,request.form.get('submissionKey'),request_id,revision)
                 return redirect(url_for('professor.page',request_id=result))
             except (ProfessorRequestError,EngineIntegrationError,SubmissionConflict) as failure:
                 error=str(failure)
-        return render_template('professor_request_form.html',directory=service().directory(g.principal.user_id),
-            kind=kind,item=item,values=values,error=error,submission_key=values.get('submissionKey') or uuid.uuid4().hex),400 if error else 200
+        return render_template('professor_request_form.html',directory=directory,
+            kind=kind,item=item,values=values,error=error,course=course,
+            submission_key=values.get('submissionKey') or uuid.uuid4().hex),400 if error else 200
 
     return blueprint

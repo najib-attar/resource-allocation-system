@@ -37,7 +37,7 @@
         {% if inbox.nextBefore %}<a class="button-secondary" href="{{ url_for('notifications.index', kind=inbox.kind, state=inbox.readState, before=inbox.nextBefore) }}">Older updates</a>{% endif %}
     </nav>
     {% endif %}
-    {% if professor_shell %}<p class="service-notice">Your eligibility notices link to the recorded decisions. Follow allocation outcomes in <a href="{{ url_for('professor.pages') }}">My academic requests</a>.</p>{% endif %}
+    {% if professor_shell %}<p class="service-notice">Academic notices link to recorded eligibility decisions or published allocation outcomes in <a href="{{ url_for('professor.pages') }}">My academic requests</a>.</p>{% endif %}
     {% if admin_shell %}<p class="service-notice">Use <a href="{{ url_for('eligibility.index') }}">academic eligibility review</a> for that work. Unread notifications and pending decisions are different counts.</p>{% endif %}
 </section>
 {% endblock %}

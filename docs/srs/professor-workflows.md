@@ -38,6 +38,32 @@ An authenticated Instructor manages their own availability from the Professor wo
 
 The group meeting settings require the existing CDMCS workspace and its authenticated roster boundary. When CDMCS is disabled, both tabs explain that the settings are unavailable. General availability supports the existing date-bounded weekly publication and relocation opt-in. Date-specific exceptions are supported by Office Hours. Dated personal blocks can indicate unavailability on specific dates. The existing general and soft forms allow one interval on a new weekday and preserve any additional stored intervals. The full University Calendar and legacy endpoints remain available.
 
+## R10 and R11 — Academic lifecycle and My Courses
+
+R10 adds an owner withdrawal record for the current revision of a pending or
+eligible declaration outside the active publication. Withdrawal preserves
+request, review and allocation history. The revision and eligibility guards
+invalidate stale reviews and running allocation snapshots. Eligibility
+approval and rejection retain their existing Inbox receipts. Successful
+allocation publications write a separate private Inbox notice for each
+processed professor-origin request revision in the published run.
+
+Published request modification and cancellation require versioned effective
+publications. The [R10 publication proposal](../professor-services/published-allocation-lifecycle-proposal.md)
+describes the boundary and the changes required for safe activation.
+
+R11 adds actions to My Courses for an exam, additional lecture, or laboratory
+session using the existing academic request form. Teaching-assignment section
+IDs identify one course and term. The server validates the caller's assignment
+to every selected section and derives exam course code and title from the
+catalogue. Related requests come from persisted section links and are visible
+to the requesting professor. Revisions retain the original links. Section
+quota reflects published capacity metadata. Enrollment counts come from
+available enrollment records, deduplicated by student across sections.
+Missing records remain unspecified. The allocation engine uses the
+professor's declared expected attendance. Manual requests retain their
+existing declaration fields and can have no course link.
+
 ## Three independent state axes
 
 | Axis | Authoritative state | Meaning |

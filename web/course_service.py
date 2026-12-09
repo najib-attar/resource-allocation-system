@@ -7,8 +7,9 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, or_, select
 
-from .persistence.models import (AcademicPeriod, Course, CourseSection, CourseSession, Enrollment, Resource,
-                                 TeachingAssignment)
+from .persistence.models import (AcademicPeriod, AcademicRequestSection, Course, CourseSection, CourseSession,
+                                 Enrollment, Resource, ResourceRequest, TeachingAssignment)
+from .course_request_scope import enrollment_counts
 from .room_request_service import room_availability, room_availability_query
 from .teaching_calendar import teaching_occurrences
 from .university_calendar import selection
@@ -67,7 +68,7 @@ def _details(session, query, allowed_rooms):
             "end": meeting.published_end, "location": location, "room_id": room_id,
             "capacity": room.capacity if room_id is not None else None, "external": meeting.building_code == "MDB"})
     return [{"id": section.id, "course": course, "title": section.published_title, "crn": section.crn,
-             "term": period.name, "branch": section.branch, "level": section.academic_level,
+             "term": period.name, "period_id": period.id, "branch": section.branch, "level": section.academic_level,
              "instruction": section.instruction_method, "quota": section.quota,
              "source": _source_link(section.source_url), "source_kind": section.source_kind,
              "teachers": teachers[section.id], "meetings": meetings[section.id]} for section, course, period in rows]
@@ -122,6 +123,26 @@ def _room_periods(room, dates):
     return result
 
 
+def _teaching_groups(session, actor, sections):
+    section_ids = [section["id"] for section in sections]
+    enrollment = enrollment_counts(session, section_ids)
+    groups, section_groups = {}, {}
+    for section in sections:
+        course = section["course"]
+        group = groups.setdefault((course.id, section["period_id"]), dict(
+            code=course.code, title=course.title, term=section["term"], sections=[], related={}))
+        section["enrollment"] = enrollment.get(section["id"])
+        group["sections"].append(section)
+        section_groups[section["id"]] = group
+    query = select(AcademicRequestSection.section_id, ResourceRequest.id, ResourceRequest.title).join(
+        ResourceRequest, ResourceRequest.id == AcademicRequestSection.request_id).where(
+        ResourceRequest.requester_id == actor, AcademicRequestSection.section_id.in_(section_ids)
+    ).order_by(ResourceRequest.submission_order.desc())
+    for section_id, request_id, title in session.execute(query):
+        section_groups[section_id]["related"][request_id] = title
+    return list(groups.values())
+
+
 class CourseService:
     def __init__(self, database):
         self.database = database
@@ -156,7 +177,8 @@ class CourseService:
             allowed_rooms = _room_ids(session, actor)
             sections = _details(session, query, allowed_rooms)
             days = _weekly_classes(session, week, allowed_rooms, section_ids=[row["id"] for row in sections])
-        return {"sections": sections, "week": week, "classes": days}
+            teaching = _teaching_groups(session, actor, sections) if role == "Instructor" else []
+        return {"sections": sections, "week": week, "classes": days, "teaching": teaching}
 
     def rooms(self, actor):
         with self.database.transaction(read_only=True) as session:

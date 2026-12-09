@@ -7,7 +7,7 @@ import json
 from sqlalchemy import or_, select
 from .persistence.models import (Allocation, ApplicationState, EligibilityEvent, LoginAccount,
     Notification, RequestDecision, RequestEligibility, RequestHistory, ResourceRequest, Role, User,
-    ExamDetails, RequestParticipant, RequestSlot, Resource)
+    AcademicRequestSection, Course, CourseSection, ExamDetails, RequestParticipant, RequestSlot, RequestWithdrawal, Resource)
 from .persistence.repository import PersistenceError, StaleRun, state_row
 
 
@@ -91,10 +91,13 @@ class EligibilityService:
             reserved = set(session.scalars(select(Allocation.request_id).where(Allocation.run_id == active)))
             return dict(outstandingLegacy=outstanding_legacy(session),items=[dict(id=r.id,title=r.title,
                 type=r.type,ownerId=r.requester_id,ownerName=u.name,revision=r.revision,status=e.status,
-                reviewVersion=e.version,origin=e.origin,reason=e.reason,publishedReservation=r.id in reserved)
-                for r,e,u in session.execute(select(ResourceRequest,RequestEligibility,User)
+                reviewVersion=e.version,origin=e.origin,reason=e.reason,publishedReservation=r.id in reserved,
+                withdrawn=w is not None)
+                for r,e,u,w in session.execute(select(ResourceRequest,RequestEligibility,User,RequestWithdrawal)
                     .join(RequestEligibility,RequestEligibility.request_id == ResourceRequest.id)
-                    .join(User,User.id == ResourceRequest.requester_id).order_by(ResourceRequest.submission_order))])
+                    .join(User,User.id == ResourceRequest.requester_id)
+                    .outerjoin(RequestWithdrawal,RequestWithdrawal.request_id == ResourceRequest.id)
+                    .order_by(ResourceRequest.submission_order))])
 
     def decide(self, actor, key, revision, version, approve, reason):
         if type(key) is not int or key <= 0 or type(revision) is not int or revision <= 0 or type(version) is not int or version < 0 or type(approve) is not bool:
@@ -112,6 +115,8 @@ class EligibilityService:
                 raise PermissionError('Another administrator must review your own academic request.')
             if row.revision != revision or meta.version != version:
                 raise EligibilityError('This request or eligibility decision changed. Refresh before reviewing.')
+            if session.get(RequestWithdrawal, key) is not None:
+                raise EligibilityError('This request was withdrawn and cannot be reviewed.')
             meta.status = 'Eligible' if approve else 'Eligibility Rejected'
             meta.version += 1
             meta.reviewed_revision, meta.reviewer_id = revision, actor
@@ -140,7 +145,11 @@ class EligibilityService:
             return dict(id=r.id,title=r.title,purpose=r.purpose,type=r.type,ownerId=u.id,ownerName=u.name,
                 facultyDeclaration=r.faculty_declaration,count=r.participant_count,resource=resource.name,
                 feature=r.required_feature,building=r.required_building,revision=r.revision,reviewVersion=e.version,
-                status=e.status,reason=e.reason,origin=e.origin,
+                status=e.status,reason=e.reason,origin=e.origin,withdrawn=session.get(RequestWithdrawal,key) is not None,
+                linkedSections=session.execute(select(Course.code, CourseSection.crn)
+                    .select_from(AcademicRequestSection).join(CourseSection,CourseSection.id==AcademicRequestSection.section_id)
+                    .join(Course,Course.id==CourseSection.course_id)
+                    .where(AcademicRequestSection.request_id==key).order_by(CourseSection.id)).all(),
                 currentAllocationStatus=session.scalar(select(RequestDecision.status).where(RequestDecision.run_id==active,RequestDecision.request_id==key)),
                 publishedReservation=session.scalar(select(Allocation.id).where(Allocation.run_id==active,Allocation.request_id==key).limit(1)) is not None,
                 slots=[dict(day=s.day,startMinutes=s.start_minutes,endMinutes=s.end_minutes) for s in session.scalars(select(RequestSlot).where(RequestSlot.request_id==key).order_by(RequestSlot.ordinal))],

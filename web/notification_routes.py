@@ -11,6 +11,7 @@ def add_notification_urls(inbox):
         'equipment': ('equipment.detail', 'request_id'),
         'feedback': ('feedback.detail', 'report_id'),
         'eligibility': ('professor.page', 'request_id'),
+        'academic': ('professor.page', 'request_id'),
         'group_meeting': ('group_meetings.detail', 'meeting_id'),
     }
     for item in inbox['items']:
@@ -20,6 +21,8 @@ def add_notification_urls(inbox):
             endpoint, arguments = 'waiting.detail', {'entry_id': item['waiting_entry_id']}
         if item['kind'] == 'eligibility':
             arguments['_anchor'] = f"eligibility-review-{item['review_version']}"
+        elif item['kind'] == 'academic':
+            arguments['_anchor'] = f"academic-history-{item['review_version']}"
         item['url'] = url_for(endpoint, **arguments)
     return inbox
 

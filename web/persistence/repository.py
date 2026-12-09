@@ -10,7 +10,7 @@ from sqlalchemy import func, select, text, update
 
 from .models import ApplicationState, BusySlot, ExamDetails, OrganizationUnit, RequestHistory, RequestParticipant, RequestSlot, Resource, ResourceRequest, Role, User, UserRole
 from .models import Allocation, AllocationParticipant, AllocationRun, MeetingSuggestion, RequestDecision, SuggestionGroup
-from .models import RequestEligibility, AllocationEligibility
+from .models import RequestEligibility, AllocationEligibility, Notification
 from ..engine_gateway import validate_result
 
 
@@ -47,6 +47,8 @@ def submission_fingerprint(item):
     payload.update({key: item.get(key, "") for key in ("title", "purpose", "requiredFeature", "requiredBuilding")})
     if item.get('facultyDeclaration'):
         payload['facultyDeclaration'] = item['facultyDeclaration']
+    if item.get('courseSectionIds'):
+        payload['courseSectionIds'] = item['courseSectionIds']
     if item["type"] == "CommitteeMeeting":
         payload["participants"] = [{"userId": entry["userId"], "role": entry.get("role") or "Participant"}
                                    for entry in item.get("participants", [])]
@@ -278,6 +280,22 @@ class Repository:
                 raise StaleRun("A newer allocation run is already active. This older run was not published.")
             validate_publication(result, run.snapshot)
             self._store_publication(session, state, run, result, build)
+            outcomes = {item["requestId"]: item["status"] for item in result["requestResults"]}
+            notices = []
+            for key, owner in session.execute(select(ResourceRequest.id, ResourceRequest.requester_id)
+                    .join(RequestEligibility, RequestEligibility.request_id == ResourceRequest.id)
+                    .where(ResourceRequest.id.in_(outcomes), RequestEligibility.origin == "Professor",
+                           RequestEligibility.submitted_by == ResourceRequest.requester_id)):
+                revision, _ = proof[key]
+                outcome = ("Resource allocation published" if outcomes[key] == "Approved"
+                           else "Published allocation run did not assign a resource")
+                history = RequestHistory(request_id=key, run_id=run.id, kind="publication",
+                    message=f"{outcome} for request revision {revision} (run {run.id}).")
+                notices.append((owner, history))
+                session.add(history)
+            session.flush()
+            session.add_all(Notification(recipient_id=owner, academic_history_id=history.id)
+                            for owner, history in notices)
 
     def _store_publication(self, session, state, run, result, build):
         run_id = run.id

@@ -16,6 +16,8 @@ PURPOSES = {
     'request_eligibility': 'Explicit administrative eligibility for the current request revision; legacy provenance is unverified, never automatically approved.',
     'eligibility_event': 'Append-only eligibility decision/revision audit, separate from allocation outcomes and calendar publication.',
     'allocation_eligibility': 'Immutable per-run request revision and eligibility-version proof used to reject stale replacement publications.',
+    'request_withdrawal': 'Permanent withdrawal of an owner request revision before active publication; invalidates eligibility and in-flight allocation inputs.',
+    'academic_request_section': 'Authoritative links from an academic request to selected course sections, checked against the owner teaching assignments at submission.',
     'scheduling_cost_policy_revision': 'Immutable institutional numerical intent and canonical digest; not approval, activation or calibrated defaults.',
     'scheduling_cost_policy_event': 'Immutable governance decision associations and explicit approval/activation/deactivation provenance; no management commands.',
     'scheduling_cost_policy_head': 'Optional singleton optimistic concurrency and active-event pointer; empty until future authorized governance initializes it.',
@@ -83,7 +85,7 @@ PURPOSES = {
     "group_meeting_reschedule": "A replacement proposal for a confirmed meeting, recording its source revision and original arrangement.",
     "group_meeting_reschedule_decision": "A required participant's decision on one confirmed meeting replacement proposal.",
     "group_meeting_event": "Participant-scoped lifecycle, confirmation and relocation history for the pilot inbox.",
-    "notification": "Recipient-scoped event inbox and durable read state with exactly one appointment, room, equipment, feedback, eligibility or group meeting event.",
+    "notification": "Recipient-scoped event inbox and durable read state with exactly one appointment, room, equipment, feedback, eligibility, group meeting or academic publication event.",
     "equipment_category": "Extensible named equipment categories, independent of room types.",
     "equipment_custodian": "One current designated equipment staff/administrator account per owning faculty.",
     "equipment_type": "Faculty-owned equipment catalog, exact specifications and configurable borrowing policy.",
@@ -107,6 +109,7 @@ MAIN_TABLES.add("notification")
 MAIN_TABLES.add("logged_out_session")
 MAIN_TABLES |= {"course_import", "course", "course_section", "teaching_assignment", "course_session", "enrollment"}
 MAIN_TABLES |= {'request_eligibility','eligibility_event','allocation_eligibility'}
+MAIN_TABLES |= {'request_withdrawal', 'academic_request_section'}
 MAIN_TABLES.add("scheduling_preference_revision")
 MAIN_TABLES |= {'scheduling_cost_policy_revision', 'scheduling_cost_policy_event',
                 'scheduling_cost_policy_head', 'scheduling_cost_policy_authority_revision'}

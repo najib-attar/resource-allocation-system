@@ -1,17 +1,18 @@
 """Instructor-owned reads, submissions and revisions; no allocation authority."""
 import re
-from sqlalchemy import delete, exists, func, or_, select
+from sqlalchemy import case, delete, exists, func, or_, select
 
 from .persistence.models import (AcademicPeriod, Allocation, AllocationRun, ExamDetails,
     LegacyCalendarBinding, LoginAccount, RequestDecision, RequestHistory,
     RequestParticipant, RequestSlot, Resource, ResourceRequest, Role, User, RequestEligibility,
-    AllocationEligibility, EligibilityEvent)
+    AcademicRequestSection, AllocationEligibility, Course, CourseSection, EligibilityEvent, RequestWithdrawal)
 from .persistence.repository import state_row, save_request_in_session
 from .persistence.validation import DataValidationError, validate_request
+from .course_request_scope import assigned_course
 
 
 ACADEMIC_TYPES = {'Exam', 'OneTime', 'Recurring', 'CommitteeMeeting'}
-STATUSES = {'Pending', 'Approved', 'Rejected'}
+STATUSES = {'Pending', 'Approved', 'Rejected', 'Withdrawn'}
 
 
 class ProfessorRequestError(ValueError):
@@ -40,15 +41,18 @@ class ProfessorService:
         current = exists(select(AllocationEligibility.request_id).where(AllocationEligibility.run_id == run_id,
             AllocationEligibility.request_id == ResourceRequest.id,AllocationEligibility.request_revision == ResourceRequest.revision))
         legacy = (RequestEligibility.origin == 'Legacy') & (RequestEligibility.legacy_revision == ResourceRequest.revision)
-        return (select(ResourceRequest, Resource, RequestDecision.status, RequestDecision.reason, RequestEligibility).join(Resource,
+        return (select(ResourceRequest, Resource, RequestDecision.status, RequestDecision.reason, RequestEligibility,
+            RequestWithdrawal.request_revision).join(Resource,
             Resource.id == ResourceRequest.resource_id).join(RequestEligibility,RequestEligibility.request_id == ResourceRequest.id).outerjoin(RequestDecision,
             (RequestDecision.request_id == ResourceRequest.id) & (RequestDecision.run_id == run_id) & or_(current,legacy))
+            .outerjoin(RequestWithdrawal, RequestWithdrawal.request_id == ResourceRequest.id)
             .where(ResourceRequest.requester_id == actor, ResourceRequest.type.in_(ACADEMIC_TYPES)))
 
-    def _summary(self, row, resource, status, reason, eligibility):
+    def _summary(self, row, resource, status, reason, eligibility, withdrawn_revision):
         return dict(id=row.id, type=row.type, title=row.title, purpose=row.purpose,
             participantCount=row.participant_count, revision=row.revision,
-            status=status or 'Pending',
+            status='Withdrawn' if withdrawn_revision is not None else status or 'Pending',
+            withdrawnRevision=withdrawn_revision,
             requestedResource=dict(id=resource.id, name=resource.name),
             decision=dict(status=status, reason=reason) if status else None,
             eligibilityStatus=eligibility.status,eligibilityReason=eligibility.reason,
@@ -69,7 +73,7 @@ class ProfessorService:
         if request_type and request_type not in ACADEMIC_TYPES:
             raise ProfessorRequestError('Choose Exam, OneTime, Recurring or CommitteeMeeting.')
         if status and status not in STATUSES:
-            raise ProfessorRequestError('Choose Pending, Approved or Rejected.')
+            raise ProfessorRequestError('Choose Pending, Approved, Rejected or Withdrawn.')
         if type(limit) is not int or not 1 <= limit <= 100 or type(offset) is not int or not 0 <= offset <= 2147483647:
             raise ProfessorRequestError('Use a limit from 1 to 100 and a nonnegative offset.')
         with self.database.transaction(read_only=True) as session:
@@ -79,7 +83,8 @@ class ProfessorService:
             if request_type:
                 query = query.where(ResourceRequest.type == request_type)
             if status:
-                query = query.where(func.coalesce(RequestDecision.status, 'Pending') == status)
+                query = query.where(case((RequestWithdrawal.request_id.is_not(None), 'Withdrawn'),
+                    else_=func.coalesce(RequestDecision.status, 'Pending')) == status)
             total = session.scalar(select(func.count()).select_from(query.subquery()))
             items = [self._summary(*row) for row in session.execute(query.order_by(
                 ResourceRequest.submission_order.desc()).limit(limit).offset(offset))]
@@ -95,8 +100,8 @@ class ProfessorService:
             record = session.execute(self._query(actor, run_id).where(ResourceRequest.id == key)).first()
             if record is None:
                 raise PermissionError('This academic request is unavailable or private.')
-            row, resource, status, reason, eligibility = record
-            item = self._summary(row, resource, status, reason, eligibility)
+            row, resource, status, reason, eligibility, withdrawn = record
+            item = self._summary(*record)
             item.update(requiredFeature=row.required_feature, requiredBuilding=row.required_building,
                 slots=[dict(day=s.day, startMinutes=s.start_minutes, endMinutes=s.end_minutes)
                        for s in session.scalars(select(RequestSlot).where(RequestSlot.request_id == key)
@@ -114,7 +119,7 @@ class ProfessorService:
                 for a, allocated in session.execute(select(Allocation, Resource).join(Resource,
                     Resource.id == Allocation.resource_id).where(Allocation.run_id == run_id,
                     Allocation.request_id == key).order_by(Allocation.engine_id))] if status else []
-            item['history'] = [dict(kind=h.kind, message=h.message, createdAt=h.created_at.isoformat())
+            item['history'] = [dict(id=h.id, kind=h.kind, message=h.message, createdAt=h.created_at.isoformat())
                 for h in session.scalars(select(RequestHistory).where(RequestHistory.request_id == key)
                                         .order_by(RequestHistory.created_at, RequestHistory.id))]
             item['academicBindings'] = [dict(period=period.name, startDate=period.start_date.isoformat(),
@@ -125,8 +130,14 @@ class ProfessorService:
                     .join(AcademicPeriod, AcademicPeriod.id == LegacyCalendarBinding.period_id)
                     .where(LegacyCalendarBinding.request_id == key).order_by(LegacyCalendarBinding.id))]
             item['calendarPublic'] = row.calendar_public
-            item['canRevise'] = session.scalar(select(RequestDecision.request_id).where(RequestDecision.run_id == run_id,
-                RequestDecision.request_id == key).limit(1)) is None
+            item['canRevise'] = withdrawn is None and session.scalar(select(RequestDecision.request_id)
+                .where(RequestDecision.run_id == run_id, RequestDecision.request_id == key).limit(1)) is None
+            item['canWithdraw'] = item['canRevise'] and eligibility.status in ('Pending Eligibility Review', 'Eligible')
+            item['linkedSections'] = [dict(id=section.id, crn=section.crn, code=course.code, title=course.title)
+                for section, course in session.execute(select(CourseSection, Course)
+                    .join(Course, Course.id == CourseSection.course_id).join(AcademicRequestSection,
+                        AcademicRequestSection.section_id == CourseSection.id)
+                    .where(AcademicRequestSection.request_id == key).order_by(CourseSection.id))]
             item['eligibilityHistory'] = [dict(version=e.version,revision=e.request_revision,status=e.status,
                 reason=e.reason,actorId=e.actor_id,createdAt=e.created_at.isoformat()) for e in session.scalars(
                     select(EligibilityEvent).where(EligibilityEvent.request_id == key).order_by(EligibilityEvent.version))]
@@ -145,18 +156,74 @@ class ProfessorService:
                 participants=[dict(id=u.id,name=u.name) for u in session.scalars(select(User).where(
                     func.lower(User.status)=='active').order_by(User.source_order))])
 
+    def course_context(self, actor, section_ids):
+        with self.database.transaction(read_only=True) as session:
+            self._instructor(session, actor)
+            try:
+                return assigned_course(session, actor, section_ids)
+            except ValueError as error:
+                raise ProfessorRequestError(str(error)) from error
+
+    def withdraw(self, actor, key, revision):
+        with self.database.transaction() as session:
+            state = state_row(session, True)
+            self._instructor(session, actor)
+            row = session.get(ResourceRequest, key, with_for_update=True)
+            if row is None or row.requester_id != actor or row.type not in ACADEMIC_TYPES:
+                raise PermissionError('This academic request is unavailable or private.')
+            if row.revision != revision or session.get(RequestWithdrawal, key):
+                raise ProfessorRequestError('The request changed or was already withdrawn.')
+            published = session.scalar(select(RequestDecision.request_id).where(RequestDecision.run_id == state.active_run_id,
+                RequestDecision.request_id == key).limit(1))
+            if published is not None:
+                raise ProfessorRequestError('A request in the current publication cannot be withdrawn.')
+            if session.get(RequestEligibility, key).status not in ('Pending Eligibility Review', 'Eligible'):
+                raise ProfessorRequestError('Only pending or eligible unpublished requests can be withdrawn.')
+            session.add(RequestWithdrawal(request_id=key, request_revision=revision))
+
     def submit(self, actor, values, submission_key=None, key=None, revision=None):
         if not isinstance(values,dict) or set(values)-{'type','spaceId','participantCount','title','purpose','slots',
-                'requiredFeature','requiredBuilding','facultyDeclaration','exam','participants'}:
+                'requiredFeature','requiredBuilding','facultyDeclaration','exam','participants','courseSectionIds'}:
             raise ProfessorRequestError('Use supported academic request fields; identity and review decisions come from the server.')
         if not isinstance(submission_key,str) or not re.fullmatch('[0-9a-f]{32}',submission_key):
             raise ProfessorRequestError('Use a valid submission key. Refresh the form.')
         if 'participants' in values and not isinstance(values['participants'],list):
             raise ProfessorRequestError('Participants must be a list of required committee participants.')
         with self.database.transaction() as session:
-            state_row(session,True)
+            state = state_row(session,True)
             self._instructor(session,actor)
             item = dict(values,requesterId=actor)
+            linked = []
+            row = None
+            if key is not None:
+                if type(key) is not int or type(revision) is not int:
+                    raise ProfessorRequestError('A current request revision is required.')
+                row = session.scalar(select(ResourceRequest).where(ResourceRequest.id == key,
+                    ResourceRequest.requester_id == actor).with_for_update())
+                if row is None:
+                    raise PermissionError('This academic request is unavailable or private.')
+                if row.revision != revision:
+                    raise ProfessorRequestError('The request changed. Refresh before revising.')
+                if session.get(RequestWithdrawal, key):
+                    raise ProfessorRequestError('Withdrawn requests are preserved as history.')
+                if state.active_run_id is not None and session.get(RequestDecision, (state.active_run_id, key)) is not None:
+                    raise ProfessorRequestError('Requests included in the active publication are read-only, even after eligibility changes. An authorized replacement publication must occur before revision.')
+                linked = list(session.scalars(select(AcademicRequestSection.section_id)
+                    .where(AcademicRequestSection.request_id == key).order_by(AcademicRequestSection.section_id)))
+                if 'courseSectionIds' in item and item['courseSectionIds'] != linked:
+                    raise ProfessorRequestError('A declaration revision preserves its original course sections.')
+            if 'courseSectionIds' in item or linked:
+                try:
+                    course = assigned_course(session, actor, item.get('courseSectionIds', linked), lock=True)
+                except ValueError as error:
+                    raise ProfessorRequestError(str(error)) from error
+                if item['type'] not in ('Exam', 'OneTime', 'Recurring'):
+                    raise ProfessorRequestError('Choose an exam or teaching request for linked course sections.')
+                item['courseSectionIds'] = course['sectionIds']
+                if item['type'] == 'Exam':
+                    if not isinstance(item.get('exam'), dict):
+                        raise ProfessorRequestError('Enter the examination declaration.')
+                    item['exam'] = dict(item.get('exam', {}), courseCode=course['code'], courseName=course['title'])
             for field,maximum in (('title',500),('purpose',2000),('facultyDeclaration',500)):
                 value=item.get(field,'')
                 if not isinstance(value,str) or len(value.strip())>maximum or (field!='facultyDeclaration' and not value.strip()):
@@ -175,7 +242,7 @@ class ProfessorService:
                 active=set(session.scalars(select(User.id).where(func.lower(User.status)=='active')))
                 if not people or any(p['userId'] not in active or len(p.get('role',''))>100 for p in people):
                     raise ProfessorRequestError('Select at least one active required participant with a valid declared role.')
-            if key is None:
+            if row is None:
                 prior=session.scalar(select(ResourceRequest).where(ResourceRequest.submission_key==submission_key))
                 if prior is not None:
                     meta=session.get(RequestEligibility,prior.id)
@@ -186,17 +253,9 @@ class ProfessorService:
                 if prior is None:
                     meta.origin,meta.submitted_by='Professor',actor
                     meta.version+=1
+                    session.add_all(AcademicRequestSection(request_id=result, section_id=section)
+                                    for section in item.get('courseSectionIds', []))
                 return result
-            if type(key) is not int or type(revision) is not int:
-                raise ProfessorRequestError('A current request revision is required.')
-            row=session.scalar(select(ResourceRequest).where(ResourceRequest.id==key,ResourceRequest.requester_id==actor).with_for_update())
-            if row is None:
-                raise PermissionError('This academic request is unavailable or private.')
-            if row.revision!=revision:
-                raise ProfessorRequestError('The request changed. Refresh before revising.')
-            if session.scalar(select(RequestDecision.request_id).where(RequestDecision.run_id==state_row(session).active_run_id,
-                    RequestDecision.request_id==key).limit(1)) is not None:
-                raise ProfessorRequestError('Requests included in the active publication are read-only, even after eligibility changes. An authorized replacement publication must occur before revision.')
             for field,attribute in (('type','type'),('spaceId','resource_id'),('participantCount','participant_count'),
                     ('title','title'),('purpose','purpose'),('facultyDeclaration','faculty_declaration'),
                     ('requiredFeature','required_feature'),('requiredBuilding','required_building')):

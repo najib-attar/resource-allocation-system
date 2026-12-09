@@ -1,7 +1,7 @@
 """Private event inbox; no scheduling rules or parsing of lifecycle messages."""
 
 from datetime import datetime, timezone
-from sqlalchemy import String, case, cast, func, literal, or_, select, union_all, update
+from sqlalchemy import Integer, String, case, cast, func, literal, or_, select, union_all, update
 from sqlalchemy.orm import aliased
 from .equipment_access import custodian_faculties
 from .feedback_access import visible_scope
@@ -12,7 +12,7 @@ from .persistence.models import (Appointment, AppointmentEvent, AppointmentInvit
     AppointmentProfessor, Notification, RoomEvent, RoomInvitation, StudentRoomRequest, User,
     BorrowRequest, EquipmentCustodian, EquipmentEvent, WaitingListEntry, FeedbackEvent, ResourceFeedback,
     EligibilityEvent, GroupMeeting, GroupMeetingEvent, GroupMeetingParticipant,
-    LoginAccount, RequestEligibility, ResourceRequest, Role, WaitingOffer)
+    AllocationRun, LoginAccount, RequestEligibility, RequestHistory, ResourceRequest, Role, WaitingOffer)
 
 
 INBOX_KINDS = {
@@ -26,10 +26,13 @@ INBOX_KINDS = {
 INBOX_READ_STATES = {'all': 'All updates', 'unread': 'Unread only', 'read': 'Read only'}
 
 
-def _kinds(session):
+def _kinds(session, user):
+    kinds = dict(INBOX_KINDS)
+    if session.get(Role, user.primary_role_id).name == 'Instructor':
+        kinds['academic'] = 'Academic allocation'
     if session.info.get('group_meeting_pilot'):
-        return {**INBOX_KINDS, 'group_meeting': 'Group meetings'}
-    return INBOX_KINDS
+        kinds['group_meeting'] = 'Group meetings'
+    return kinds
 
 
 def _filters(visible, kind, read_state, kinds):
@@ -176,7 +179,15 @@ def _visible(actor, pilot_enabled=False):
         RequestEligibility, RequestEligibility.request_id == ResourceRequest.id).where(
         Notification.recipient_id == actor, ResourceRequest.requester_id.in_(instructor),
         EligibilityEvent.origin == 'Professor', EligibilityEvent.status.in_(('Eligible', 'Eligibility Rejected')))
-    sources = [appointments, rooms, equipment, feedback, eligibility]
+    academic = select(Notification.id, Notification.read_at, RequestHistory.created_at,
+        RequestHistory.message, ResourceRequest.title.label('subject'), ResourceRequest.id.label('subject_id'),
+        literal('academic').label('kind'), cast(literal(None), Integer).label('actor_id'),
+        Notification.recipient_id, literal('Published result').label('current_status'),
+        RequestHistory.id.label('review_version')).join(RequestHistory, RequestHistory.id == Notification.academic_history_id).join(
+        AllocationRun, AllocationRun.id == RequestHistory.run_id).join(ResourceRequest,
+        ResourceRequest.id == RequestHistory.request_id).where(Notification.recipient_id == actor,
+        ResourceRequest.requester_id.in_(instructor), RequestHistory.kind == 'publication', AllocationRun.status == 'success')
+    sources = [appointments, rooms, equipment, feedback, eligibility, academic]
     if pilot_enabled:
         meetings = select(Notification.id, Notification.read_at, GroupMeetingEvent.created_at, GroupMeetingEvent.message,
             GroupMeeting.purpose.label('subject'), GroupMeeting.id.label('subject_id'), literal('group_meeting').label('kind'),
@@ -200,6 +211,7 @@ class NotificationService:
         user = session.get(User, actor) if type(actor) is int and actor > 0 else None
         if user is None or user.status.casefold() != 'active':
             raise PermissionError('An active university identity is required.')
+        return user
 
     def inbox(self, actor, limit=20):
         if type(limit) is not int or not 1 <= limit <= 100:
@@ -214,8 +226,9 @@ class NotificationService:
     @staticmethod
     def _items(session, visible, clauses, limit):
         sender, recipient = aliased(User), aliased(User)
-        rows = session.execute(select(visible, sender.name.label('sender_name'), recipient.name.label('recipient_name'))
-            .join(sender, sender.id == visible.c.actor_id).join(recipient, recipient.id == visible.c.recipient_id)
+        rows = session.execute(select(visible, func.coalesce(sender.name, 'Allocation administration').label('sender_name'),
+            recipient.name.label('recipient_name')).outerjoin(sender, sender.id == visible.c.actor_id)
+            .join(recipient, recipient.id == visible.c.recipient_id)
             .where(*clauses).order_by(visible.c.created_at.desc(), visible.c.id.desc()).limit(limit)).mappings()
         items = [dict(row) for row in rows]
         for kind in ('room', 'equipment'):
@@ -239,8 +252,7 @@ class NotificationService:
         if before is not None and (type(before) is not int or not 1 <= before <= 9223372036854775807):
             raise ValueError('This page of Inbox history is unavailable.')
         with self.database.transaction(read_only=True) as session:
-            self._identity(session, actor)
-            kinds = _kinds(session)
+            kinds = _kinds(session, self._identity(session, actor))
             visible = _visible(actor, session.info.get('group_meeting_pilot'))
             clauses = _filters(visible, kind, read_state, kinds)
             unread, through_id = session.execute(select(func.count(), func.max(visible.c.id)).where(
@@ -266,7 +278,7 @@ class NotificationService:
         if type(key) is not int or not 0 <= key <= 9223372036854775807:
             raise ValueError('Invalid notification identifier.')
         with self.database.transaction() as session:
-            self._identity(session, actor)
+            user = self._identity(session, actor)
             visible = _visible(actor, session.info.get('group_meeting_pilot'))
             eligible = select(visible.c.id)
             if notification_id is not None:
@@ -274,6 +286,6 @@ class NotificationService:
                 if session.scalar(eligible) is None:
                     raise PermissionError('This notification is unavailable or private.')
             else:
-                eligible = eligible.where(visible.c.id <= through_id, *_filters(visible, kind, read_state, _kinds(session)))
+                eligible = eligible.where(visible.c.id <= through_id, *_filters(visible, kind, read_state, _kinds(session, user)))
             session.execute(update(Notification).where(Notification.id.in_(eligible), Notification.read_at.is_(None)).values(
                 read_at=datetime.now(timezone.utc)))

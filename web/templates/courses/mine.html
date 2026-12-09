@@ -23,7 +23,37 @@
     {% endfor %}
     {% if not schedule.classes %}<p>No published classes in the selected week.</p>{% endif %}
 </section>
-{% if schedule.sections %}
+{% if teaching and schedule.teaching %}
+    {% for group in schedule.teaching %}
+    {% set group_index = loop.index %}
+    <section class="panel">
+        <h2>{{ group.code }} · {{ group.title }}</h2>
+        <p>{{ group.term }}</p>
+        <form action="{{ url_for('professor.form') }}" method="get">
+            <fieldset><legend>Choose one or more sections</legend>
+                {% for section in group.sections %}
+                <label class="check-label"><input type="checkbox" name="sectionIds" value="{{ section.id }}"{% if loop.length == 1 %} checked{% endif %}>
+                    CRN {{ section.crn }} · {{ 'Enrollment records unavailable' if section.enrollment is none else section.enrollment ~ ' enrolled participants recorded' }}
+                    {% if section.quota is not none %} · Published quota {{ section.quota }}{% endif %}
+                </label>
+                {% for meeting in section.meetings %}
+                    <p>{{ meeting.day }} · {{ meeting.start }}–{{ meeting.end }} · {{ meeting.location }}</p>
+                {% else %}<p>No published weekly teaching time.</p>{% endfor %}
+                {% endfor %}
+            </fieldset>
+            <div class="service-actions">
+                <button class="button-secondary" name="courseAction" value="exam">Request exam</button>
+                <button class="button-secondary" name="courseAction" value="lecture">Request additional lecture</button>
+                <button class="button-secondary" name="courseAction" value="lab">Request laboratory session</button>
+                <a href="#related-{{ group_index }}">View related academic requests</a>
+            </div>
+        </form>
+        <h3 id="related-{{ group_index }}">Related academic requests</h3>
+        {% if group.related %}<ul>{% for key, title in group.related.items() %}<li><a href="{{ url_for('professor.page', request_id=key) }}">{{ title }}</a></li>{% endfor %}</ul>
+        {% else %}<p>No requests are linked to these sections.</p>{% endif %}
+    </section>
+    {% endfor %}
+{% elif schedule.sections %}
     {{ section_cards(schedule.sections, true) }}
 {% else %}
     <section class="panel"><h2>{{ 'Teaching assignments' if teaching else 'Enrolled sections' }}</h2><p>{{ 'No published teaching assignments are linked to this account.' if teaching else 'No demo enrolments are linked to this account.' }}</p></section>

@@ -9,6 +9,10 @@ erDiagram
         varchar_100 timezone
         boolean is_semester
     }
+    academic_request_section {
+        integer request_id PK,FK
+        integer section_id PK,FK
+    }
     allocation {
         bigint id PK "identity"
         bigint run_id FK
@@ -396,6 +400,7 @@ erDiagram
         bigint feedback_event_id FK "nullable"
         bigint eligibility_event_id FK "nullable"
         bigint group_meeting_event_id FK "nullable"
+        bigint academic_history_id FK "nullable"
         timestamptz read_at "nullable"
     }
     organization_unit {
@@ -459,6 +464,10 @@ erDiagram
         integer day
         integer start_minutes
         integer end_minutes
+    }
+    request_withdrawal {
+        integer request_id PK,FK
+        integer request_revision
     }
     research_task {
         integer owner_id PK,FK
@@ -786,6 +795,8 @@ erDiagram
     alembic_version {
         varchar_32 version_num PK
     }
+    resource_request ||--o{ academic_request_section : request_id
+    course_section ||--o{ academic_request_section : section_id
     resource ||--o{ allocation : resource_id
     request_decision ||--o{ allocation : run_id_request_id
     resource_request ||--o{ allocation_eligibility : request_id
@@ -862,6 +873,7 @@ erDiagram
     university_user ||--o| login_account : user_id
     resource ||--o{ meeting_suggestion : resource_id
     suggestion_group ||--o{ meeting_suggestion : run_id_request_id
+    request_history o|--o{ notification : academic_history_id
     appointment_event o|--o{ notification : appointment_event_id
     eligibility_event o|--o{ notification : eligibility_event_id
     equipment_event o|--o{ notification : equipment_event_id
@@ -881,6 +893,7 @@ erDiagram
     resource_request ||--o{ request_participant : request_id
     university_user ||--o{ request_participant : user_id
     resource_request ||--|{ request_slot : request_id
+    resource_request ||--o| request_withdrawal : request_id
     university_user ||--o{ research_task : owner_id
     login_account o|--o{ reservation_occurrence : decided_by
     reservation_series ||--o{ reservation_occurrence : series_id

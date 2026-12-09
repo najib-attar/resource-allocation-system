@@ -146,16 +146,32 @@ persistence.
 
 ## ER diagrams and physical inventory
 
+Migration `0051m` adds `request_withdrawal`, a durable record keyed by the
+withdrawn request and its previous revision. An insertion locks application
+state, verifies the unpublished revision and advances the existing academic
+revision guard. Existing eligibility audit triggers invalidate stale runs
+and decisions. The new review guard prevents later approval of a withdrawn
+request. `academic_request_section` records the selected course sections.
+The service checks each teaching assignment while writing the link, and the
+FKs preserve the source relationship. No links are inferred from old request
+titles or course codes.
+
+The optional notification FK `academic_history_id` points to a committed
+publication receipt in `request_history`. Each run/request has at most one
+publication receipt, with at most one delivery per recipient. The source
+check still requires exactly one event. Downgrade stops if it would discard
+withdrawals, linked sections or publication delivery records.
+
 ![High-level ER diagram](database-er-high-level.svg)
 
 - [High-level Mermaid source](database-er-high-level.mmd): principal entities, using only actual foreign-key relationships.
-- [Complete physical ER diagram](database-er-physical.svg) and [Mermaid source](database-er-physical.mmd) cover all 75 application tables, Alembic's infrastructure table, and their columns and relationships.
+- [Complete physical ER diagram](database-er-physical.svg) and [Mermaid source](database-er-physical.mmd) cover the application tables, Alembic's infrastructure table, and their columns and relationships.
 - [Physical schema catalog](database-schema-catalog.md): every column's type/nullability/default, composite keys, unique/check constraints, indexes and deletion policy.
 
 `alembic_version` is Alembic's migration infrastructure. The diagram sources
 and catalog are generated from the application models and include this marker. Use
 `python scripts/generate_database_diagrams.py`; `--check` detects drift in tests/CI.
-The zoomable SVGs reflect these same table/relationship sources (Graphviz layout).
+The zoomable SVGs reflect these same table and relationship sources.
 The portable Mermaid sources can also be rendered with Mermaid CLI, for example:
 
 ```text

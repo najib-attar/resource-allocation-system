@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from .calendar_service import aware, university_zone
 from .personal_schedule_service import read_schedule, select_calendar
 from .persistence.models import (Appointment, AppointmentProfessor, ProfessorAvailability, User,
-    RequestEligibility, RequestDecision, ResourceRequest)
+    RequestEligibility, RequestDecision, RequestWithdrawal, ResourceRequest)
 from .professor_service import ProfessorService
 from .notification_service import NotificationService
 
@@ -50,7 +50,8 @@ class ProfessorDashboardService:
             requests = academic._query(actor, run)
             cards = [academic._summary(*row) for row in session.execute(requests.order_by(
                 ResourceRequest.submission_order.desc()).limit(self.LIMIT))]
-            review_query = requests.where(RequestEligibility.status == 'Pending Eligibility Review')
+            review_query = requests.where(RequestEligibility.status == 'Pending Eligibility Review',
+                                          RequestWithdrawal.request_id.is_(None))
             results = [academic._summary(*row) for row in session.execute(requests.where(
                 RequestDecision.status.is_not(None)).order_by(ResourceRequest.submission_order.desc()).limit(self.LIMIT))]
             home = dict(name=person.name, now=now.astimezone(zone), zone=zone.key,

@@ -1,6 +1,6 @@
 # Physical schema catalog
 
-Generated from SQLAlchemy metadata. `alembic_version` is migration infrastructure, not one of the 80 application tables.
+Generated from SQLAlchemy metadata. `alembic_version` is migration infrastructure, not one of the 82 application tables.
 
 Foreign keys use PostgreSQL **NO ACTION** unless explicitly marked RESTRICT; no implicit cascading deletion. Nullable columns are explicitly listed; all others are NOT NULL.
 ORM Python defaults are not server defaults. SQL import/admin tools must supply required values unless an identity/server default is listed.
@@ -21,6 +21,20 @@ Explicit named calendar validity and timezone; no inferred legacy dates.
 - Primary key: `id`.
 - Check: `start_date <= end_date`.
 - Unique: `name`.
+
+## academic_request_section
+
+Authoritative links from an academic request to selected course sections, checked against the owner teaching assignments at submission.
+
+| Column | PostgreSQL Type | Keys | Nullable | Generated / Default |
+|---|---|---|---|---|
+| request_id | integer | PK; FK -> resource_request.id | no | - |
+| section_id | integer | PK; FK -> course_section.id | no | - |
+
+- Primary key: `request_id, section_id`.
+- Foreign key: `(request_id) -> resource_request (id)`; NO ACTION.
+- Foreign key: `(section_id) -> course_section (id)`; NO ACTION.
+- Index: `ix_academic_request_section_section_id (section_id)`.
 
 ## allocation
 
@@ -927,7 +941,7 @@ Ranked structured time/resource alternatives returned by C++.
 
 ## notification
 
-Recipient-scoped event inbox and durable read state with exactly one appointment, room, equipment, feedback, eligibility or group meeting event.
+Recipient-scoped event inbox and durable read state with exactly one appointment, room, equipment, feedback, eligibility, group meeting or academic publication event.
 
 | Column | PostgreSQL Type | Keys | Nullable | Generated / Default |
 |---|---|---|---|---|
@@ -939,9 +953,11 @@ Recipient-scoped event inbox and durable read state with exactly one appointment
 | feedback_event_id | bigint | FK -> feedback_event.id | yes | - |
 | eligibility_event_id | bigint | FK -> eligibility_event.id | yes | - |
 | group_meeting_event_id | bigint | FK -> group_meeting_event.id | yes | - |
+| academic_history_id | bigint | FK -> request_history.id | yes | - |
 | read_at | timestamp with time zone | - | yes | - |
 
 - Primary key: `id`.
+- Foreign key: `(academic_history_id) -> request_history (id)`; NO ACTION.
 - Foreign key: `(appointment_event_id) -> appointment_event (id)`; NO ACTION.
 - Foreign key: `(eligibility_event_id) -> eligibility_event (id)`; NO ACTION.
 - Foreign key: `(equipment_event_id) -> equipment_event (id)`; NO ACTION.
@@ -949,13 +965,15 @@ Recipient-scoped event inbox and durable read state with exactly one appointment
 - Foreign key: `(group_meeting_event_id) -> group_meeting_event (id)`; NO ACTION.
 - Foreign key: `(recipient_id) -> university_user (id)`; NO ACTION.
 - Foreign key: `(room_event_id) -> room_event (id)`; NO ACTION.
-- Check: `num_nonnulls(appointment_event_id, room_event_id, equipment_event_id, feedback_event_id, eligibility_event_id, group_meeting_event_id) = 1`.
+- Check: `num_nonnulls(appointment_event_id, room_event_id, equipment_event_id, feedback_event_id, eligibility_event_id, group_meeting_event_id, academic_history_id) = 1`.
+- Unique: `recipient_id, academic_history_id`.
 - Unique: `recipient_id, appointment_event_id`.
 - Unique: `recipient_id, eligibility_event_id`.
 - Unique: `recipient_id, equipment_event_id`.
 - Unique: `recipient_id, feedback_event_id`.
 - Unique: `recipient_id, group_meeting_event_id`.
 - Unique: `recipient_id, room_event_id`.
+- Index: `ix_notification_academic_history_id (academic_history_id)`.
 - Index: `ix_notification_appointment_event_id (appointment_event_id)`.
 - Index: `ix_notification_eligibility_event_id (eligibility_event_id)`.
 - Index: `ix_notification_equipment_event_id (equipment_event_id)`.
@@ -1084,6 +1102,7 @@ Timestamped save/import/decision events with optional run provenance.
 - Foreign key: `(run_id) -> allocation_run (id)`; NO ACTION.
 - Index: `ix_request_history_request_id (request_id)`.
 - Index: `ix_request_history_run_id (run_id)`.
+- Index: `uq_request_history_publication (run_id, request_id)`.
 
 ## request_participant
 
@@ -1120,6 +1139,19 @@ Ordered weekly occurrences; multiple rows represent recurrence.
 - Check: `day BETWEEN 1 AND 7`.
 - Check: `ordinal > 0`.
 - Check: `start_minutes >= 0 AND start_minutes < end_minutes AND end_minutes <= 1440`.
+
+## request_withdrawal
+
+Permanent withdrawal of an owner request revision before active publication; invalidates eligibility and in-flight allocation inputs.
+
+| Column | PostgreSQL Type | Keys | Nullable | Generated / Default |
+|---|---|---|---|---|
+| request_id | integer | PK; FK -> resource_request.id | no | - |
+| request_revision | integer | - | no | - |
+
+- Primary key: `request_id`.
+- Foreign key: `(request_id) -> resource_request (id)`; NO ACTION.
+- Check: `request_revision > 0`.
 
 ## research_task
 

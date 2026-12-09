@@ -304,12 +304,27 @@ class MeetingSuggestion(Base):
 
 class RequestHistory(Base):
     __tablename__ = "request_history"
+    __table_args__ = (Index("uq_request_history_publication", "run_id", "request_id", unique=True,
+                            postgresql_where=text("kind = 'publication'")),)
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     request_id: Mapped[int] = mapped_column(ForeignKey("resource_request.id"), index=True)
     run_id: Mapped[int | None] = mapped_column(ForeignKey("allocation_run.id"), index=True)
     kind: Mapped[str] = mapped_column(String(30))
     message: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RequestWithdrawal(Base):
+    __tablename__ = "request_withdrawal"
+    __table_args__ = (CheckConstraint("request_revision > 0", name="ck_request_withdrawal_revision"),)
+    request_id: Mapped[int] = mapped_column(ForeignKey("resource_request.id"), primary_key=True)
+    request_revision: Mapped[int] = mapped_column(Integer)
+
+
+class AcademicRequestSection(Base):
+    __tablename__ = "academic_request_section"
+    request_id: Mapped[int] = mapped_column(ForeignKey("resource_request.id"), primary_key=True)
+    section_id: Mapped[int] = mapped_column(ForeignKey("course_section.id"), primary_key=True, index=True)
 
 
 class SchedulingPreferenceRevision(Base):
@@ -937,13 +952,14 @@ class GroupMeetingEvent(Base):
 class Notification(Base):
     __tablename__ = "notification"
     __table_args__ = (
-        CheckConstraint("num_nonnulls(appointment_event_id, room_event_id, equipment_event_id, feedback_event_id, eligibility_event_id, group_meeting_event_id) = 1", name="ck_notification_source"),
+        CheckConstraint("num_nonnulls(appointment_event_id, room_event_id, equipment_event_id, feedback_event_id, eligibility_event_id, group_meeting_event_id, academic_history_id) = 1", name="ck_notification_source"),
         UniqueConstraint("recipient_id", "appointment_event_id"),
         UniqueConstraint("recipient_id", "room_event_id"),
         UniqueConstraint("recipient_id", "equipment_event_id"),
         UniqueConstraint("recipient_id", "feedback_event_id"),
         UniqueConstraint("recipient_id", "eligibility_event_id"),
         UniqueConstraint("recipient_id", "group_meeting_event_id", name="uq_notification_group_meeting_event"),
+        UniqueConstraint("recipient_id", "academic_history_id"),
         Index("ix_notification_recipient_read_id", "recipient_id", "read_at", "id"),
     )
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -954,6 +970,7 @@ class Notification(Base):
     feedback_event_id: Mapped[int | None] = mapped_column(ForeignKey("feedback_event.id"), index=True)
     eligibility_event_id: Mapped[int | None] = mapped_column(ForeignKey("eligibility_event.id"), index=True)
     group_meeting_event_id: Mapped[int | None] = mapped_column(ForeignKey("group_meeting_event.id"), index=True)
+    academic_history_id: Mapped[int | None] = mapped_column(ForeignKey("request_history.id"), index=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
