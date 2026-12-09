@@ -18,8 +18,8 @@ from web.backend_executable import file_sha256
 from web.cdmcs_rehearsal import RehearsalFixture
 from web.engine_gateway import EngineGateway
 from web.equipment_service import EquipmentService
-from web.group_meeting_reschedule import propose
-from web.group_meeting_service import decide, submit
+from web.group_meeting_reschedule import propose, respond
+from web.group_meeting_service import cancel, decide, submit
 from web.persistence.models import (Appointment, AppointmentProfessor, BusySlot, GroupMeetingAvailability, RoomClosure)
 from web.student_activity_service import StudentActivityService
 from web.student_dashboard_service import StudentDashboardService
@@ -115,12 +115,11 @@ class StudentActivityTests(RoomFixture):
         self.assertEqual(authorized_client(web_app.app, 2).get('/student/activity').status_code, 403)
         self.assertIn('PRIVATE peer title', authorized_client(web_app.app, 4).get('/student/activity').text)
 
-    def test_physical_room_dedup_and_current_meeting_consent(self):
+    def meeting_fixture(self, roster):
         if not os.environ.get('CDMCS_REHEARSAL_TEST_ENGINE'):
             self.skipTest('Verified native CDMCS executable required.')
         self.database.sessions.configure(info={'group_meeting_pilot': True})
         engine = Path(os.environ['CDMCS_REHEARSAL_TEST_ENGINE'])
-        roster = {1: {'role': 'Student'}, 4: {'role': 'Student'}}
         midnight = START - timedelta(hours=10)
         fixture = RehearsalFixture(self.database, engine, file_sha256(engine), tuple(roster),
                                    midnight, midnight + timedelta(days=3))
@@ -129,6 +128,12 @@ class StudentActivityTests(RoomFixture):
                 session.add(GroupMeetingAvailability(owner_id=uid, revision=1, valid_from=START.date(),
                     valid_until=START.date() + timedelta(days=2), allow_relocation=False,
                     windows=[{'weekday':1, 'start':'09:00', 'end':'18:00'}]))
+        return fixture
+
+    def test_physical_room_dedup_and_current_meeting_consent(self):
+        roster = {1: {'role': 'Student'}, 4: {'role': 'Student'}}
+        fixture = self.meeting_fixture(roster)
+        with self.database.transaction() as session:
             booking = self.rooms.submit_group_meeting(session, 1, purpose='Physical fixture room', start=START,
                 duration=30, participant_ids=[1, 4], features=['computers'], room_id=303, submission_key='a'*64)
         self.rooms.decide(booking, 6, 1, True)
@@ -136,6 +141,8 @@ class StudentActivityTests(RoomFixture):
             physical = submit(session, fixture, 1, roster, sides={1:'host',4:'guest'}, purpose='Physical fixture meeting',
                               start=START, duration=30, room_id=booking, features=['computers'])
         now = START - timedelta(minutes=30)
+        room_url = f'/rooms/{booking}'
+        self.assertIn(room_url, {event['url'] for event in self.home.overview(1, now=now)['todayEvents']})
         self.assertEqual(self.activity.load(4, group='action', now=now)['items'][0]['action'], 'Respond to meeting request')
         with self.database.transaction() as session:
             decide(session, fixture, 4, roster, physical, 1, 'approve')
@@ -151,3 +158,53 @@ class StudentActivityTests(RoomFixture):
         action = self.activity.load(4, group='action', now=now)['items'][0]
         self.assertEqual((action['action'], action['endpoint']), ('Respond to reschedule proposal', 'group_meeting_reschedule.detail'))
         self.assertFalse(self.activity.load(1, group='action', now=now)['items'])
+        self.database.sessions.configure(info={})
+        self.assertEqual([row['id'] for row in self.activity.load(1, kind='room', now=now)['items']], [booking])
+        self.assertEqual([event['url'] for event in self.home.overview(1, now=now)['todayEvents']], [room_url])
+        self.database.sessions.configure(info={'group_meeting_pilot': True})
+        with self.database.transaction() as session:
+            cancel(session, 1, physical, 1)
+        self.assertEqual([row['id'] for row in self.activity.load(1, kind='room', now=now)['items']], [booking])
+        self.assertIn(room_url, {event['url'] for event in self.home.overview(1, now=now)['todayEvents']})
+
+    def test_independent_room_survives_declines_private_meetings_and_replacement(self):
+        roster = {1: {'role': 'Student'}, 2: {'role': 'Instructor'}, 4: {'role': 'Student'}}
+        fixture = self.meeting_fixture(roster)
+        room = self.rooms.submit(1, self.values(category='meeting', duration=30, participantIds=[4]), [], 303)
+        self.rooms.decide(room, 6, 1, True)
+        now = START - timedelta(minutes=30)
+
+        def visible_rooms(actor):
+            return [row['id'] for row in self.activity.load(actor, kind='room', now=now)['items']]
+
+        with self.database.transaction() as session:
+            declined = submit(session, fixture, 1, roster, sides={1:'host',2:'guest'}, purpose='Private physical meeting',
+                start=START, duration=30, room_id=room)
+        self.assertEqual(visible_rooms(4), [room])
+        self.assertFalse(self.activity.load(4, kind='meeting', now=now)['items'])
+        with self.database.transaction() as session:
+            decide(session, fixture, 2, roster, declined, 1, 'decline')
+        self.assertEqual(visible_rooms(1), [room])
+
+        with self.database.transaction() as session:
+            meeting = submit(session, fixture, 1, roster, sides={1:'host',2:'guest',4:'optional'},
+                purpose='Physical meeting to move', start=START, duration=30, room_id=room)
+        with self.database.transaction() as session:
+            decide(session, fixture, 2, roster, meeting, 1, 'approve')
+        with self.database.transaction() as session:
+            decide(session, fixture, 4, roster, meeting, 1, 'decline-invitation')
+        self.assertEqual(visible_rooms(4), [room])
+        self.assertIn(f'/rooms/{room}', {event['url'] for event in self.home.overview(4, now=now)['todayEvents']})
+        self.assertFalse(visible_rooms(1))
+
+        replacement_start = START + timedelta(hours=1)
+        replacement = self.request_room(room=303, category='meeting', duration=30, start=replacement_start)
+        self.rooms.decide(replacement, 6, 1, True)
+        with self.database.transaction() as session:
+            proposal = propose(session, fixture, 1, roster, meeting, 1, replacement_start, room_id=replacement)
+        with self.database.transaction() as session:
+            respond(session, fixture, 2, roster, meeting, proposal, 1, 'approve', room_service=self.rooms)
+        self.assertEqual(self.rooms.detail(room, 1)['status'], 'Confirmed')
+        self.assertEqual(visible_rooms(1), [room])
+        self.assertEqual([event['url'] for event in self.home.overview(1, now=now)['todayEvents']],
+                         [f'/rooms/{room}', f'/meetings/{meeting}'])

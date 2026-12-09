@@ -42,7 +42,7 @@
               {% if event.end %}– <time datetime="{{ event.end.isoformat() }}">{{ event.end.strftime('%H:%M' if event.end.date() == home.today else '%d %b %H:%M') }}</time>{% endif %}
             </p>
             <div><a href="{{ event.url }}">{{ event.title }}</a>
-              <p>{% if event.reminder %}Equipment deadline{% elif event.busy %}Commitment{% elif event.category == 'room' %}Room participation{% else %}Optional attendance{% endif %}{% if event.location %} · {{ event.location }}{% endif %}</p>
+              <p>{% if event.reminder %}Equipment deadline{% elif event.optional %}{{ 'Room participation' if event.category == 'room' else 'Optional attendance' }}{% elif event.state == 'completed' %}Completed commitment{% else %}Commitment{% endif %}{% if event.location %} · {{ event.location }}{% endif %}</p>
             </div>
           </li>
         {% else %}<li class="student-calendar-empty">No dated entries today.</li>{% endfor %}

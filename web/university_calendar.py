@@ -133,7 +133,7 @@ class UniversityCalendarService:
         start, end, now = selected['start'], selected['end'], selected['now']
         zone = university_zone()
 
-        def add(key, category, title, a, b, status, url, *, busy=False, note='', location='', state=None):
+        def add(key, category, title, a, b, status, url, *, busy=False, optional=False, note='', location='', state=None):
             a, b = aware(a), aware(b) if b is not None else None
             if not (start <= a < end if b is None else a < end and b > start):
                 return
@@ -143,7 +143,7 @@ class UniversityCalendarService:
             events.append({'id': key, 'category': category, 'title': title, 'start': a.astimezone(zone),
                 'end': b.astimezone(zone) if b is not None else None, 'status': status, 'state': normalized,
                 'label': STATES[normalized], 'url': url, 'busy': busy and normalized == 'confirmed',
-                'note': note, 'location': location, 'reminder': b is None})
+                'note': note, 'location': location, 'reminder': b is None, 'optional': optional})
 
         if 'academic' in categories:
             self._academic(session, actor, start, end, scope == 'published', add, warnings)
@@ -168,12 +168,12 @@ class UniversityCalendarService:
                 if not mandatory:
                     note += ' Optional invitation: ' + invited[row.id] + '; not a personal reservation.'
                 add('appointment:'+str(row.id), 'appointment', row.purpose, row.start_at, row.end_at, row.status,
-                    '/appointments/'+str(row.id), busy=mandatory and row.status == 'Confirmed', note=note,
+                    '/appointments/'+str(row.id), busy=mandatory and row.status == 'Confirmed', optional=not mandatory, note=note,
                     state='rejected' if row.status != 'Cancelled' and not mandatory and invited[row.id] == 'Declined' else None)
             for entry in group_meeting_entries(session, actor, start, end):
                 status, decision = entry['status'], entry['decision']
-                if entry['status'] == 'Confirmed' and entry['roomRequestId']:
-                    scoped_rooms.add(entry['roomRequestId'])
+                if entry['busy'] and entry['roomRequestId']:
+                    scoped_rooms.add((entry['roomRequestId'], entry['start'], entry['end']))
                 if entry['required']:
                     note, state = f'Required participant. Your decision for revision {entry["revision"]} is {decision.lower()}.', None
                 else:
@@ -183,7 +183,7 @@ class UniversityCalendarService:
                     elif status == 'Confirmed' and decision == 'Invited':
                         state = 'pending'
                 add(f'group-meeting:{entry["id"]}', 'appointment', entry['title'], entry['start'], entry['end'],
-                    status, f'/meetings/{entry["id"]}', busy=entry['busy'], note=note, state=state,
+                    status, f'/meetings/{entry["id"]}', busy=entry['busy'], optional=not entry['required'], note=note, state=state,
                     location=entry['location'])
         if 'room' in categories:
             managed = [fid for fid, uid in valid_approvers(session).items() if uid == actor] if scope == 'relevant' else []
@@ -199,17 +199,17 @@ class UniversityCalendarService:
                 .where(RoomInvitation.user_id == actor)).all())
             for row, room in room_rows:
                 own = row.organizer_id == actor
-                if row.id in scoped_rooms:
-                    continue
                 periods=series.get(row.id,[None])
                 for occurrence in periods:
+                    a, b = (occurrence.start_at, occurrence.end_at) if occurrence else (row.start_at, row.end_at)
+                    if (row.id, a, b) in scoped_rooms:
+                        continue
                     status=({'Reserved':'Confirmed','Completed':'Completed','Cancelled':'Cancelled','Rejected':'Rejected',
                              'Unavailable':'Needs Revision','Proposed':'Pending Faculty Approval'}[occurrence.status] if occurrence else row.status)
                     suffix=':occurrence:'+str(occurrence.id) if occurrence else ''
-                    add('room:'+str(row.id)+suffix, 'room', row.purpose,
-                        occurrence.start_at if occurrence else row.start_at,occurrence.end_at if occurrence else row.end_at,status,
+                    add('room:'+str(row.id)+suffix, 'room', row.purpose, a, b, status,
                         '/rooms/'+str(row.id)+('#occurrence-'+str(occurrence.id) if occurrence else ''),busy=own and status=='Confirmed',
-                        location=room.name+' - '+room.building,
+                        optional=not own, location=room.name+' - '+room.building,
                         note=('Series date '+str(occurrence.ordinal)+'. ' if occurrence else '')+
                             ('Organizer booking.' if own else 'Assigned review or optional invitation; not a personal reservation.'),
                         state='rejected' if status!='Cancelled' and not own and invitations.get(row.id)=='Declined' else None)

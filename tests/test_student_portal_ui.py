@@ -141,15 +141,20 @@ class StudentPortalTemplateTests(TestCase):
         start = self.now.replace(hour=10)
         self.home['todayEvents'] = [
             {'title':'Optional appointment', 'start':start, 'end':start + timedelta(hours=1), 'url':'/appointments/21',
-             'busy':False, 'reminder':False, 'category':'appointment'},
+             'busy':False, 'reminder':False, 'optional':True, 'category':'appointment'},
             {'title':'Equipment collection', 'start':start + timedelta(hours=2), 'end':None, 'url':'/equipment/22',
              'busy':False, 'reminder':True, 'category':'equipment'},
+            {'title':'Completed class', 'start':start - timedelta(hours=3), 'end':start - timedelta(hours=2),
+             'url':'/courses/1','busy':False, 'reminder':False, 'state':'completed', 'category':'academic'},
+            {'title':'Past personal block', 'start':start - timedelta(hours=2), 'end':start - timedelta(hours=1),
+             'url':'/appointments/calendar','busy':False, 'reminder':False, 'state':'completed', 'category':'personal'},
         ]
-        self.home['todayCount'] = 2
+        self.home['todayCount'] = 4
         _, page = self.render()
         schedule = page.find('section', **{'aria-labelledby': 'schedule-heading'})[0]
         self.assertEqual(schedule.text.count('Optional appointment'), 1)
-        self.assertIn('Optional attendance', schedule.text)
+        self.assertEqual(schedule.text.count('Optional attendance'), 1)
+        self.assertEqual(schedule.text.count('Completed commitment'), 2)
         self.assertIn('Equipment deadline', schedule.text)
         self.assertIn('/calendar/?view=day&date=2030-01-07', [a.attrs['href'] for a in schedule.find('a')])
 

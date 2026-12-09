@@ -7,7 +7,7 @@ from sqlalchemy import DateTime, and_, case, cast, false, func, literal, or_, se
 from .calendar_service import CalendarError, aware, university_zone
 from .persistence.models import (
     Appointment, AppointmentInvitation, BorrowItem, BorrowRequest, EquipmentReservation,
-    GroupMeeting, GroupMeetingConsent, GroupMeetingParticipant, GroupMeetingReschedule,
+    GroupMeeting, GroupMeetingCommitment, GroupMeetingConsent, GroupMeetingParticipant, GroupMeetingReschedule,
     GroupMeetingRescheduleDecision, LoginAccount, ReservationOccurrence, ReservationSeries,
     Role, RoomInvitation, StudentRoomRequest, User, WaitingListEntry, WaitingOffer,
 )
@@ -102,9 +102,13 @@ def _rooms(actor, now, pilot):
     awaiting_dates = open_dates.where(ReservationOccurrence.status.in_(('Proposed', 'Unavailable')))
     series = select(ReservationSeries.id).where(ReservationSeries.room_request_id == room.id).exists()
     visible = or_(room.organizer_id == actor, RoomInvitation.user_id == actor)
-    linked = select(GroupMeeting.id).where(GroupMeeting.room_request_id == room.id).exists()
-    replaced = select(GroupMeetingReschedule.id).where(GroupMeetingReschedule.status == 'Applied',
-        GroupMeetingReschedule.original_room_request_id == room.id).exists()
+    member = GroupMeetingParticipant
+    commitment = GroupMeetingCommitment
+    linked = select(GroupMeeting.id).join(member, and_(member.meeting_id == GroupMeeting.id,
+        member.user_id == actor, member.revision == GroupMeeting.revision)).join(commitment, and_(
+        commitment.meeting_id == member.meeting_id, commitment.user_id == member.user_id)).where(
+        GroupMeeting.room_request_id == room.id, GroupMeeting.status == 'Confirmed', member.side != 'optional',
+        commitment.start_at == room.start_at, commitment.end_at == room.end_at).exists() if pilot else false()
     waiting = select(WaitingListEntry.id).where(WaitingListEntry.room_request_id == room.id,
         WaitingListEntry.status != 'Assigned').exists()
     upcoming = and_(room.status == 'Confirmed', or_(upcoming_dates.exists(), and_(~series, room.end_at > now)),
@@ -123,8 +127,8 @@ def _rooms(actor, now, pilot):
                   (room.group_participant_ids.is_not(None), 'Meeting room request'),
                   (RoomInvitation.status == 'Declined', 'Invitation declined'))
     ).outerjoin(RoomInvitation, and_(RoomInvitation.request_id == room.id, RoomInvitation.user_id == actor,
-        RoomInvitation.revision == room.revision)).where(visible, ~linked, ~replaced, ~waiting,
-        literal(pilot) | room.group_participant_ids.is_(None))
+        RoomInvitation.revision == room.revision)).where(visible, or_(series, ~linked), ~waiting,
+        or_(literal(pilot), room.group_participant_ids.is_(None), room.status == 'Confirmed'))
 
 
 def _equipment(actor, now):

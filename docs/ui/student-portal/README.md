@@ -25,12 +25,30 @@ remain tracked. The integration cleanup archives redundant raw evidence at its
 immutable audited Git revision and in a hash-verified local archive; see the
 acceptance report and artifact-cleanup.csv. Evidence from earlier work is not counted as a new run.
 
-My Activity uses the existing `/student/#my-activity` summary and existing service
-hubs. A unified cross-service endpoint, published office-hours browser, public
-cost preferences and availability alerts remain deferred. This frontend phase added
-no backend feature, authentication behavior, schema or optimizer activation. Later
-authentication and eligibility changes are documented in
-[database operations](../../database-operations.md).
+## Campus Space R01–R08 implementation
+
+| Requirement | Implemented behavior |
+| --- | --- |
+| R01 · Unified Meetings | Students can reach ordinary appointments and CDMCS meetings through Meetings on an enabled faculty runtime. The ordinary appointment workflow remains available with CDMCS disabled. |
+| R02 · Room eligibility | Independent bookings and physical meetings use separate, explicit room permissions. The room directory shows stored facilities, capacity, restrictions and dated availability. |
+| R03 · Facilities and equipment | Installed facilities stay with the room catalogue. Equipment borrowing has its own approval, pickup, verified return and extension workflow. |
+| R04 · Automatic reminders | The existing Inbox receives durable reminders for confirmed commitments and equipment pickup, return and overdue deadlines. The owned fictional faculty launcher can process these while serving. |
+| R05 · Waiting-list confirmation | Staff preapproval can lead to a time-limited offer with an exclusive room or complete equipment hold. Students must accept before a reservation is created. Decline or expiry releases the hold. |
+| R06 · Resource issue reporting | Students report problems from eligible room use or equipment loans and receive a private receipt. Responsible staff retain their existing review tools and history. |
+| R07 · My Activity | The paginated `/student/activity` view combines authorized appointments, meetings, rooms, equipment and waiting lists with status filters and service links. A room entry is deduplicated only when the same interval is represented by the student's confirmed meeting commitment. |
+| R08 · Student Home | Home shows required actions, deadlines, today's university-time schedule and counts for upcoming and pending activity. Completed commitments remain distinct from optional invitations. |
+
+The [database operations guide](../../database-operations.md) covers local
+scheduler setup and the shared workflows. Existing eligibility, consent and
+physical handover safeguards still apply. The migration head is `0051l`.
+
+## Release verification
+
+Student Portal development is closed at the local integration checkpoint.
+A5 comprehensive application regression and final manual acceptance are pending
+project-wide release requirements after all application portals are complete.
+The earlier CDMCS scientific evidence and acceptance records remain available
+in the [CDMCS research documentation](../../research/cdmcs-rehearsal/final-acceptance.md).
 
 ## Reproduction
 
