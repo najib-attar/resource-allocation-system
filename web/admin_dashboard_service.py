@@ -8,13 +8,15 @@ from datetime import date, datetime, time, timedelta, timezone
 from sqlalchemy import and_, func, or_, select
 
 from .academic_eligibility import administrator, outstanding_legacy_query
+from .admin_management_service import configuration_gaps, unresolved_records
 from .calendar_service import university_zone
 from .equipment_access import custodian_faculties
 from .feedback_access import managed_scope, room_faculties
 from .notification_service import _visible
-from .persistence.models import (Allocation, AllocationRun, BorrowRequest, EquipmentUnit,
+from .persistence.models import (Allocation, AllocationRun, BorrowItem, BorrowRequest, EquipmentReservation, EquipmentUnit,
+    LegacyCalendarBinding,
     EquipmentType, RequestDecision, RequestEligibility, Resource, ResourceFeedback,
-    OrganizationUnit, ResourceRequest, StudentRoomRequest, User, WaitingListEntry)
+    OrganizationUnit, ResourceRequest, StudentRoomRequest, User, WaitingListEntry, WaitingOffer, WaitingResourceHold)
 from .persistence.repository import state_row
 
 
@@ -43,9 +45,10 @@ class AdminDashboardService:
             'issues': managed_scope(actor),
         }
 
-    def load(self, actor, queue='all'):
+    def load(self, actor, queue='all', now=None):
         if queue not in self.QUEUES:
             raise ValueError('Choose a supported action queue.')
+        now = now or datetime.now(timezone.utc)
         with self.database.transaction(read_only=True) as session:
             administrator(session, actor)
             state = state_row(session)
@@ -90,7 +93,15 @@ class AdminDashboardService:
                 AllocationRun.created_at, AllocationRun.input_revision).where(
                 AllocationRun.id == state.active_run_id)).first() if state.active_run_id else None
             visible = _visible(actor)
+            follow_up = self._follow_up(session, scopes, state, now)
+            public_dated = select(ResourceRequest.id).where(ResourceRequest.calendar_public.is_(True),
+                select(Allocation.id).where(Allocation.run_id == state.active_run_id,
+                    Allocation.request_id == ResourceRequest.id).exists(),
+                select(LegacyCalendarBinding.id).where(LegacyCalendarBinding.request_id == ResourceRequest.id).exists())
             return dict(name=session.get(User, actor).name, queue=queue, queues=queues,
+                followUp=follow_up, configurationGaps=configuration_gaps(session),
+                unresolved=session.scalar(select(func.count()).select_from(unresolved_records(state.active_run_id))),
+                publicDated=self._count(session, public_dated),
                 legacyOutstanding=self._count(session, legacy), strategy=state.strategy,
                 activeRun=dict(id=run.id, strategy=run.strategy, created=run.created_at,
                     inputsChanged=run.input_revision != state.input_revision) if run else None,
@@ -107,6 +118,31 @@ class AdminDashboardService:
                 equipmentUnits=session.scalar(select(func.count()).select_from(EquipmentUnit).join(
                     EquipmentType, EquipmentType.id == EquipmentUnit.type_id).where(
                     EquipmentType.faculty_id.in_(custodian_faculties(actor)))))
+
+    def _follow_up(self, session, scopes, state, now):
+        entry, offer, room, loan = WaitingListEntry, WaitingOffer, StudentRoomRequest, BorrowRequest
+        notice = func.greatest(func.coalesce(entry.notice_minutes, 0), state.waiting_notice_minutes or 0)
+        deadline = func.least(offer.deadline, func.coalesce(room.start_at, loan.start_at)
+                              - func.make_interval(0, 0, 0, 0, 0, notice))
+        offers = select(entry.id, offer.resource_label.label('title'), deadline.label('due')
+            ).join_from(entry, offer, offer.entry_id == entry.id
+            ).outerjoin(room, room.id == entry.room_request_id
+            ).outerjoin(loan, loan.id == entry.borrow_request_id
+            ).where(scopes['waiting'], entry.status == 'Preapproved', offer.status == 'Open', deadline > now,
+                select(WaitingResourceHold.id).where(WaitingResourceHold.offer_id == offer.entry_id).exists())
+        booking = EquipmentReservation
+        overdue = select(loan.id, loan.purpose.label('title'), func.min(booking.due_at).label('due'),
+            func.count().label('units')).join_from(loan, BorrowItem, BorrowItem.request_id == loan.id
+            ).join(booking, booking.item_id == BorrowItem.id).where(scopes['equipment'],
+                booking.released.is_(False), booking.handed_at.is_not(None), booking.returned_at.is_(None),
+                booking.due_at < now).group_by(loan.id)
+
+        def preview(query):
+            return session.execute(query.order_by(query.selected_columns.due, query.selected_columns.id)
+                                   .limit(self.LIMIT)).mappings().all()
+
+        return dict(offers=preview(offers), offerCount=self._count(session, offers),
+                    overdue=preview(overdue), overdueCount=self._count(session, overdue))
 
     def report(self, actor, domain='allocation', start=None, end=None, now=None, *, run_page=None):
         """Current statuses of records whose documented source date is in range.

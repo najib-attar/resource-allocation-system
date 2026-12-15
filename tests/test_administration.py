@@ -1,5 +1,5 @@
 """Administration composition over real PostgreSQL and existing scoped services."""
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 import uuid
 from unittest import mock
 
@@ -124,6 +124,13 @@ class AdministrationReadModelTests(RoomFixture):
         self.assertEqual(run['allocationTotal'], 1)
         self.assertEqual(self.dashboard.run_detail(6, run['id'], allocation_page=2)['allocations'], [])
         self.assertEqual(home['allocationStates'], {'Approved': 1})
+        self.assertEqual((home['unresolved'], home['publicDated']), (1, 0))
+        from web.university_calendar import UniversityCalendarService
+        UniversityCalendarService(self.database).publish(6, key, True)
+        self.assertEqual(self.dashboard.load(6)['publicDated'], 0)
+        self.service.bind_legacy('D1 reviewed dates', date(2030, 1, 7), date(2030, 1, 31), request_id=key)
+        home = self.dashboard.load(6)
+        self.assertEqual((home['unresolved'], home['publicDated'], home['activeRun']['id']), (0, 1, run['id']))
 
     def test_equipment_queues_and_inventory_follow_current_custody(self):
         from web.equipment_service import EquipmentService

@@ -2,6 +2,7 @@
 from flask import Blueprint, g, redirect, render_template, request, url_for
 
 from .admin_dashboard_service import AdminDashboardService
+from .admin_management_service import AdministrationManagement
 from .research_assistant_service import ResearchTaskError
 from .research_delegation_routes import form_number
 from .research_delegation_service import ResearchAssociationService
@@ -31,6 +32,31 @@ def create_administration_blueprint(database_provider):
     def home():
         return render_template('administration/home.html', home=AdminDashboardService(database_provider()).load(
             g.principal.user_id, request.args.get('queue', 'all')))
+
+    def management(method, default_tab, filter_name):
+        term = request.args.get('q', '').strip()
+        if len(term) > 120:
+            raise ValueError('Enter a search of up to 120 characters.')
+        try:
+            page = int(request.args.get('page', '1'))
+        except ValueError as error:
+            raise ValueError('Choose a valid management page.') from error
+        tab, selected = request.args.get('tab', default_tab), request.args.get(filter_name, '')
+        service = AdministrationManagement(database_provider())
+        view = getattr(service, method)(g.principal.user_id, tab, term, selected, page)
+        return render_template(f'administration/{method}.html', view=view, tab=tab, term=term, selected=selected)
+
+    @blueprint.get('/resources')
+    def resources():
+        return management('resources', 'spaces', 'kind')
+
+    @blueprint.get('/directory')
+    def directory():
+        return management('directory', 'people', 'role')
+
+    @blueprint.get('/academic')
+    def academic():
+        return management('academic', 'sections', 'kind')
 
     @blueprint.get('/runs/<int:run_id>')
     def run(run_id):

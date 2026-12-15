@@ -1,0 +1,37 @@
+{% extends 'administration/management.html' %}
+{% set tabs = [('sections', 'Courses and sections'), ('periods', 'Academic periods'), ('bindings', 'Calendar bindings'), ('unresolved', 'Unresolved dates')] %}
+{% set columns = {'sections': ['Course and section', 'Period', 'Teaching assignments', 'Teaching schedule'],
+                  'periods': ['Period', 'Kind', 'Start', 'End', 'Time zone'],
+                  'bindings': ['Period', 'Academic record', 'Bound week', 'Excluded dates'],
+                  'unresolved': ['Academic record', 'Kind']} %}
+{% set search_hint = {'sections': 'Course, CRN or period', 'periods': 'Period or time zone', 'bindings': 'Period name', 'unresolved': 'Title or record type'}[tab] %}
+{% set filter_name = 'kind' %}
+{% set filter_label = 'Schedule status' %}
+{% set filters = [('scheduled', 'Scheduled'), ('unpublished', 'Unpublished')] if tab == 'sections' else [] %}
+{% block title %}Academic Management | Campus Space{% endblock %}
+{% block page_heading %}Academic Management{% endblock %}
+{% block service_intro %}Inspect recorded teaching, periods and calendar dates. Use the existing academic actions to review eligibility, allocation and publication.{% endblock %}
+{% block service_actions %}
+<a class="service-button" href="{{ url_for('eligibility.index') }}">Eligibility review</a>
+<a class="service-button" href="{{ url_for('index') }}">Allocation workspace</a>
+<a class="service-button" href="{{ url_for('appointments.bindings') }}">Configure calendar bindings</a>
+<a class="service-button" href="{{ url_for('calendar.publications') }}">Calendar publication settings</a>
+<a class="service-button" href="{{ url_for('administration.reports', domain='allocation', run_page=1) }}">Allocation run history</a>
+{% endblock %}
+{% block records_intro %}
+{% if tab == 'unresolved' %}<p>These university commitments and active allocation records have no calendar binding. Their weekly times cannot be placed on specific dates.</p>{% endif %}
+{% endblock %}
+{% block record %}
+{% if tab == 'sections' %}
+  <th scope="row"><a href="{{ url_for('courses.detail', course_id=row.course_id) }}">{{ row.code }} · {{ row.published_title }}</a><br><small>CRN {{ row.crn }}</small></th>
+  <td>{{ row.term }}</td><td>{% for teacher in row.teachers %}{{ teacher.name }} <small>({{ 'linked' if teacher.linked else 'published name only' }})</small>{% if not loop.last %}<br>{% endif %}{% else %}None recorded{% endfor %}</td>
+  <td>{{ row.publication_status|capitalize }} · {{ row.meetings }} timetable {{ 'entry' if row.meetings == 1 else 'entries' }}</td>
+{% elif tab == 'periods' %}
+  <th scope="row">{{ row.name }}</th><td>{{ 'Semester' if row.is_semester else 'Academic period' }}</td><td>{{ row.start_date }}</td><td>{{ row.end_date }}</td><td>{{ row.timezone }}</td>
+{% elif tab == 'bindings' %}
+  <th scope="row">{{ row.name }}</th><td>{{ 'University commitment #' ~ row.busy_slot_id if row.busy_slot_id else 'Academic request #' ~ row.request_id }}</td>
+  <td>{{ row.week_start or 'Bounded weekly recurrence' }}</td><td>{{ row.excluded_dates|join(', ') or 'None' }}</td>
+{% else %}
+  <th scope="row">{{ row.title }} · #{{ row.id }}</th><td>{{ row.kind }}</td>
+{% endif %}
+{% endblock %}

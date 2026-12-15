@@ -2,12 +2,12 @@
 {% block page_heading %}Room Ownership, Access and Approval{% endblock %}
 {% block service_content %}
 {% if directory.canConfigure %}
-<section class="panel"><h2>Designate a faculty approver</h2><p>Only configured active administrative accounts may approve. Student affiliation does not determine the approver. After reassignment, a pending request may need organizer revision to record the current approver; existing reservations are preserved.</p>
+<section class="panel" id="room-approvers"><h2>Designate a faculty approver</h2><p>Only configured active administrative accounts may approve. Student affiliation does not determine the approver. After reassignment, a pending request may need organizer revision to record the current approver; existing reservations are preserved.</p>
 <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="approver">
 <label>Owning faculty<select name="faculty" required>{% for row in directory.faculties %}<option value="{{ row.id }}">{{ row.name }}</option>{% endfor %}</select></label>
 <label>Administrative account<select name="approver" required>{% for row in directory.accounts %}<option value="{{ row.id }}">{{ row.name|person_name }}</option>{% endfor %}</select></label><button>Save designation</button></form>
 {% for row in directory.approvers %}<p>Faculty {{ row.faculty }}: designated university identity {{ row.user }}</p>{% endfor %}</section>
-<section class="panel"><h2>Publish a student room policy</h2><p>Existing rooms remain unbookable until explicitly configured. Restricted rooms require a whitelist; an empty whitelist grants access to nobody.</p>
+<section class="panel" id="room-policies"><h2>Publish a student room policy</h2><p>Existing rooms remain unbookable until explicitly configured. Restricted rooms require a whitelist; an empty whitelist grants access to nobody.</p>
 <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="policy">
 <label>Room<select name="roomId" required>{% for row in directory.rooms %}<option value="{{ row.id }}">{{ row.name }} ({{ row.type }}, {{ row.capacity }} seats)</option>{% endfor %}</select></label>
 <label>Owning faculty<select name="faculty" required>{% for row in directory.faculties %}<option value="{{ row.id }}">{{ row.name }}</option>{% endfor %}</select></label>

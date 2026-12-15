@@ -1,0 +1,42 @@
+{% extends 'service_base.html' %}
+{% block service_eyebrow %}Management{% endblock %}
+{% block service_content %}
+<section class="panel" aria-label="Management filters">
+  <nav class="service-tabs" aria-label="Management views">
+    {% for key, label in tabs %}
+    <a href="{{ url_for(request.endpoint, tab=key) }}"{% if tab == key %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <form method="get" class="appointment-grid">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    <label>Search <input type="search" name="q" value="{{ term }}" maxlength="120" placeholder="{{ search_hint }}"></label>
+    {% if filters %}
+    <label>{{ filter_label }}<select name="{{ filter_name }}">
+      <option value="">All</option>
+      {% for value, label in filters %}<option value="{{ value }}"{% if selected == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+    {% endif %}
+    <div class="service-actions"><button class="button-primary">Apply filters</button>{% if term or selected %}<a class="button-secondary" href="{{ url_for(request.endpoint, tab=tab) }}">Clear filters</a>{% endif %}</div>
+  </form>
+</section>
+<section class="panel" aria-labelledby="management-records">
+  <h2 id="management-records">{{ dict(tabs)[tab] }}</h2>
+  {% block records_intro %}{% endblock %}
+  {% if view['items'] %}
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="management-records">
+    <table>
+      <thead><tr>{% for column in columns[tab] %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for row in view['items'] %}<tr>{% block record scoped %}{% endblock %}</tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% else %}<p class="service-empty">No records match this view.</p>{% endif %}
+  {% if view.page > 1 or view.has_next %}
+  <nav class="service-actions" aria-label="Management pages">
+    {% set filters = {filter_name: selected} if filter_name else {} %}
+    {% if view.page > 1 %}<a class="button-secondary" href="{{ url_for(request.endpoint, tab=tab, q=term, page=view.page-1, **filters) }}">Previous page</a>{% endif %}
+    <span>Page {{ view.page }}</span>
+    {% if view.has_next %}<a class="button-secondary" href="{{ url_for(request.endpoint, tab=tab, q=term, page=view.page+1, **filters) }}">Next page</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

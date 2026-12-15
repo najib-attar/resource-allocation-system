@@ -53,3 +53,14 @@ responses are recorded separately from unexpected errors.
 Representative images, dimensions and hashes are in
 [the screenshot gallery](screenshots.md). Raw state dumps and intermediate
 captures remain ignored local evidence, outside Git.
+
+## D1 requirements and focused coverage
+
+| Requirement | Screen and existing controls | Focused verification |
+| --- | --- | --- |
+| R18 · Resource Management | `/administration/resources` offers searchable room and laboratory records, recorded facilities, faculty ownership and separate independent and physical-meeting permissions. Equipment inventory shows aggregate stock and current physical availability. Existing room policies, inventory desks and waiting-list and recurrence configuration remain the control points. | `test_administration_management`, room closure and waiting-offer cases, authenticated browser |
+| R19 · University Directory | `/administration/directory` lists people, primary and recorded roles, units and explicit faculty assignments. It links to professor–assistant associations, room approvers and equipment custodians. Account provisioning, password resets and administrator grants use the trusted CLI. | `test_administration_management`, administration authorization, authenticated browser |
+| R20 · Academic Management | `/administration/academic` shows periods, sections and CRNs, recorded teaching assignments, published timetable entries and bindings. Missing bindings are shown for weekly commitments and requests in the active allocation. Existing binding and visibility forms stay authoritative. | `test_administration_management`, allocation result and date-binding tests, authenticated browser |
+| R21 · Administration Dashboard | `/administration/` shows campus-wide eligibility, allocation and configuration alongside operational queues limited to current approver and custody assignments. It adds live offers, physically overdue loans, unresolved dates and configuration gaps. | `test_administration`, `test_administration_management`, authenticated browser |
+
+D1 management pages provide projections and links. Configuration corrections use existing guarded actions. Changes to base room capacity, building and facilities or university identity records have no new browser write path. R17 and published academic changes under R10 remain deferred to D2.

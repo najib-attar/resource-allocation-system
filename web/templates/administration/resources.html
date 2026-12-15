@@ -1,0 +1,34 @@
+{% extends 'administration/management.html' %}
+{% set tabs = [('spaces', 'Rooms and laboratories'), ('equipment', 'Equipment inventory')] %}
+{% set columns = {'spaces': ['Resource', 'Faculty', 'Capacity', 'Facilities', 'Independent bookings', 'Physical meetings'],
+                  'equipment': ['Equipment type', 'Faculty', 'Inventory', 'Free now', 'Loan policy']} %}
+{% set search_hint = 'Room, building or faculty' if tab == 'spaces' else 'Equipment, category or faculty' %}
+{% set filters = [('Classroom', 'Classroom'), ('Laboratory', 'Laboratory'), ('MeetingRoom', 'Meeting room')] if tab == 'spaces' else [] %}
+{% set filter_name = 'kind' %}
+{% set filter_label = 'Space type' %}
+{% block title %}Resource Management | Campus Space{% endblock %}
+{% block page_heading %}Resource Management{% endblock %}
+{% block service_intro %}Browse recorded facilities, ownership, booking policies and inventory across campus.{% endblock %}
+{% block service_actions %}
+<a class="service-button" href="{{ url_for('rooms.configuration', _anchor='room-policies') }}">Room policies and closures</a>
+<a class="service-button" href="{{ url_for('equipment.index') }}">Equipment desk</a>
+<a class="service-button" href="{{ url_for('waiting.configuration') }}">Waiting-list and recurrence policies</a>
+{% endblock %}
+{% block records_intro %}
+{% if tab == 'equipment' %}<p>Free now counts usable units without a current reservation, physical checkout or waiting hold. Loan eligibility and future availability depend on the request. Inventory controls require the designated custodian.</p>
+{% else %}<p>Room configuration controls faculty ownership and booking permissions. Restricted rooms also require a recorded access grant.</p>{% endif %}
+{% endblock %}
+{% block record %}
+{% if tab == 'spaces' %}
+  {% set room = row.Resource %}{% set policy = row.RoomPolicy %}
+  <th scope="row">{{ room.name }}<br><small>{{ room.building or 'Building unrecorded' }} · {{ 'Meeting room' if room.type == 'MeetingRoom' else room.type }}</small></th>
+  <td>{{ row.faculty or 'Unassigned' }}</td><td>{{ room.capacity }}</td>
+  <td>{% set facilities = [] %}{% if room.projector %}{% set facilities = facilities + ['Projector'] %}{% endif %}{% if room.whiteboard %}{% set facilities = facilities + ['Whiteboard'] %}{% endif %}{% if room.computers %}{% set facilities = facilities + ['Computers'] %}{% endif %}{{ facilities|join(', ') or 'None recorded' }}</td>
+  <td>{{ row.categories|join(', ')|capitalize if room.available and policy and policy.enabled and row.categories else 'Disabled' }}{% if policy and policy.restricted %}<br><small>Restricted access</small>{% endif %}</td>
+  <td>{{ 'Enabled' if row.physical else 'Disabled' }}</td>
+{% else %}
+  <th scope="row">{{ row.name }}<br><small>{{ row.category }}</small></th><td>{{ row.faculty }}</td>
+  <td>{{ row.total }} units</td><td>{{ row.free }}</td>
+  <td>{{ row.max_loan_days }} days max · {{ 'Enabled' if row.enabled else 'Disabled' }}{% if row.can_manage %}<br><a href="{{ url_for('equipment.inventory', faculty_id=row.faculty_id) }}">Manage inventory</a>{% endif %}</td>
+{% endif %}
+{% endblock %}

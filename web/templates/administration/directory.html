@@ -1,0 +1,31 @@
+{% extends 'administration/management.html' %}
+{% set tabs = [('people', 'People and roles'), ('units', 'Faculties and organizational units')] %}
+{% set columns = {'people': ['Name', 'Recorded roles', 'Primary unit', 'University status', 'Sign-in'],
+                  'units': ['Unit', 'Type', 'Parent unit', 'Designated room approver', 'Designated equipment custodian']} %}
+{% set search_hint = 'Person or unit name' if tab == 'people' else 'Unit, type or parent name' %}
+{% set filter_name = 'role' %}
+{% set filter_label = 'Role' %}
+{% set choices = namespace(roles=[]) %}
+{% for role in view.roles|default([]) %}{% set choices.roles = choices.roles + [(role, role)] %}{% endfor %}
+{% set filters = choices.roles %}
+{% block title %}University Directory | Campus Space{% endblock %}
+{% block page_heading %}University Directory{% endblock %}
+{% block service_intro %}Review university identities and organizational responsibilities. Account provisioning, password resets and administrator grants use the trusted operator CLI.{% endblock %}
+{% block service_actions %}
+<a class="service-button" href="{{ url_for('administration.research_associations') }}">Professor–assistant associations</a>
+<a class="service-button" href="{{ url_for('rooms.configuration', _anchor='room-approvers') }}">Faculty room approvers</a>
+<a class="service-button" href="{{ url_for('equipment.custodians') }}">Equipment custodians</a>
+{% endblock %}
+{% block record %}
+{% if tab == 'people' %}
+  <th scope="row">{{ row.name|person_name }}<br><small>#{{ row.id }}</small></th>
+  <td>{{ row.role }}{% if row.additional %}<br><small>Also recorded: {{ row.additional|join(', ') }}</small>{% endif %}</td>
+  <td>{{ row.unit or 'Unassigned' }}</td><td>{{ row.status }}</td>
+  <td>{{ 'Enabled' if row.login_enabled else 'Unprovisioned' if row.login_enabled is none else 'Disabled' }}</td>
+{% else %}
+  <th scope="row">{{ row.name }}</th><td>{{ row.unit_type or 'Unspecified' }}</td><td>{{ row.parent or '—' }}</td>
+  {% for name, current in [(row.approver, row.room_current), (row.custodian, row.custody_current)] %}
+    <td>{% if row.unit_type == 'Faculty' %}{{ name|person_name if name else 'Unassigned' }}{% if name and not current %} <small>(inactive assignment)</small>{% endif %}{% else %}—{% endif %}</td>
+  {% endfor %}
+{% endif %}
+{% endblock %}
