@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% from 'components/_student_activity_cards.html' import activity_cards %}
+{% from 'components/ui.html' import icon %}
 {% block title %}Student Home | Resource Allocation System{% endblock %}
 {% block page_heading %}Student Home{% endblock %}
 {% block styles %}
@@ -7,28 +8,38 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='campus-services.css') }}">
 {% endblock %}
 {% block content %}
-<div class="student-home student-dashboard">
+<div class="student-home student-dashboard workspace-student-home">
   <header class="student-welcome student-dashboard-header">
     <div>
       <p class="student-eyebrow"><time datetime="{{ home.today.isoformat() }}">{{ home.now.strftime('%A, %d %B %Y') }}</time></p>
       <h1>Welcome, {{ home.profile.name|person_name }}</h1>
     </div>
+    <details class="workspace-quick-guide">
+      <summary>{{ icon('info', 16) }} Quick Guide</summary>
+      <p>Use Services to find a time, room or equipment. Open an activity card to track your requests and decisions.</p>
+    </details>
   </header>
 
   {% include "components/_workspace_actions.html" %}
   <nav class="student-dashboard-metrics" aria-label="Activity summary">
-    {% for key, label, filter in [('actions', 'Requires attention', 'action'), ('upcoming', 'Upcoming', 'upcoming'), ('pending', 'Pending', 'pending')] %}
-    <a href="{{ url_for('student.activity', status=filter) }}"><span>{{ label }}</span><strong>{{ home.summary[key] }}</strong></a>
+    {% for key, label, filter, symbol in [('actions', 'Requires Attention', 'action', 'check'), ('upcoming', 'Upcoming', 'upcoming', 'calendar'), ('pending', 'Pending', 'pending', 'clock')] %}
+    <a href="{{ url_for('student.activity', status=filter) }}" data-status-card="{{ key }}">
+      <span class="workspace-status-icon">{{ icon(symbol, 16) }}</span>
+      <span>{{ label }}</span><strong>{{ home.summary[key] }}</strong>{{ icon('chevron', 14) }}
+    </a>
     {% endfor %}
   </nav>
 
   <div class="student-dashboard-grid">
-    <div class="student-dashboard-column">
       <section class="panel" aria-labelledby="attention-heading">
         <div class="student-section-heading"><h2 id="attention-heading">Requires your attention</h2>
           {% if home.summary.actions > home.actions|length %}<a class="student-inline-link" href="{{ url_for('student.activity', status='action') }}">View all actions</a>{% endif %}
         </div>
         {{ activity_cards(home.actions, 'Nothing needs your attention right now.') }}
+      </section>
+      <section class="panel" aria-labelledby="upcoming-heading">
+        <div class="student-section-heading"><h2 id="upcoming-heading">Upcoming commitments</h2><a class="student-inline-link" href="{{ url_for('student.activity') }}">My Activity</a></div>
+        {{ activity_cards(home.upcoming, 'No upcoming commitments.') }}
       </section>
       <section class="panel" aria-labelledby="schedule-heading">
         <div class="student-section-heading"><h2 id="schedule-heading">Today's schedule</h2>
@@ -50,17 +61,10 @@
         {% if home.todayCount > home.todayEvents|length %}<p class="student-caption">Showing the first {{ home.todayEvents|length }} of {{ home.todayCount }} entries.</p>{% endif %}
         <p class="student-caption">{{ home.zone }} · Equipment deadlines and optional attendance do not block your time.</p>
       </section>
-    </div>
-    <div class="student-dashboard-column">
-      <section class="panel" aria-labelledby="upcoming-heading">
-        <div class="student-section-heading"><h2 id="upcoming-heading">Upcoming commitments</h2><a class="student-inline-link" href="{{ url_for('student.activity') }}">My Activity</a></div>
-        {{ activity_cards(home.upcoming, 'No upcoming commitments.') }}
-      </section>
       <section class="panel" aria-labelledby="pending-heading">
         <div class="student-section-heading"><h2 id="pending-heading">Pending requests</h2><a class="student-inline-link" href="{{ url_for('student.activity', status='pending') }}">View requests</a></div>
         {{ activity_cards(home.pending, 'No pending requests.') }}
       </section>
-    </div>
   </div>
 
 </div>

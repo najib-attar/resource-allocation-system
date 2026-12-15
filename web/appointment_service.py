@@ -29,11 +29,27 @@ REASONS = {
 }
 
 
+def find_student_invitee(session, organizer, identity, eligible_ids=None):
+    identity = identity.strip()
+    if not identity or len(identity) > 254:
+        return None
+    identifier = func.lower(User.email) == identity.lower() if "@" in identity else User.student_no == identity
+    query = select(User.id, User.name).join(Role, Role.id == User.primary_role_id).where(
+        identifier, User.id != organizer, Role.name == "Student", func.lower(User.status) == "active")
+    if eligible_ids is not None:
+        query = query.where(User.id.in_(eligible_ids))
+    matches = session.execute(query.limit(2)).all()
+    if len(matches) == 1:
+        user_id, name = matches[0]
+        return {"id": user_id, "name": name}
+    return None
+
+
 class AppointmentService:
     def __init__(self, database, gateway):
         self.database, self.gateway = database, gateway
 
-    def directory(self):
+    def directory(self, *, include_students=True):
         with self.database.transaction(read_only=True) as session:
             units = list(session.scalars(select(OrganizationUnit).order_by(OrganizationUnit.name)))
             parents = {item.id: item.parent_id for item in units}
@@ -44,7 +60,7 @@ class AppointmentService:
             professors, students = [], []
             for user in session.scalars(select(User).where(func.lower(User.status) == "active").order_by(User.name, User.id)):
                 role = roles[user.primary_role_id]
-                if role == "Student":
+                if role == "Student" and include_students:
                     students.append({"id": user.id, "name": user.name, "unit": unit_names.get(user.primary_unit_id, "")})
                 if role != "Instructor":
                     continue

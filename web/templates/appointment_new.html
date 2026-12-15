@@ -9,7 +9,7 @@
 {% block service_content %}
 <div class="portal-prototype booking-prototype">
     {% if not directory.faculties %}<div class="ui-alert ui-alert--warning" role="alert">{{ icon('info') }}No faculty hierarchy is configured. Ask an administrator to configure faculty/department membership before scheduling.</div>{% endif %}
-    <div class="booking-layout">
+    <div class="booking-layout appointment-workspace">
         <form method="post" id="appointment-form" class="booking-form" data-guide-form aria-describedby="booking-rules"{% if unified_meetings_enabled %} data-unified-meetings{% endif %}>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="ui-alert ui-alert--danger" id="appointment-validation" role="alert" hidden><strong>Please check your request.</strong><ul></ul></div>
@@ -18,20 +18,24 @@
                 <legend>Choose your participants</legend>
                 <p class="ui-note">All selected professors must approve. Additional student invitations are optional.{% if unified_meetings_enabled %} The limit is eight people including you.{% endif %}</p>
                 <label class="ui-field" for="faculty">Faculty <span class="ui-required">Required</span>
-                    <select name="facultyId" id="faculty" aria-describedby="faculty-help" required><option value="">Select faculty</option>{% for item in directory.faculties %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}</select>
-                </label><p class="ui-field-help" id="faculty-help">Professors are listed by their faculty membership.</p>
-                <div class="participant-picker-grid">
+                    <select name="facultyId" id="faculty" required><option value="">Select faculty</option>{% for item in directory.faculties %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}</select>
+                </label>
+                <div class="participant-picker-grid appointment-pickers">
                     <div><span class="ui-field-label" id="professor-picker-label">Required professors</span>
-                        <details class="participant-picker" data-picker="professorIds"><summary aria-labelledby="professor-picker-label">Choose professors <span class="picker-count">0 selected</span></summary>
-                            <label class="picker-search-label">Search professors <input type="search" class="picker-search" placeholder="Name or department" autocomplete="off"></label>
-                            <p class="picker-hint">Select a faculty first.</p><div class="picker-options" role="group" aria-label="Professor choices">{% for item in directory.professors %}<label class="picker-option professor-option" data-faculty="{{ item.facultyId }}" hidden><input type="checkbox" name="professorIds" value="{{ item.id }}" disabled><span><strong>{{ item.name|person_name }}</strong><small>{{ item.unit }}</small></span></label>{% endfor %}</div>
+                        <details class="participant-picker" data-picker="professorIds" open><summary>Choose professors <span class="picker-count">0 selected</span></summary>
+                            <label class="picker-search-label">Search professors <input type="search" class="picker-search" placeholder="Professor name" autocomplete="off"></label>
+                            <p class="picker-hint">Select a faculty first.</p><div class="picker-options" role="group" aria-label="Professor choices">{% for item in directory.professors %}<label class="picker-option professor-option" data-faculty="{{ item.facultyId }}" hidden><input type="checkbox" name="professorIds" value="{{ item.id }}" disabled><span><strong>{{ item.name|person_name }}</strong></span></label>{% endfor %}</div>
                         </details><div class="selected-participants" data-selected="professorIds" aria-live="polite"></div>
                     </div>
                     <div><span class="ui-field-label" id="student-picker-label">Invite students <span class="ui-optional">Optional</span></span>
-                        <details class="participant-picker" data-picker="invitedIds"><summary aria-labelledby="student-picker-label">Choose students <span class="picker-count">0 selected</span></summary>
-                            <label class="picker-search-label">Search students <input type="search" class="picker-search" placeholder="Name or department" autocomplete="off"></label>
-                            <p class="picker-hint">Invitees do not block confirmation.</p><div class="picker-options" role="group" aria-label="Student choices">{% for item in directory.students if item.id != g.principal.user_id %}<label class="picker-option"><input type="checkbox" name="invitedIds" value="{{ item.id }}"><span><strong>{{ item.name|person_name }}</strong><small>{{ item.unit }}</small></span></label>{% endfor %}</div>
-                        </details><div class="selected-participants" data-selected="invitedIds" aria-live="polite"></div>
+                        <div class="participant-picker appointment-lookup" data-invitee-lookup="{{ url_for('appointments.invitee_lookup') }}">
+                            <label class="picker-search-label">Institutional ID or university email
+                                <input type="search" data-invitee-identity autocomplete="off" maxlength="254">
+                            </label>
+                            <button type="button" class="ui-button ui-button--secondary" data-find-invitee>Find student</button>
+                            <p class="picker-hint" data-invitee-message role="status">Enter the full ID or email.</p>
+                            <div class="picker-options" role="group" aria-label="Selected students" data-invitee-results></div>
+                        </div>
                     </div>
                 </div>
             </fieldset>
@@ -40,18 +44,17 @@
                 <legend>Tell us about your meeting</legend>
                 <label class="ui-field" for="appointment-purpose">Purpose <span class="ui-required">Required</span><textarea id="appointment-purpose" name="purpose" maxlength="2000" rows="3" placeholder="For example, discuss my project proposal" aria-describedby="purpose-help" required></textarea></label>
                 <p class="ui-field-help" id="purpose-help">Briefly explain what you would like to discuss. Visible to your appointment participants.</p>
-                <div class="booking-fields-row"><label class="ui-field" for="appointment-duration">Duration (minutes)<input id="appointment-duration" name="duration" type="number" min="1" max="1440" value="30" aria-describedby="duration-help" required></label>
+                <div class="booking-fields-row"><label class="ui-field" for="appointment-duration">Duration (minutes)<input id="appointment-duration" name="duration" type="number" min="1" max="1440" value="30" required></label>
                     <label class="ui-field" for="appointment-date">Appointment date<input id="appointment-date" name="appointmentDate" type="date" value="{{ today }}" min="1970-01-01" max="2099-12-31" required></label></div>
-                <p class="ui-field-help" id="duration-help">Choose one date. All times use {{ zone }}.</p>
             </fieldset>
 
             <fieldset class="ui-card booking-section" data-guide-step="Office-hour time" data-require-value="start">
                 <legend>Choose an available time</legend>
                 <div class="ui-section-heading"><h2 id="available-times-heading">Available times</h2><button class="ui-button ui-button--secondary" type="button" id="find-times" data-url="{{ url_for('appointments.times') }}">{{ icon('clock', 16) }}Refresh times</button></div>
-                <div class="booking-times-state"><p id="times-message" role="status" aria-live="polite">Choose a faculty and professors to see available times for this date.</p></div>
+                <div class="booking-times-state"><p id="times-message" role="status" aria-live="polite">Available times appear here for your selected professors and date.</p></div>
                 <div id="times-list" class="time-slot-grid" role="group" aria-label="Available appointment times" aria-busy="false"></div>
                 <input id="appointment-start" name="start" type="hidden"><p id="selected-time" class="booking-selected-time" aria-live="polite">No time selected.</p>
-                <details class="manual-time"><summary>Propose another time on the same date</summary><label class="ui-field" for="manual-time">Proposed time<input id="manual-time" type="time" aria-describedby="manual-time-help"></label><p class="ui-field-help" id="manual-time-help">Must be within published availability and pass the same conflict checks. Used as your preferred time when refreshing suggestions.</p></details>
+                <details class="manual-time"><summary>Check or propose a specific time</summary><label class="ui-field" for="manual-time">Specific time<input id="manual-time" type="time" aria-describedby="manual-time-help"></label><p class="ui-field-help" id="manual-time-help">Refresh times to see recommendations near this time. If you propose it directly, it must pass the same availability checks.</p></details>
             </fieldset>
             <section class="ui-card booking-section" data-guide-step="Review and submit">
                 <h2>Review appointment</h2>
@@ -73,7 +76,7 @@
                 <details><summary>How approval works</summary><ol><li><strong>Professors review</strong><span>Each required professor accepts or declines the same proposal.</span></li><li><strong>Availability is rechecked</strong><span>Pending requests do not reserve time.</span></li><li><strong>Your meeting is confirmed</strong><span>After everyone approves and the time remains available, it appears in your calendar.</span></li></ol></details>
                 <p id="booking-rules" class="ui-note">Optional invitees may decline. Their response does not prevent confirmation.</p>
             </div>
-            <p class="booking-timezone">{{ icon('clock', 16) }}University time: {{ zone }}</p>
+            <p class="booking-timezone">Times shown in {{ zone }}.</p>
         </aside>
     </div>
 </div>

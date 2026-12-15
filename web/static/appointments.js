@@ -12,6 +12,11 @@ const selected = document.getElementById("selected-time");
 const submit = document.getElementById("submit-appointment");
 const manual = document.getElementById("manual-time");
 const validation = document.getElementById("appointment-validation");
+const lookup = form.querySelector("[data-invitee-lookup]");
+const identity = lookup.querySelector("[data-invitee-identity]");
+const findStudent = lookup.querySelector("[data-find-invitee]");
+const lookupMessage = lookup.querySelector("[data-invitee-message]");
+const invitees = lookup.querySelector("[data-invitee-results]");
 let controller;
 let sequence = 0;
 let debounce;
@@ -70,7 +75,7 @@ function updatePickers() {
         picker.querySelector(".picker-count").textContent = `${chosen.length} selected`;
         picker.querySelector(".picker-hint").textContent = picker.dataset.picker === "professorIds" && !faculty.value ?
             "Select a faculty first." : choices.some(option => !option.hidden) ?
-                (picker.dataset.picker === "professorIds" ? "All selected professors must approve." : "Invitations are optional.") : "No matching people.";
+                "" : "No eligible professors match this search.";
         const chips = form.querySelector(`[data-selected="${picker.dataset.picker}"]`);
         chips.replaceChildren();
         chosen.forEach(option => {
@@ -110,9 +115,7 @@ async function loadTimes() {
         const result = await response.json();
         if (current !== sequence) return;
         if (!response.ok) throw new Error(result.error || "Availability could not be checked.");
-        const ranking = form.hasAttribute("data-unified-meetings") ?
-            "Choose a time. Suggestions fit published professor office hours and required calendars. Preferences help rank them." :
-            "Choose a time. Suggestions are ranked by invited-student availability, your preferred time, then earliest start.";
+        const ranking = "Choose a time that fits published office hours and required calendars.";
         feedback(result.items.length ? ranking : result.reason);
         result.items.forEach(item => {
             const choice = document.createElement("button");
@@ -151,11 +154,67 @@ function changed() {
 }
 
 faculty.addEventListener("change", changed);
-date.addEventListener("change", changed);
+date.addEventListener("input", changed);
 duration.addEventListener("input", changed);
 form.querySelectorAll('.participant-picker input[type="checkbox"]').forEach(input => input.addEventListener("change", changed));
 form.querySelectorAll(".picker-search").forEach(input => input.addEventListener("input", updatePickers));
 refresh.addEventListener("click", loadTimes);
+findStudent.addEventListener("click", async () => {
+    const query = identity.value.trim();
+    if (!query) {
+        lookupMessage.textContent = "Enter a full institutional ID or university email.";
+        identity.focus();
+        return;
+    }
+    findStudent.disabled = true;
+    lookupMessage.textContent = "Finding student…";
+    try {
+        const response = await fetch(lookup.dataset.inviteeLookup, {
+            method: "POST",
+            body: new URLSearchParams({identity: query, csrf_token: form.elements.csrf_token.value})
+        });
+        if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) throw new Error();
+        const {student} = await response.json();
+        if (identity.value.trim() !== query) {
+            lookupMessage.textContent = "Select Find student to check the updated ID or email.";
+            return;
+        }
+        if (!student) {
+            lookupMessage.textContent = "No eligible student matches that ID or email.";
+            return;
+        }
+        const existing = [...invitees.querySelectorAll("input")].find(input => input.value === String(student.id));
+        if (existing?.checked) {
+            lookupMessage.textContent = "That student is already selected.";
+            return;
+        }
+        const row = document.createElement("label");
+        row.className = "picker-option";
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.name = "invitedIds";
+        input.value = student.id;
+        input.checked = true;
+        const name = document.createElement("strong");
+        name.textContent = student.name;
+        row.append(input, name);
+        existing?.closest("label").remove();
+        invitees.append(row);
+        identity.value = "";
+        lookupMessage.textContent = "Student added. Clear their checkbox to remove them.";
+        changed();
+    } catch {
+        lookupMessage.textContent = "Student lookup is unavailable. Try again shortly.";
+    } finally {
+        findStudent.disabled = false;
+    }
+});
+identity.addEventListener("keydown", event => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    findStudent.click();
+});
+invitees.addEventListener("change", changed);
 manual.addEventListener("input", () => {
     invalidate();
     if (ready() && manual.value && manual.validity.valid) {

@@ -1,46 +1,50 @@
 {% extends 'service_base.html' %}
 {% from 'components/ui.html' import icon %}
+{% from 'components/services.html' import status %}
+{% from 'components/_workspace_card.html' import service_card %}
 {% block title %}{{ 'Meetings' if unified_meetings_enabled else 'Group meetings' }} | Campus Space{% endblock %}
 {% block page_heading %}{{ 'Meetings' if unified_meetings_enabled else 'Group meetings' }}{% endblock %}
 {% block service_intro %}Review your upcoming meetings and decisions.{% endblock %}
 {% block service_actions %}
-<a class="button-primary" href="{{ url_for('group_meetings.new') }}">Find meeting times</a>
 <a class="button-secondary" href="{{ url_for('research_assistant.availability') if research_assistant_shell else url_for('professor.availability', section='preferences') if professor_shell else url_for('group_meeting_preferences.index') }}">Availability and preferences</a>
 {% endblock %}
 {% block service_content %}
 {% if not campus_shell %}<div class="service-actions">{{ self.service_actions() }}</div>{% endif %}
-{% if unified_meetings_enabled or research_assistant_shell %}
-<section class="panel" aria-labelledby="academic-appointments">
-    <h2 id="academic-appointments">Student–professor appointments</h2>
-    <p>Use published professor office hours for academic advising, course consultation or thesis supervision.</p>
-    {% if g.principal.role == 'Student' %}<a class="button-primary" href="{{ url_for('appointments.new') }}">Schedule a student–professor appointment</a>{% endif %}
-    <a class="button-secondary" href="{{ url_for('appointments.index') }}">Appointment requests and history</a>
-    {% if g.principal.role == 'Instructor' %}<a class="button-secondary" href="{{ url_for('appointments.availability') }}">Office hours</a>{% endif %}
-</section>
-{% endif %}
-<div class="appointment-grid">
+{% set student_booking = unified_meetings_enabled and g.principal.role == 'Student' %}
+<div class="workspace-actions workspace-meeting-services">
+    {% if student_booking %}
+    {{ service_card(url_for('appointments.new'), 'Meet a Professor', 'Book a conversation during published office hours.', 'meeting') }}
+    {% endif %}
+    {{ service_card(url_for('group_meetings.new'), 'Organize a Meeting', 'Find a time that works for your group.', 'users') }}
+</div>
+<nav class="workspace-shortcuts workspace-secondary-services" aria-label="Meeting history">
+    <a href="{{ url_for('appointments.index') }}">Appointment requests and history</a>
+    <a href="#meeting-history">Recent meeting activity</a>
+    {% if g.principal.role == 'Instructor' %}<a href="{{ url_for('appointments.availability') }}">Office hours</a>{% endif %}
+</nav>
+<div class="appointment-grid workspace-meeting-overview">
     <section class="panel" aria-labelledby="meeting-actions">
         <h2 id="meeting-actions">Needs your response</h2>
-        <ul>
+        {% if actions %}<ul>
             {% for meeting, label, link in actions %}
             <li><a href="{{ link }}">{{ label }} · {{ meeting.purpose }}</a><br>
-                {{ meeting.start_at|university_time }}</li>
-            {% else %}<li>No meeting decisions are waiting for you.</li>{% endfor %}
-        </ul>
-        <p><a href="{{ url_for('notifications.index') }}">Open notification inbox</a></p>
+                <time datetime="{{ meeting.start_at.isoformat() }}">{{ meeting.start_at|university_display_time }}</time></li>
+            {% endfor %}
+        </ul>{% else %}<p class="service-empty">No meeting decisions are waiting for you.</p>{% endif %}
+        <a href="{{ url_for('notifications.index') }}">Open Inbox</a>
     </section>
     <section class="panel" aria-labelledby="upcoming-meetings">
         <h2 id="upcoming-meetings">Upcoming confirmed meetings</h2>
-        <ul>
+        {% if confirmed %}<ul>
             {% for meeting in confirmed %}
             <li><a href="{{ url_for('group_meetings.detail', meeting_id=meeting.id) }}">{{ meeting.purpose }}</a><br>
-                {{ meeting.start_at|university_time }} · {{ meeting.location_mode|capitalize }}</li>
-            {% else %}<li>You have no upcoming confirmed group meetings.</li>{% endfor %}
-        </ul>
-        <p><a href="{{ url_for('calendar.index') }}">Open my calendar</a></p>
+                <time datetime="{{ meeting.start_at.isoformat() }}">{{ meeting.start_at|university_display_time }}</time> · {{ meeting.location_mode|capitalize }}</li>
+            {% endfor %}
+        </ul>{% else %}<p class="service-empty">No upcoming confirmed group meetings.</p>{% endif %}
+        <a href="{{ url_for('calendar.index') }}">Open my calendar</a>
     </section>
 </div>
-<section class="panel">
+<section class="panel" id="meeting-history">
     <h2>Recent meeting activity</h2>
     <div class="service-list">
         {% for meeting, membership in meetings %}
@@ -48,12 +52,16 @@
             <span class="service-row-icon" aria-hidden="true">{{ icon('meeting', 17) }}</span>
             <div>
                 <h3><a href="{{ url_for('group_meetings.detail', meeting_id=meeting.id) }}">{{ meeting.purpose }}</a></h3>
-                <p>{{ meeting.start_at|university_time }} · {{ meeting.location_mode|capitalize }} · {{ membership.decision }}</p>
+                <p><time datetime="{{ meeting.start_at.isoformat() }}">{{ meeting.start_at|university_display_time }}</time> · {{ meeting.location_mode|capitalize }}</p>
+                {% if meeting.organizer_id == g.principal.user_id %}
+                <p>You organized this meeting.</p>
+                {% elif membership.decision == 'Approved' and meeting.status == 'Pending Approval' %}
+                <p>You approved. The meeting still needs confirmation.</p>
+                {% else %}<p>Your response · {{ membership.decision }}</p>{% endif %}
             </div>
-            <span class="service-row-state">{{ meeting.status }}</span>
+            <span class="service-row-state">{{ status(meeting.status) }}</span>
         </article>
         {% else %}<p>No group meetings yet.</p>{% endfor %}
     </div>
-    {% if not unified_meetings_enabled %}<p><a href="{{ url_for('appointments.index') }}">Open standard appointments</a></p>{% endif %}
 </section>
 {% endblock %}

@@ -1,19 +1,13 @@
-{% from 'components/ui.html' import icon %}
+{% from 'components/_workspace_card.html' import service_card %}
 {% set meeting_home = 'group_meetings.index' if group_meetings_enabled else 'appointments.index' %}
 {% set cards = [] %}
 {% if student_shell %}
   {% set cards = [
     ('appointments.new','Meet a professor','Find a time in published office hours.','meeting'),
+    ('group_meetings.new','Organize a meeting','Find a time with your group.','users') if group_meetings_enabled else ('courses.mine','My Courses','See your published classes and timetable.','book'),
     ('rooms.catalog','Book a room','Browse rooms and check dated availability.','room'),
-    ('equipment.catalog','Borrow equipment','Check inventory for your pickup and return dates.','equipment'),
-    ('courses.mine','My Courses','See your published classes and timetable.','book'),
-    ('waiting.index','Waiting Lists','Check offers and confirmation deadlines.','clock'),
-    ('feedback.index','Report a problem','Send feedback from an eligible booking or loan.','info')
+    ('equipment.catalog','Borrow equipment','Check inventory for your pickup and return dates.','equipment')
   ] %}
-  {% if group_meetings_enabled %}
-    {% set cards = cards[:1] + [('group_meetings.new','Organize a meeting','Find a time with your group.','meeting')] + cards[1:] %}
-  {% endif %}
-  {% set tip = 'Choose a service to check options. A pending request does not reserve a room, meeting time or equipment.' %}
 {% elif professor_shell %}
   {% set cards = [
     (meeting_home,'Meetings','Review requests and upcoming appointments.','meeting'),
@@ -55,23 +49,26 @@
 {% if cards %}
 {% set actions_heading = "services-heading" if student_shell else "workspace-actions-heading" %}
 <section class="workspace-launchpad" aria-labelledby="{{ actions_heading }}">
-  <div class="workspace-section-title"><h2 id="{{ actions_heading }}">{{ 'Services' if student_shell else 'Quick actions' }}</h2>
-  {% if student_shell %}<div class="workspace-shortcuts">
-    <a href="{{ url_for(meeting_home) }}">{{ 'Meetings' if group_meetings_enabled else 'Appointments' }}</a>
-    <a href="{{ url_for('rooms.index') }}">Room requests</a>
-    <a href="{{ url_for('equipment.index') }}">Equipment requests</a>
-  </div>{% endif %}</div>
-  <div class="workspace-actions">
+  <div class="workspace-section-title"><h2 id="{{ actions_heading }}">{{ 'Services' if student_shell else 'Quick actions' }}</h2></div>
+  <div class="workspace-actions{% if student_shell %} workspace-actions-primary{% endif %}">
     {% for item in cards %}
-      <a class="workspace-action" href="{{ url_for(item[0], **(item[4] if item|length > 4 else {})) }}">
-        <span class="workspace-action-icon">{{ icon(item[3], 19) }}</span>
-        <span><strong>{{ item[1] }}</strong><small>{{ item[2] }}</small></span>
-      </a>
+      {{ service_card(url_for(item[0], **(item[4] if item|length > 4 else {})), item[1], item[2], item[3]) }}
     {% endfor %}
   </div>
+  {% if student_shell %}
+  <nav class="workspace-shortcuts workspace-secondary-services" aria-label="Other student services">
+    {% if group_meetings_enabled %}<a href="{{ url_for('courses.mine') }}">My Courses</a>{% endif %}
+    <a href="{{ url_for('waiting.index') }}">Waiting Lists</a>
+    <a href="{{ url_for('feedback.index') }}">Report a problem</a>
+    <a href="{{ url_for(meeting_home) }}">{{ 'Meetings history' if group_meetings_enabled else 'Appointment history' }}</a>
+    <a href="{{ url_for('rooms.index') }}">Room requests</a>
+    <a href="{{ url_for('equipment.index') }}">Equipment requests</a>
+  </nav>
+  {% else %}
   <aside class="workspace-guide" data-workspace-guide="{{ workspace_name }}" hidden>
-    <p><strong>Getting started</strong> {{ tip }}</p>
+    <p><strong>Quick Guide</strong> {{ tip }}</p>
     <button type="button" data-dismiss-guide>Dismiss guide</button>
   </aside>
+  {% endif %}
 </section>
 {% endif %}

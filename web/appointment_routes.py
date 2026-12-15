@@ -6,11 +6,12 @@ from uuid import NAMESPACE_URL, uuid5
 from flask import Blueprint, Response, abort, current_app, g, jsonify, redirect, render_template, request, url_for
 from sqlalchemy import select
 
-from .appointment_service import AppointmentError, AppointmentService, REASONS
+from .appointment_service import AppointmentError, AppointmentService, REASONS, find_student_invitee
 from .calendar_files import ics_timestamp
 from .calendar_service import CalendarError, local_instant, university_zone
 from .cdmcs_runtime import MAX_SEARCH_DATES, RUNTIME_EXTENSION
 from .personal_schedule_service import PersonalScheduleService
+from .presentation import person_name
 from .persistence.models import LegacyCalendarBinding, AcademicPeriod, BusySlot, ResourceRequest
 
 
@@ -102,6 +103,10 @@ def create_appointment_blueprint(database_provider, gateway_provider):
     def university_time(value, seconds=False):
         return value.astimezone(university_zone()).strftime("%Y-%m-%d %H:%M:%S %Z" if seconds else "%Y-%m-%d %H:%M")
 
+    @blueprint.app_template_filter("university_display_time")
+    def university_display_time(value):
+        return value.astimezone(university_zone()).strftime("%a, %d %b %Y · %H:%M")
+
     @blueprint.errorhandler(PermissionError)
     def unauthorized(error):
         return render_template("appointment_error.html", message=str(error)), 403
@@ -136,9 +141,29 @@ def create_appointment_blueprint(database_provider, gateway_provider):
             appointment_id = service().submit(actor, professors, invitees, request.form.get("purpose", ""),
                 duration, proposed, integer(request.form.get("facultyId")))
             return redirect(url_for("appointments.detail", appointment_id=appointment_id))
-        directory = service().directory()
+        directory = service().directory(include_students=False)
+        if runtime:
+            from .group_meeting_access import group_session
+            with group_session(runtime) as (_, _, roster):
+                directory["professors"] = [user for user in directory["professors"] if user["id"] in roster]
         return render_template("appointment_new.html", directory=directory, zone=university_zone().key,
                                today=datetime.now(university_zone()).date().isoformat())
+
+    @blueprint.post("/invitee-lookup")
+    def invitee_lookup():
+        actor = student()
+        identity = request.form.get("identity", "")
+        runtime = meeting_runtime()
+        if runtime:
+            from .group_meeting_access import group_session
+            with group_session(runtime) as (session, _, roster):
+                match = find_student_invitee(session, actor, identity, roster.keys())
+        else:
+            with database_provider().transaction(read_only=True) as session:
+                match = find_student_invitee(session, actor, identity)
+        if match:
+            match["name"] = person_name(match["name"])
+        return jsonify(student=match), 200, {"Cache-Control": "no-store"}
 
     @blueprint.post("/times")
     def times():

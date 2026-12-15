@@ -1,7 +1,8 @@
 {% extends 'service_base.html' %}
+{% from 'components/services.html' import status %}
 {% block title %}Meeting details | Campus Space{% endblock %}
 {% block page_heading %}{{ meeting.purpose }}{% endblock %}
-{% block service_intro %}{{ meeting.status }} · Revision {{ meeting.revision }}{% endblock %}
+{% block service_intro %}{{ status(meeting.status) }} · Revision {{ meeting.revision }}{% endblock %}
 {% block service_actions %}<a class="button-secondary" href="{{ url_for('group_meetings.index') }}">{{ 'Meetings' if unified_meetings_enabled else 'Group meetings' }}</a>{% endblock %}
 {% block service_content %}
 {% if not campus_shell %}
@@ -10,7 +11,7 @@
 <div class="appointment-grid">
     <section class="panel" aria-labelledby="arrangement">
         <h2 id="arrangement">Arrangement</h2>
-        <p>{{ meeting.start_at|university_time }} – {{ meeting.end_at|university_time }}</p>
+        <p><time datetime="{{ meeting.start_at.isoformat() }}">{{ meeting.start_at|university_display_time }}</time> – <time datetime="{{ meeting.end_at.isoformat() }}">{{ meeting.end_at|university_display_time }}</time></p>
         <p>{{ meeting.location_mode|capitalize }}{% if meeting.room_request_id %} · Approved room booking #{{ meeting.room_request_id }}{% endif %}</p>
         {% if room_name %}<p>{{ room_name }}{% if actor == meeting.organizer_id %} · <a href="{{ url_for('rooms.detail', request_id=meeting.room_request_id) }}">Open room booking</a>{% endif %}</p>{% endif %}
         {% if meeting.status == 'Confirmed' %}
@@ -78,7 +79,7 @@
         <ul>{% for person in members %}
             <li>{{ roster[person.user_id].name if person.user_id in roster else 'Unavailable participant' }} ·
                 {{ 'Organizer' if person.user_id == meeting.organizer_id else 'Co-host' if person.side == 'host' else 'Required guest' if person.side == 'guest' else 'Optional invitee' }} ·
-                {{ person.decision }}</li>
+                {{ 'Approved this revision' if person.decision == 'Approved' and person.user_id != meeting.organizer_id else person.decision if person.user_id != meeting.organizer_id else 'Organized this meeting' }}</li>
         {% endfor %}</ul>
         <h3>Updates</h3>
         <ol>{% for event in history %}<li>{{ event.message }} <time datetime="{{ event.created_at.isoformat() }}">{{ event.created_at|university_time }}</time></li>{% endfor %}</ol>

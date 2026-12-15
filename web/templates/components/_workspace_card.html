@@ -1,0 +1,7 @@
+{% from 'components/ui.html' import icon %}
+{% macro service_card(href, title, description, symbol) -%}
+<a class="workspace-action" href="{{ href }}">
+  <span class="workspace-action-icon">{{ icon(symbol, 19) }}</span>
+  <span><strong>{{ title }}</strong><small>{{ description }}</small></span>
+</a>
+{%- endmacro %}
