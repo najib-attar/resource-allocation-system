@@ -61,7 +61,7 @@ class ResearchAssistantTests(PostgresTestCase):
     def test_research_profiles_get_the_workspace_and_fresh_empty_tasks(self):
         for actor, destination in (
             (1, HOME), (2, HOME), (3, "/appointments/"), (4, "/student/"),
-            (5, "/appointments/"), (6, "/professor/"), (7, "/administration/"),
+            (5, "/staff/"), (6, "/professor/"), (7, "/administration/"),
         ):
             with self.subTest(actor=actor):
                 self.assertEqual(self.login(actor), destination)

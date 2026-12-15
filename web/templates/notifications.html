@@ -1,6 +1,6 @@
 {% extends 'service_base.html' %}
 {% block title %}My Notifications{% endblock %}
-{% block page_heading %}{{ 'Inbox' if professor_shell or admin_shell or research_assistant_shell else 'My Notifications' }}{% endblock %}
+{% block page_heading %}{{ 'Inbox' if professor_shell or admin_shell or research_assistant_shell or staff_shell else 'My Notifications' }}{% endblock %}
 {% block service_eyebrow %}Inbox{% endblock %}
 {% block service_intro %}Updates on your requests, invitations, loans and private resource reports.{% endblock %}
 {% block service_content %}

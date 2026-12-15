@@ -322,7 +322,7 @@ class RoomRequestService:
 
     def _visible(self, session, request_id, actor):
         managed = [faculty for faculty, person in valid_approvers(session).items() if person == actor]
-        permitted = or_(StudentRoomRequest.organizer_id == actor, StudentRoomRequest.approver_id == actor,
+        permitted = or_(StudentRoomRequest.organizer_id == actor,
             StudentRoomRequest.faculty_id.in_(managed),
             StudentRoomRequest.id.in_(select(RoomInvitation.request_id).where(RoomInvitation.user_id == actor)))
         record = session.scalar(select(StudentRoomRequest).where(StudentRoomRequest.id == request_id, permitted))
@@ -381,7 +381,7 @@ class RoomRequestService:
             managed = [faculty for faculty, person in valid_approvers(session).items() if person == actor]
             query = select(StudentRoomRequest.id).where(or_(StudentRoomRequest.organizer_id == actor,
                 StudentRoomRequest.faculty_id.in_(managed),
-                StudentRoomRequest.approver_id == actor, StudentRoomRequest.id.in_(select(RoomInvitation.request_id).where(RoomInvitation.user_id == actor))))
+                StudentRoomRequest.id.in_(select(RoomInvitation.request_id).where(RoomInvitation.user_id == actor))))
             keys = list(session.scalars(query.order_by(StudentRoomRequest.start_at,StudentRoomRequest.id)))
         return [self.detail(key,actor) for key in keys]
 

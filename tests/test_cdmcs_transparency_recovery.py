@@ -34,7 +34,7 @@ HOMES = {
     "student.home": "/student/",
     "professor.home": "/professor/",
     "research_assistant.home": "/research-assistant/",
-    "appointments.index": "/appointments/",
+    "staff.home": "/staff/",
     "administration.home": "/administration/",
 }
 
@@ -69,7 +69,8 @@ class MeetingTransparencyTests(AppointmentFixture):
         init_security(app, lambda: self.database)
         app.register_error_handler(HTTPException, workspace_http_error)
         app.register_error_handler(PersistenceError, application_error)
-        for endpoint, path in (HOMES | {"appointments.calendar": "/appointments/calendar",
+        for endpoint, path in (HOMES | {"appointments.index": "/appointments/",
+                                        "appointments.calendar": "/appointments/calendar",
                                         "appointments.new": "/appointments/new",
                                         "cdmcs_rehearsal.index": "/appointments/rehearsal",
                                         "calendar.index": "/calendar/"}).items():

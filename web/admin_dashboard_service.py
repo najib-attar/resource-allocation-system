@@ -5,18 +5,18 @@ one PostgreSQL repeatable-read snapshot; returned rows are bounded in SQL.
 """
 from datetime import date, datetime, time, timedelta, timezone
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, select
 
 from .academic_eligibility import administrator, outstanding_legacy_query
 from .admin_management_service import configuration_gaps, unresolved_records
 from .calendar_service import university_zone
 from .equipment_access import custodian_faculties
 from .effective_publication import active_items, current
-from .feedback_access import managed_scope, room_faculties
+from .operational_queries import live_offers, operational_actions, operational_scopes, outstanding_equipment
 from .notification_service import _visible
-from .persistence.models import (Allocation, AllocationRun, BorrowItem, BorrowRequest, EquipmentReservation, EquipmentUnit,
+from .persistence.models import (Allocation, AllocationRun, BorrowRequest, EquipmentUnit,
     EquipmentType, RequestDecision, RequestEligibility, Resource, ResourceFeedback,
-    OrganizationUnit, ResourceRequest, StudentRoomRequest, User, WaitingListEntry, WaitingOffer, WaitingResourceHold)
+    OrganizationUnit, ResourceRequest, StudentRoomRequest, User, WaitingListEntry)
 from .persistence.repository import state_row
 
 
@@ -33,18 +33,6 @@ class AdminDashboardService:
     def _count(session, query):
         return session.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
 
-    @staticmethod
-    def _scopes(actor):
-        return {
-            'rooms': StudentRoomRequest.faculty_id.in_(room_faculties(actor)),
-            'equipment': BorrowRequest.faculty_id.in_(custodian_faculties(actor)),
-            'waiting': or_(and_(WaitingListEntry.room_request_id.is_not(None),
-                               WaitingListEntry.faculty_id.in_(room_faculties(actor))),
-                           and_(WaitingListEntry.borrow_request_id.is_not(None),
-                                WaitingListEntry.faculty_id.in_(custodian_faculties(actor)))),
-            'issues': managed_scope(actor),
-        }
-
     def load(self, actor, queue='all', now=None):
         if queue not in self.QUEUES:
             raise ValueError('Choose a supported action queue.')
@@ -52,36 +40,14 @@ class AdminDashboardService:
         with self.database.transaction(read_only=True) as session:
             administrator(session, actor)
             state = state_row(session)
-            scopes = self._scopes(actor)
-            # A queued parent is reviewed through WaitingListService, not the
-            # ordinary approval action. Do not count it as two pending decisions.
-            room_waiting = select(WaitingListEntry.room_request_id).where(
-                WaitingListEntry.room_request_id.is_not(None),
-                WaitingListEntry.status.in_(('Pending Review', 'Preapproved')))
-            equipment_waiting = select(WaitingListEntry.borrow_request_id).where(
-                WaitingListEntry.borrow_request_id.is_not(None),
-                WaitingListEntry.status.in_(('Pending Review', 'Preapproved')))
+            scopes = operational_scopes(actor)
             definitions = {
                 'academic': (select(ResourceRequest.id, ResourceRequest.title.label('title'),
                     RequestEligibility.status).join(RequestEligibility,
                     RequestEligibility.request_id == ResourceRequest.id).where(
                     RequestEligibility.status == 'Pending Eligibility Review',
                     ResourceRequest.requester_id != actor), 'eligibility.detail', 'request_id'),
-                'rooms': (select(StudentRoomRequest.id, StudentRoomRequest.purpose.label('title'),
-                    StudentRoomRequest.status).where(scopes['rooms'],
-                    StudentRoomRequest.approver_id == actor,
-                    StudentRoomRequest.status == 'Pending Faculty Approval',
-                    StudentRoomRequest.id.not_in(room_waiting)), 'rooms.detail', 'request_id'),
-                'equipment': (select(BorrowRequest.id, BorrowRequest.purpose.label('title'),
-                    BorrowRequest.status).where(scopes['equipment'],
-                    BorrowRequest.status == 'Pending Approval', BorrowRequest.id.not_in(equipment_waiting)),
-                    'equipment.detail', 'request_id'),
-                'waiting': (select(WaitingListEntry.id,
-                    WaitingListEntry.explanation.label('title'), WaitingListEntry.status).where(
-                    scopes['waiting'], WaitingListEntry.status == 'Pending Review'), 'waiting.detail', 'entry_id'),
-                'issues': (select(ResourceFeedback.id, ResourceFeedback.category.label('title'),
-                    ResourceFeedback.status).where(scopes['issues'],
-                    ResourceFeedback.status.in_(('Submitted', 'Under Review'))), 'feedback.detail', 'report_id'),
+                **operational_actions(actor, scopes),
             }
             queues = {}
             for key, (query, endpoint, parameter) in definitions.items():
@@ -120,22 +86,8 @@ class AdminDashboardService:
                     EquipmentType.faculty_id.in_(custodian_faculties(actor)))))
 
     def _follow_up(self, session, scopes, state, now):
-        entry, offer, room, loan = WaitingListEntry, WaitingOffer, StudentRoomRequest, BorrowRequest
-        notice = func.greatest(func.coalesce(entry.notice_minutes, 0), state.waiting_notice_minutes or 0)
-        deadline = func.least(offer.deadline, func.coalesce(room.start_at, loan.start_at)
-                              - func.make_interval(0, 0, 0, 0, 0, notice))
-        offers = select(entry.id, offer.resource_label.label('title'), deadline.label('due')
-            ).join_from(entry, offer, offer.entry_id == entry.id
-            ).outerjoin(room, room.id == entry.room_request_id
-            ).outerjoin(loan, loan.id == entry.borrow_request_id
-            ).where(scopes['waiting'], entry.status == 'Preapproved', offer.status == 'Open', deadline > now,
-                select(WaitingResourceHold.id).where(WaitingResourceHold.offer_id == offer.entry_id).exists())
-        booking = EquipmentReservation
-        overdue = select(loan.id, loan.purpose.label('title'), func.min(booking.due_at).label('due'),
-            func.count().label('units')).join_from(loan, BorrowItem, BorrowItem.request_id == loan.id
-            ).join(booking, booking.item_id == BorrowItem.id).where(scopes['equipment'],
-                booking.released.is_(False), booking.handed_at.is_not(None), booking.returned_at.is_(None),
-                booking.due_at < now).group_by(loan.id)
+        offers = live_offers(scopes['waiting'], state.waiting_notice_minutes, now)
+        overdue = outstanding_equipment(scopes['equipment'], before=now)
 
         def preview(query):
             return session.execute(query.order_by(query.selected_columns.due, query.selected_columns.id)
@@ -180,7 +132,7 @@ class AdminDashboardService:
         with self.database.transaction(read_only=True) as session:
             administrator(session, actor)
             if domain != 'allocation':
-                query = query.where(self._scopes(actor)[domain])
+                query = query.where(operational_scopes(actor)[domain])
             rows = query.subquery()
             states = dict(session.execute(select(rows.c.status, func.count()).group_by(rows.c.status)
                 .order_by(rows.c.status)).all())

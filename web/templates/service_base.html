@@ -3,7 +3,7 @@
 {% block content %}
 {% if campus_shell %}
 <header class="service-heading">
-    <div><p class="service-eyebrow"><a href="{{ url_for(workspace_home) }}">{{ workspace_name if admin_shell or research_assistant_shell else workspace_name ~ ' services' }}</a> / {% block service_eyebrow %}Your workspace{% endblock %}</p>
+    <div><p class="service-eyebrow"><a href="{{ url_for(workspace_home) }}">{{ workspace_name if admin_shell or research_assistant_shell or staff_shell else workspace_name ~ ' services' }}</a> / {% block service_eyebrow %}Your workspace{% endblock %}</p>
         <h1>{{ self.page_heading() }}</h1>
         {% if self.service_intro()|trim %}<p class="service-intro">{% block service_intro %}{% endblock %}</p>{% endif %}
     </div>

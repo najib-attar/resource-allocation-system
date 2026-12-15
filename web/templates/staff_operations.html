@@ -1,0 +1,54 @@
+{% extends 'service_base.html' %}
+{% from 'components/services.html' import status %}
+{% from 'components/_staff_pagination.html' import pages %}
+{% block title %}Resource Operations | Campus Space{% endblock %}
+{% block page_heading %}Resource Operations{% endblock %}
+{% block service_eyebrow %}Operations{% endblock %}
+{% block service_intro %}Review requests and follow resource activity in your designated faculties. Open a record to take an authorized action.{% endblock %}
+{% block service_actions %}
+{% if view.has_rooms %}<a class="service-button" href="{{ url_for('rooms.configuration', _anchor='room-closures') }}">Manage room closures</a>{% endif %}
+{% if view.tab == 'rooms' %}<a class="service-button" href="{{ url_for('rooms.index') }}">All accessible room requests</a>{% endif %}
+{% if view.tab == 'equipment' %}<a class="service-button" href="{{ url_for('equipment.index') }}">Equipment directory and requests</a>{% endif %}
+{% if view.tab == 'waiting' %}<a class="service-button" href="{{ url_for('waiting.index') }}">Open waiting-list workflow</a>{% endif %}
+{% endblock %}
+{% block service_content %}
+<section class="panel" aria-label="Operations filters">
+  <nav class="service-tabs" aria-label="Operations views">
+    {% for key,label in tabs.items() %}<a href="{{ url_for('staff.operations', tab=key) }}"{% if view.tab == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  </nav>
+  <form method="get" class="appointment-grid">
+    <input type="hidden" name="tab" value="{{ view.tab }}">
+    <label>Search <input name="q" type="search" maxlength="120" value="{{ view.term }}"></label>
+    {% if view.statuses %}<label>Status <select name="status"><option value="">All statuses</option>
+      {% for value in view.statuses %}<option value="{{ value }}"{% if view.status == value %} selected{% endif %}>{{ value }}</option>{% endfor %}
+    </select></label>{% endif %}
+    {% if view.tab in ['rooms','equipment'] %}<label>Reservation type <select name="recurrence">
+      <option value="">All types</option><option value="single"{% if view.recurrence == 'single' %} selected{% endif %}>One-time</option>
+      <option value="series"{% if view.recurrence == 'series' %} selected{% endif %}>Recurring</option>
+    </select></label>{% endif %}
+    <div class="service-actions"><button class="button-primary">Apply filters</button><a href="{{ url_for('staff.operations', tab=view.tab) }}">Clear filters</a></div>
+  </form>
+</section>
+<section class="panel" aria-labelledby="operations-results">
+  <h2 id="operations-results">{{ tabs[view.tab] }}</h2>
+  {% if view.tab == 'waiting' %}<p>Live offers hold a resource until requester acceptance or expiry. The waiting-list workflow can refresh holds and show decision history.</p>{% endif %}
+  <div class="service-list">
+  {% for item in view['items'] %}
+    {% if view.tab == 'inventory' %}{% set destination = url_for('equipment.inventory', faculty_id=item.id) %}
+    {% elif item.waiting_id %}{% set destination = url_for('waiting.detail', entry_id=item.waiting_id) %}
+    {% elif view.tab == 'waiting' %}{% set destination = url_for('waiting.detail', entry_id=item.id) %}
+    {% else %}{% set destination = url_for('rooms.detail' if view.tab == 'rooms' else 'equipment.detail', request_id=item.id) %}{% endif %}
+    <article class="service-row staff-row">
+      <div><h3><a href="{{ destination }}">{{ item.title or 'Request #' ~ item.id }}</a></h3>
+      {% if view.tab == 'inventory' %}<p>Manage inventory, condition and loan policy</p>
+      {% else %}<p>{{ item.faculty }}{% if item.resource %} · {{ item.resource }}{% endif %}{% if item.recurring %} · Recurring{% endif %}</p>
+      {% if item.start_at %}<p>{{ 'First requested date' if item.recurring else 'Requested date' }} · {{ item.start_at|university_time }}</p>{% endif %}
+      {% if item.due %}<p>Offer deadline · {{ item.due|university_time }}</p>{% endif %}
+      {% if item.waiting_id %}<p>Open the linked waiting-list entry.</p>{% endif %}{% endif %}</div>
+      {% if item.status %}{{ status(item.status) }}{% endif %}
+    </article>
+  {% else %}<p class="service-empty">No matching records in your designated faculties.</p>{% endfor %}
+  </div>
+  {{ pages(view, {'tab': view.tab, 'q': view.term, 'status': view.status, 'recurrence': view.recurrence}) }}
+</section>
+{% endblock %}

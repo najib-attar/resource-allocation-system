@@ -4,7 +4,7 @@
 {% block page_heading %}{{ item.resource }}{% endblock %}
 {% block service_eyebrow %}Feedback / Private report{% endblock %}
 {% block service_intro %}Your report, responsible staff response and status history.{% endblock %}
-{% block service_actions %}<a class="service-button" href="{{ url_for('feedback.index') }}">All feedback</a>{% endblock %}
+{% block service_actions %}<a class="service-button" href="{{ url_for('staff.issues') if staff_shell and item.canManage else url_for('feedback.index') }}">All feedback</a>{% endblock %}
 {% block service_content %}<div class="feedback-content"><section class="panel"><p class="eyebrow">{{ item.kind }} &middot; {{ item.category|capitalize }} &middot; {{ item.priority|capitalize }} priority</p>
 <h2>Report status</h2>{{ status(item.status) }}<p>Reporter: {{ item.reporter|person_name }} &middot; Responsible staff: {{ item.staff|person_name }}</p>
 <p>Submitted {{ item.created|university_time(seconds=true) }} &middot; Updated {{ item.updated|university_time(seconds=true) }}</p>

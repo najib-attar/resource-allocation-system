@@ -1,12 +1,12 @@
 """Private event inbox; no scheduling rules or parsing of lifecycle messages."""
 
 from datetime import datetime, timezone
-from sqlalchemy import Integer, String, case, cast, func, literal, or_, select, union_all, update
+from sqlalchemy import Integer, String, and_, case, cast, func, literal, or_, select, union_all, update
 from sqlalchemy.orm import aliased
 from .account_service import is_research_assistant
 from .delegation_access import visible_associations
 from .equipment_access import custodian_faculties
-from .feedback_access import visible_scope
+from .feedback_access import room_faculties, visible_scope
 from .recurring_records import dated_occurrences
 from .reservation_policy import occurrence_summary
 
@@ -134,7 +134,8 @@ def _visible(actor, pilot_enabled=False):
     appointment_scope = or_(Appointment.organizer_id == actor,
         Appointment.id.in_(select(AppointmentProfessor.appointment_id).where(AppointmentProfessor.user_id == actor)),
         Appointment.id.in_(select(AppointmentInvitation.appointment_id).where(AppointmentInvitation.user_id == actor)))
-    room_scope = or_(StudentRoomRequest.organizer_id == actor, StudentRoomRequest.approver_id == actor,
+    room_scope = or_(StudentRoomRequest.organizer_id == actor,
+        and_(StudentRoomRequest.approver_id == actor, StudentRoomRequest.faculty_id.in_(room_faculties(actor))),
         StudentRoomRequest.id.in_(select(RoomInvitation.request_id).where(RoomInvitation.user_id == actor)))
     appointments = select(Notification.id, Notification.read_at, AppointmentEvent.created_at,
         AppointmentEvent.message, Appointment.purpose.label('subject'), Appointment.id.label('subject_id'),

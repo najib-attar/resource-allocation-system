@@ -193,10 +193,13 @@ app.register_blueprint(create_feedback_blueprint(lambda: get_repository().databa
 from web.admin_routes import create_administration_blueprint
 app.register_blueprint(create_administration_blueprint(lambda: get_repository().database))
 
+from web.staff_routes import create_staff_blueprint
+app.register_blueprint(create_staff_blueprint(lambda: get_repository().database))
+
 @app.before_request
 def pin_database_view():
     workspace = ("appointments.", "student.", "professor.", "research_assistant.", "eligibility.", "rooms.",
-                 "notifications.", "equipment.", "calendar.", "courses.", "waiting.", "feedback.", "administration.",
+                 "notifications.", "equipment.", "calendar.", "courses.", "waiting.", "feedback.", "administration.", "staff.",
                  "cdmcs_rehearsal.", "group_meetings.", "group_meeting_preferences.", "group_meeting_reschedule.")
     if request.method in {"GET", "HEAD"} and request.endpoint not in {"static", "login", "logout"} and not (request.endpoint or "").startswith(workspace):
         current_results()

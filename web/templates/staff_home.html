@@ -1,0 +1,79 @@
+{% extends 'service_base.html' %}
+{% from 'components/services.html' import status %}
+{% from 'components/_dashboard_lists.html' import agenda, updates %}
+{% block title %}Staff Home | Campus Space{% endblock %}
+{% block page_heading %}Staff Home{% endblock %}
+{% block service_eyebrow %}Overview{% endblock %}
+{% block service_intro %}Welcome, {{ home.name|person_name }}. Review work for your current faculties and check your own commitments.{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='campus-home.css') }}">{% endblock %}
+{% macro queue_items(queue, empty) %}
+  <div class="service-list">
+  {% for item in queue['items'] %}
+    <article class="service-row staff-row">
+      <div>
+        <h3>{% if queue.parameter %}<a href="{{ url_for(queue.endpoint, **{queue.parameter: item.id}) }}">{{ item.title or 'Request #' ~ item.id }}</a>
+        {% else %}<a href="{{ url_for(queue.endpoint, _anchor='room-closures') }}">{{ item.title }}</a>{% endif %}</h3>
+        {% if item.due %}<p>{% if item.units %}{{ item.units }} {{ 'unit' if item.units == 1 else 'units' }} · {% endif %}{{ item.due|university_time }}</p>{% endif %}
+        {% if item.reason %}<p>{{ item.reason }}</p>{% endif %}
+      </div>
+      {% if item.status %}{{ status(item.status) }}{% endif %}
+    </article>
+  {% else %}<p class="service-empty">{{ empty }}</p>{% endfor %}
+  </div>
+{% endmacro %}
+{% block service_content %}
+<nav class="student-dashboard-metrics" aria-label="Staff dashboard totals">
+  <a href="{{ url_for('staff.operations', tab='rooms', status='Pending Faculty Approval') }}"><span>Room approvals</span><strong>{{ home.queues.rooms.count }}</strong></a>
+  <a href="{{ url_for('staff.operations', tab='equipment') }}"><span>Equipment requests</span><strong>{{ home.queues.equipment.count }}</strong></a>
+  <a href="{{ url_for('staff.issues') }}"><span>Open resource issues</span><strong>{{ home.queues.issues.count }}</strong></a>
+</nav>
+<div class="student-dashboard-grid">
+  <div class="student-dashboard-column">
+    <section class="panel" aria-labelledby="staff-decisions">
+      <h2 id="staff-decisions">Decisions awaiting review</h2>
+      {% for key, label in [('rooms', 'Room approvals'), ('equipment', 'Equipment requests'), ('waiting', 'Waiting-list reviews')] %}
+      <div class="student-section-heading"><h3>{{ label }} · {{ home.queues[key].count }}</h3><a href="{{ url_for('staff.operations', tab=key) }}">Open queue</a></div>
+      {{ queue_items(home.queues[key], 'No decisions awaiting review.') }}
+      {% endfor %}
+    </section>
+    <section class="panel" aria-labelledby="staff-equipment">
+      <div class="student-section-heading"><h2 id="staff-equipment">Equipment desk</h2>
+        <a href="{{ url_for('staff.operations', tab='equipment') }}">Open equipment</a></div>
+      {% for key, label in [('collection', 'Open collection windows'), ('returns', 'Checked out'), ('overdue', 'Overdue')] %}
+      <h3>{{ label }} · {{ home.follow_up[key].count }} {{ 'request' if home.follow_up[key].count == 1 else 'requests' }}</h3>
+      {{ queue_items(home.follow_up[key], 'No requests in this queue.') }}
+      {% endfor %}
+    </section>
+    <section class="panel" aria-labelledby="staff-waiting">
+      <div class="student-section-heading"><h2 id="staff-waiting">Live waiting-list offers · {{ home.follow_up.offers.count }}</h2>
+        <a href="{{ url_for('staff.operations', tab='waiting', status='Offered') }}">View offers</a></div>
+      <p>The requester confirms or declines each offer.</p>
+      {{ queue_items(home.follow_up.offers, 'No live offers in your faculties.') }}
+    </section>
+  </div>
+  <div class="student-dashboard-column">
+    <section class="panel" aria-labelledby="staff-issues">
+      <div class="student-section-heading"><h2 id="staff-issues">Issues and maintenance</h2><a href="{{ url_for('staff.issues') }}">Open issues</a></div>
+      <h3>Open resource issues · {{ home.queues.issues.count }}</h3>
+      {{ queue_items(home.queues.issues, 'No open issues in your faculties.') }}
+      <h3>Current and upcoming closures · {{ home.follow_up.closures.count }}</h3>
+      {{ queue_items(home.follow_up.closures, 'No current or upcoming closures.') }}
+      {% if home.has_rooms %}<a href="{{ url_for('rooms.configuration', _anchor='room-closures') }}">Manage room closures</a>{% endif %}
+    </section>
+    <section class="panel" aria-labelledby="staff-upcoming">
+      <div class="student-section-heading"><h2 id="staff-upcoming">Upcoming commitments</h2>
+        <a href="{{ url_for('calendar.index', scope='personal') }}">Open Calendar</a></div>
+      <p class="student-caption">{{ home.upcoming_count }} in the next seven days · {{ home.zone }}</p>
+      {{ agenda(home.upcoming, 'No upcoming commitments in this period.', home.today) }}
+      {% for warning in home.warnings %}<p class="student-calendar-warning">{{ warning }}</p>{% endfor %}
+      <div class="service-actions"><a href="{{ url_for('appointments.calendar') }}">My schedule and blocks</a>
+      {% if group_meetings_enabled %}<a href="{{ url_for('appointments.index') }}">Appointment history</a>{% endif %}
+      <a href="{{ url_for('courses.catalog') }}">Course catalogue</a></div>
+    </section>
+    <section class="panel" aria-labelledby="staff-inbox">
+      <div class="student-section-heading"><h2 id="staff-inbox">Inbox · {{ home.inbox.unreadCount }} unread</h2><a href="{{ url_for('notifications.index') }}">Open Inbox</a></div>
+      {{ updates(home.inbox['items'], 'No notifications yet.') }}
+    </section>
+  </div>
+</div>
+{% endblock %}

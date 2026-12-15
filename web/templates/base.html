@@ -3,9 +3,10 @@
 {% set professor_shell = g.principal and g.principal.role == 'Instructor' and not g.principal.administrator %}
 {% set admin_shell = g.principal and g.principal.administrator %}
 {% set research_assistant_shell = g.principal and g.principal.role == 'TeachingAssistant' and (g.principal.research_assistant|default(false)) and not g.principal.administrator %}
-{% set campus_shell = student_shell or professor_shell or admin_shell or research_assistant_shell %}
-{% set workspace_home = 'administration.home' if admin_shell else 'student.home' if student_shell else 'professor.home' if professor_shell else 'research_assistant.home' if research_assistant_shell else 'index' %}
-{% set workspace_name = 'Administration' if admin_shell else 'Student' if student_shell else 'Professor' if professor_shell else 'Research Assistant' if research_assistant_shell else '' %}
+{% set staff_shell = g.principal and g.principal.role == 'Staff' and not g.principal.administrator %}
+{% set campus_shell = student_shell or professor_shell or admin_shell or research_assistant_shell or staff_shell %}
+{% set workspace_home = 'administration.home' if admin_shell else 'student.home' if student_shell else 'professor.home' if professor_shell else 'research_assistant.home' if research_assistant_shell else 'staff.home' if staff_shell else 'index' %}
+{% set workspace_name = 'Administration' if admin_shell else 'Student' if student_shell else 'Professor' if professor_shell else 'Research Assistant' if research_assistant_shell else 'Staff' if staff_shell else '' %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -21,7 +22,7 @@
     {% block styles %}{% endblock %}
     {% if campus_shell and workspace_service %}<link rel="stylesheet" href="{{ url_for('static', filename='campus-services.css') }}">{% endif %}
 </head>
-<body{% if g.principal %} class="app-body{% if campus_shell %} campus-shell{% endif %}{% if student_shell %} student-shell{% elif professor_shell %} professor-shell{% elif admin_shell %} admin-shell{% elif research_assistant_shell %} research-assistant-shell{% endif %}"{% endif %}>
+<body{% if g.principal %} class="app-body{% if campus_shell %} campus-shell{% endif %}{% if student_shell %} student-shell{% elif professor_shell %} professor-shell{% elif admin_shell %} admin-shell{% elif research_assistant_shell %} research-assistant-shell{% elif staff_shell %} staff-shell{% endif %}"{% endif %}>
     <a class="skip-link" href="#main-content">Skip to content</a>
     {% if g.principal %}
     <aside class="app-sidebar" id="app-sidebar" aria-label="University navigation">
