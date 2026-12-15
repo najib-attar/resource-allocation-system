@@ -129,7 +129,11 @@ class PostgresCompletionTests(PostgresTestCase):
 
     def test_all_migration_owned_subtype_triggers_are_installed(self):
         with self.database.transaction(read_only=True) as session:
-            rows = list(session.execute(text("SELECT t.tgname, t.tgdeferrable, t.tginitdeferred FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid WHERE c.relnamespace=current_schema()::regnamespace AND NOT t.tgisinternal")))
+            rows = list(session.execute(text("""
+                SELECT t.tgname, t.tgdeferrable, t.tginitdeferred, c.relname
+                FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
+                WHERE c.relnamespace=current_schema()::regnamespace AND NOT t.tgisinternal
+            """)))
         expected = {table + "_subtype_complete": (True, True) for table in
                     ("resource_request", "request_slot", "exam_details", "request_participant")}
         expected.update({table + "_shape_lock": (False, False) for table in ("request_slot", "exam_details", "request_participant")})
@@ -184,7 +188,29 @@ class PostgresCompletionTests(PostgresTestCase):
             "check_closure_against_waiting_hold": (False, False),
             "check_equipment_against_waiting_hold": (False, False),
         })
+        expected.update({name: (False, False) for name in (
+            'apply_request_withdrawal', 'request_withdrawal_immutable', 'request_withdrawal_no_truncate',
+            'withdrawal_review_guard', 'research_association_audit', 'delegated_research_event_audit',
+            'delegated_research_task_audit', 'research_association_no_truncate', 'delegated_research_event_no_truncate',
+            'zz_capture_effective_run', 'zzz_guard_effective_pointer', 'native_history_guard',
+            'native_history_no_truncate', 'academic_change_guard', 'retired_eligibility_guard',
+            'academic_effective_metadata', 'academic_effective_binding_insert', 'academic_effective_binding_update',
+            'academic_effective_binding_delete', 'academic_effective_period', 'effective_request_guard',
+        )})
+        for table in ('effective_publication', 'academic_change_event', 'academic_candidate', 'academic_retirement'):
+            expected[table + '_immutable'] = (False, False)
+            expected[table + '_no_truncate'] = (False, False)
+        expected['academic_retirement_commit'] = (True, True)
         self.assertEqual({row[0]: (row[1], row[2]) for row in rows}, expected)
+        native_tables = {'allocation_run', 'allocation', 'allocation_participant', 'request_decision',
+                         'suggestion_group', 'meeting_suggestion'}
+        for name, tables in {
+            'native_history_guard': native_tables,
+            'native_history_no_truncate': native_tables,
+            'effective_request_guard': {'resource_request', 'request_slot', 'request_participant',
+                                        'exam_details', 'academic_request_section'},
+        }.items():
+            self.assertEqual({row.relname for row in rows if row.tgname == name}, tables, name)
 
     def test_concurrent_child_deletions_cannot_leave_empty_recurring_request(self):
         item = next(item for item in self.repository.read_view()[0]["requests"] if item["type"] == "Recurring" and len(item["slots"]) == 2)

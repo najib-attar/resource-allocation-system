@@ -11,7 +11,7 @@ import uuid
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, delete, text
+from sqlalchemy import create_engine, delete, select, text
 from sqlalchemy.exc import IntegrityError
 
 from postgres_fixtures import PostgresTestCase, ROOT
@@ -21,10 +21,10 @@ from academic_fixtures import execute_reviewed_allocation as execute_allocation
 from web.engine_gateway import EngineGateway
 from web.persistence.database import Database, database_url
 from web.persistence.importer import import_csv
-from web.persistence.models import RequestSlot
+from web.persistence.models import AllocationEligibility, AllocationRun, RequestEligibility, RequestSlot
 from web.persistence.models import SchedulingCostPolicyRevision as CostRevision, SchedulingCostPolicyHead as CostHead
 from test_cost_policy_persistence import authority_row, policy_row
-from web.persistence.repository import Repository
+from web.persistence.repository import Repository, snapshot_from_session, state_row
 
 
 class PostgresUpgradeTests(PostgresTestCase):
@@ -36,15 +36,30 @@ class PostgresUpgradeTests(PostgresTestCase):
         self.repository = Repository(self.database)
 
     def test_additive_upgrade_preserves_inputs_results_and_identity_sequences(self):
-        before = execute_allocation(self.repository, EngineGateway(ROOT))
-        snapshot = self.repository.read_view()[0]
+        from academic_fixtures import prepare_historical_gate_replay, review_requests
+
+        review_requests(self.database)
+        config = Config(str(ROOT / "alembic.ini"))
         with mock.patch.dict(os.environ, {"DATABASE_URL": self.url}):
-            # Only this owned disposable schema is downgraded. Current ORM fields
-            # cannot initialize a historical schema missing the newer columns.
-            from academic_fixtures import prepare_historical_gate_replay
+            command.downgrade(config, "0051n")
+            with self.database.transaction() as session:
+                state = state_row(session, True)
+                snapshot = snapshot_from_session(session, state.strategy, for_allocation=False)
+                run = AllocationRun(correlation_id=snapshot["runId"], input_revision=state.input_revision,
+                                    strategy=state.strategy, snapshot=snapshot)
+                session.add(run)
+                session.flush()
+                for review in session.scalars(select(RequestEligibility)):
+                    session.add(AllocationEligibility(run_id=run.id, request_id=review.request_id,
+                                                      request_revision=review.reviewed_revision,
+                                                      eligibility_version=review.version))
+                before, build = EngineGateway(ROOT, allow_unbound_allocations=True).execute(snapshot)
+                # The pre-effective schema has no effective occupancy reader.
+                with mock.patch("web.persistence.repository.assert_effective_protection"):
+                    self.repository._store_publication(session, state, run, before, build)
             prepare_historical_gate_replay(self.database)
-            command.downgrade(Config(str(ROOT / "alembic.ini")), "0041a")
-            command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
+            command.downgrade(config, "0041a")
+            command.upgrade(config, "head")
         after = self.repository.read_view()[0]
         snapshot.pop("runId"); after.pop("runId")
         self.assertEqual(after, snapshot)

@@ -193,13 +193,18 @@ class StudentPortalTemplateTests(TestCase):
             with self.subTest(role=role, administrator=administrator):
                 _, page = self.render(role, administrator, template='appointments.html')
                 sheets = [node.attrs['href'] for node in page.find('link', rel='stylesheet')]
-                self.assertEqual('/static/campus-shell.css' in sheets,role == 'Instructor' or administrator)
+                self.assertEqual('/static/campus-shell.css' in sheets, role in ('Instructor', 'Staff') or administrator)
                 self.assertNotIn('/static/campus-home.css', sheets)
                 navigation = page.find('nav', **{'aria-label': 'Main navigation'})[0]
-                self.assertIn('/administration/' if administrator else '/professor/' if role == 'Instructor' else '/appointments/', [a.attrs['href'] for a in navigation.find('a')])
-                self.assertNotIn('/student/activity', [a.attrs['href'] for a in navigation.find('a')])
-                if role == 'Instructor':
-                    self.assertIn('/professor/', [a.attrs['href'] for a in navigation.find('a')])
+                links = [a.attrs['href'] for a in navigation.find('a')]
+                home = '/administration/' if administrator else {
+                    'Instructor': '/professor/', 'Staff': '/staff/',
+                }.get(role, '/appointments/')
+                self.assertIn(home, links)
+                self.assertNotIn('/student/activity', links)
+                if role == 'Staff':
+                    self.assertIn('/staff/operations', links)
+                    self.assertIn('/appointments/', links)
                 if administrator:
                     self.assertIn('Administration', navigation.text)
 

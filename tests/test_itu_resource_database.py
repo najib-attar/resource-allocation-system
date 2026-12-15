@@ -176,7 +176,7 @@ class ItuResourceDatabaseTests(PostgresTestCase):
         self.assertIsNotNone(active)
 
         approved_request(1)
-        with self.assertRaisesRegex(CalendarError, "conflicts with a confirmed student room reservation or closure"):
+        with self.assertRaisesRegex(CalendarError, "conflicts with a student reservation, room closure or waiting-list hold"):
             execute_allocation(repository, gateway)
         _, latest, still_active = repository.read_view()
         self.assertEqual(still_active, active)

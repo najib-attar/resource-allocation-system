@@ -375,7 +375,7 @@ def effective_result_view(snapshot, ordinary_result, effective):
     fragments.sort(key=lambda fragment: fragment["allocationId"])
     decisions = [item["decision"] for item in items]
     rejected = {item["requestId"] for item in decisions if item["status"] == "Rejected"}
-    return {"snapshot": dict(snapshot, requests=requests), "projection": {
+    return {"snapshot": dict(snapshot, runId=ordinary_result["runId"], requests=requests), "projection": {
         "allocations": fragments, "requestResults": decisions,
         "suggestions": [item for item in ordinary_result["suggestions"] if item["requestId"] in rejected]}}
 

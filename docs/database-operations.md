@@ -1,6 +1,11 @@
 # PostgreSQL setup and safe operations
 
-## Current schema (0051o)
+## Current schema (0051p)
+
+Revision `0051p` adds the missing foreign-key indexes for delegation and
+effective publication. The migration changes indexes only.
+
+## Effective academic publication (0051o)
 
 Revision `0051o` backfills an effective publication from the active academic
 allocation and preserves historical native results and unresolved dates. Read the

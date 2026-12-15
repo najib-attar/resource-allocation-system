@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from copy import deepcopy
 
-from sqlalchemy import inspect, update
+from sqlalchemy import inspect, text, update
 from sqlalchemy.exc import IntegrityError
 
 from postgres_fixtures import PostgresTestCase, ROOT
@@ -112,8 +112,7 @@ class PostgresQualityTests(PostgresTestCase):
         run_id, snapshot = self.repository.start_run()
         result, build = EngineGateway(ROOT).execute(snapshot)
         self.repository.publish_run(run_id, result, build)
-        with self.database.transaction() as session:
-            session.execute(update(RequestDecision).where(RequestDecision.run_id == run_id).values(reason="unexpected manual modification"))
+        self._assert_stored_decision_protection(run_id, reason="unexpected manual modification")
         with self.assertRaisesRegex(PersistenceError, "Stored decision projections"):
             self.repository.read_view()
 
@@ -121,7 +120,18 @@ class PostgresQualityTests(PostgresTestCase):
         run_id, snapshot = self.repository.start_run()
         result, build = EngineGateway(ROOT).execute(snapshot)
         self.repository.publish_run(run_id, result, build)
-        with self.database.transaction() as session:
-            session.execute(update(RequestDecision).where(RequestDecision.run_id == run_id).values(payload=[]))
+        self._assert_stored_decision_protection(run_id, payload=[])
         with self.assertRaisesRegex(PersistenceError, "Stored decision projections"):
             self.repository.read_view()
+
+    def _assert_stored_decision_protection(self, run_id, **values):
+        statement = update(RequestDecision).where(RequestDecision.run_id == run_id).values(**values)
+        with self.assertRaisesRegex(IntegrityError, "Published native result fragments are immutable"):
+            with self.database.transaction() as session:
+                session.execute(statement)
+        # Schema-owner fixture for the independent read guard, confined to this
+        # test's disposable database schema.
+        with self.database.transaction() as session:
+            session.execute(text("ALTER TABLE request_decision DISABLE TRIGGER native_history_guard"))
+            session.execute(statement)
+            session.execute(text("ALTER TABLE request_decision ENABLE TRIGGER native_history_guard"))

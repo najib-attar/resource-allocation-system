@@ -104,9 +104,9 @@ class ResearchAssociation(Base):
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     professor_id: Mapped[int] = mapped_column(ForeignKey("university_user.id"))
     assistant_id: Mapped[int] = mapped_column(ForeignKey("university_user.id"), index=True)
-    created_by: Mapped[int] = mapped_column(ForeignKey("university_user.id"))
+    created_by: Mapped[int] = mapped_column(ForeignKey("university_user.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    revoked_by: Mapped[int | None] = mapped_column(ForeignKey("university_user.id"))
+    revoked_by: Mapped[int | None] = mapped_column(ForeignKey("university_user.id"), index=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -138,7 +138,7 @@ class DelegatedResearchEvent(Base):
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     task_id: Mapped[int] = mapped_column(ForeignKey("delegated_research_task.id"))
     revision: Mapped[int] = mapped_column(Integer)
-    actor_id: Mapped[int] = mapped_column(ForeignKey("university_user.id"))
+    actor_id: Mapped[int] = mapped_column(ForeignKey("university_user.id"), index=True)
     kind: Mapped[str] = mapped_column(String(20))
     snapshot: Mapped[dict] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

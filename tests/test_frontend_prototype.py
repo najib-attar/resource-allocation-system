@@ -49,7 +49,7 @@ class SharedShellTests(TestCase):
                 self.assertNotIn('<script>Private name</script>', html)
 
     def test_student_service_route_and_professor_parent_navigation_remain_distinct(self):
-        for role, expected in [('Student', []), ('Instructor', [])]:
+        for role, expected in [('Student', []), ('Instructor', ['/appointments/'])]:
             with self.subTest(role=role):
                 html = self.render(role, path='/appointments/new')
                 active = Document(html).select('a', aria_current='page')
@@ -111,13 +111,13 @@ class FrontendPrototypeWorkflowTests(AppointmentFixture):
         response = self.client.get('/student/?week=2030-01-07')
         self.assertEqual(response.status_code, 200)
         html = response.get_data(as_text=True)
-        self.assertEqual(len(Document(html).select('article', **{'class': 'student-activity-row'})), 1)
+        self.assertEqual(len(Document(html).select('article', **{'class': 'service-row'})), 1)
         self.assertIn('Pending Approval', html)
         self.assertIn(f'href="/appointments/{appointment}"', html)
         self.assertNotIn('Private peer appointment', html)
-        self.assertIn('Calendar preview', html)
-        self.assertTrue(Document(html).select('a', href='/calendar/?view=week&date=2030-01-07'))
-        self.assertTrue(Document(html).select('a', href='/appointments/calendar?month=2030-01&week=2030-01-07'))
+        self.assertIn("Today's schedule", html)
+        self.assertRegex(html, r'href="/calendar/\?view=day&amp;date=\d{4}-\d{2}-\d{2}"')
+        self.assertTrue(Document(html).select('a', href='/appointments/calendar'))
         self.assertNotIn('Monday to Friday hourly timetable', html)
         for href in ('/appointments/', '/rooms/', '/equipment/', '/waiting-lists/', '/feedback/', '/calendar/'):
             self.assertTrue(Document(html).select('a', href=href))

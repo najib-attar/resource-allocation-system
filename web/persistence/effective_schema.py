@@ -23,6 +23,7 @@ def register_effective_publication(metadata):
         CheckConstraint("jsonb_typeof(items) = 'object'"),
         CheckConstraint("cause IN ('backfill', 'allocation', 'binding', 'metadata', 'cancellation', 'replacement')"),
         Index('ix_effective_ordinary_run', 'ordinary_run_id'),
+        Index('ix_effective_publication_parent_id', 'parent_id'),
     )
     change = Table(
         'academic_change', metadata,
@@ -48,6 +49,9 @@ def register_effective_publication(metadata):
         CheckConstraint("(kind = 'replace') = (proposed IS NOT NULL AND bindings IS NOT NULL AND replacement_id IS NOT NULL)"),
         Index('uq_academic_change_open', 'publication_id', 'request_id', unique=True,
               postgresql_where=text("status IN ('Submitted', 'Approved', 'Candidate ready')")),
+        Index('ix_academic_change_owner_id', 'owner_id'),
+        Index('ix_academic_change_request_id', 'request_id'),
+        Index('ix_academic_change_reviewer_id', 'reviewer_id'),
     )
     Table(
         'academic_change_event', metadata,
@@ -59,6 +63,7 @@ def register_effective_publication(metadata):
         Column('reason', Text, nullable=False),
         Column('created_at', DateTime(timezone=True), nullable=False, server_default=func.now()),
         UniqueConstraint('change_id', 'revision'),
+        Index('ix_academic_change_event_actor_id', 'actor_id'),
     )
     Table(
         'academic_candidate', metadata,
@@ -81,4 +86,5 @@ def register_effective_publication(metadata):
         Column('request_id', Integer, ForeignKey('resource_request.id'), primary_key=True),
         Column('change_id', BigInteger, ForeignKey(change.c.id), nullable=False, unique=True),
         Column('publication_id', BigInteger, ForeignKey(publication.c.id), nullable=False),
+        Index('ix_academic_retirement_publication_id', 'publication_id'),
     )

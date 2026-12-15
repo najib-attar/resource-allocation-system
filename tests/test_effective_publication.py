@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import select, text
+from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import IntegrityError
 
 import test_professor_services
@@ -462,6 +462,27 @@ class EffectivePublicationTests(test_professor_services.ProfessorFixture):
 class EffectiveBackfillTests(test_professor_services.ProfessorFixture):
     migration_target = '0051n'
 
+    def test_empty_effective_schema_downgrade_restores_original_proof_functions(self):
+        proofs = ('ras_allocation_eligibility_start', 'ras_allocation_eligibility_publish', 'ras_apply_request_withdrawal')
+
+        def definitions():
+            with self.database.transaction(read_only=True) as session:
+                return [session.scalar(text('SELECT pg_get_functiondef(CAST(:name AS regprocedure))'),
+                                       {'name': name + '()'}) for name in proofs]
+
+        tables = set(inspect(self.database.engine).get_table_names())
+        baseline = definitions()
+        configuration = Config(str(ROOT / 'alembic.ini'))
+        with patch.dict(os.environ, {'DATABASE_URL': self.url}):
+            command.upgrade(configuration, '0051o')
+            self.assertNotEqual(definitions(), baseline)
+            command.downgrade(configuration, '0051n')
+            self.assertEqual(set(inspect(self.database.engine).get_table_names()), tables)
+            self.assertNotIn('active_academic_item', inspect(self.database.engine).get_view_names())
+            self.assertEqual(definitions(), baseline)
+            command.upgrade(configuration, 'head')
+            command.check(configuration)
+
     def test_populated_backfill_and_binding_changes_keep_genuine_assignments(self):
         from web.engine_gateway import EngineGateway
         key = self.academic_request(title='D2 legacy unbound')
@@ -499,3 +520,9 @@ class EffectiveBackfillTests(test_professor_services.ProfessorFixture):
             self.assertEqual(second['cause'], 'binding')
             self.assertEqual(second['items'][str(key)]['fragments'], result['allocations'])
             self.assertEqual(second['items'][str(key)]['bindings'][0]['startDate'], DAY)
+        with patch.dict(os.environ, {'DATABASE_URL': self.url}):
+            with self.assertRaisesRegex(RuntimeError, 'Effective publication history'):
+                command.downgrade(Config(str(ROOT / 'alembic.ini')), '0051n')
+        with self.database.transaction(read_only=True) as session:
+            self.assertEqual(current(session), second)
+            self.assertEqual(session.scalar(text('SELECT version_num FROM alembic_version')), self.head_revision)

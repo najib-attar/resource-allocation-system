@@ -7,6 +7,40 @@ branch_labels = None
 depends_on = None
 
 
+PROOF_REPLACEMENTS = {
+    "ras_allocation_eligibility_start": (
+        ("WHERE r.id IS NULL OR", "WHERE r.id IS NULL OR EXISTS (SELECT 1 FROM academic_retirement x WHERE x.request_id=r.id) OR"),
+        ("request_decision d JOIN application_state s ON s.active_run_id=d.run_id",
+         "active_academic_item d"),),
+    "ras_allocation_eligibility_publish": (
+        ("WHERE e.status='Eligible' AND e.reviewed_revision=r.revision;",
+         "WHERE e.status='Eligible' AND e.reviewed_revision=r.revision AND NOT EXISTS "
+         "(SELECT 1 FROM academic_retirement x WHERE x.request_id=r.id);"),
+        ("AND e.status='Eligible' AND e.reviewed_revision=r.revision AND p.request_revision",
+         "AND NOT EXISTS (SELECT 1 FROM academic_retirement x WHERE x.request_id=r.id) "
+         "AND e.status='Eligible' AND e.reviewed_revision=r.revision AND p.request_revision"),
+        ("FROM request_decision d JOIN resource_request r ON r.id=d.request_id",
+         "FROM active_academic_item d JOIN resource_request r ON r.id=d.request_id"),
+        ("WHERE d.run_id=OLD.active_run_id AND e.origin='Legacy'", "WHERE e.origin='Legacy'"),),
+    "ras_apply_request_withdrawal": (
+        ("SELECT 1 FROM request_decision WHERE run_id=current_run AND request_id=NEW.request_id",
+         "SELECT 1 FROM active_academic_item WHERE request_id=NEW.request_id"),),
+}
+
+
+def _update_proof_functions(*, downgrade=False):
+    bind = op.get_bind()
+    for name, replacements in PROOF_REPLACEMENTS.items():
+        definition = bind.exec_driver_sql(f"SELECT pg_get_functiondef('{name}()'::regprocedure)").scalar_one()
+        for old, new in reversed(replacements) if downgrade else replacements:
+            if downgrade:
+                old, new = new, old
+            if definition.count(old) != 1:
+                raise RuntimeError(f"Unexpected deployed proof function {name}")
+            definition = definition.replace(old, new)
+        op.execute(definition)
+
+
 def upgrade():
     op.execute("""
     CREATE TABLE effective_publication (
@@ -517,32 +551,8 @@ def upgrade():
                      CREATE TRIGGER {table}_no_truncate BEFORE TRUNCATE ON {table}
                      FOR EACH STATEMENT EXECUTE FUNCTION ras_eligibility_immutable()""")
     # Preserve the existing proof contract and add the retirement/effective-set predicates.
+    _update_proof_functions()
     bind = op.get_bind()
-    for name, replacements in {
-        "ras_allocation_eligibility_start": (
-            ("WHERE r.id IS NULL OR", "WHERE r.id IS NULL OR EXISTS (SELECT 1 FROM academic_retirement x WHERE x.request_id=r.id) OR"),
-            ("request_decision d JOIN application_state s ON s.active_run_id=d.run_id",
-             "active_academic_item d"),),
-        "ras_allocation_eligibility_publish": (
-            ("WHERE e.status='Eligible' AND e.reviewed_revision=r.revision;",
-             "WHERE e.status='Eligible' AND e.reviewed_revision=r.revision AND NOT EXISTS "
-             "(SELECT 1 FROM academic_retirement x WHERE x.request_id=r.id);"),
-            ("AND e.status='Eligible' AND e.reviewed_revision=r.revision AND p.request_revision",
-             "AND NOT EXISTS (SELECT 1 FROM academic_retirement x WHERE x.request_id=r.id) "
-             "AND e.status='Eligible' AND e.reviewed_revision=r.revision AND p.request_revision"),
-            ("FROM request_decision d JOIN resource_request r ON r.id=d.request_id",
-             "FROM active_academic_item d JOIN resource_request r ON r.id=d.request_id"),
-            ("WHERE d.run_id=OLD.active_run_id AND e.origin='Legacy'", "WHERE e.origin='Legacy'"),),
-        "ras_apply_request_withdrawal": (
-            ("SELECT 1 FROM request_decision WHERE run_id=current_run AND request_id=NEW.request_id",
-             "SELECT 1 FROM active_academic_item WHERE request_id=NEW.request_id"),),
-    }.items():
-        definition = bind.exec_driver_sql(f"SELECT pg_get_functiondef('{name}()'::regprocedure)").scalar_one()
-        for old, new in replacements:
-            if definition.count(old) != 1:
-                raise RuntimeError(f"Unexpected deployed proof function {name}")
-            definition = definition.replace(old, new)
-        op.execute(definition)
     schema = bind.dialect.identifier_preparer.quote(bind.exec_driver_sql("SELECT current_schema()").scalar_one())
     for name, arguments in (("ras_effective_bindings", "integer"),
             ("ras_make_effective_run", "bigint, bigint, text"), ("ras_capture_effective_run", ""),
@@ -558,4 +568,46 @@ def upgrade():
 
 
 def downgrade():
-    raise RuntimeError("Effective publication history requires a reviewed archival and rollback procedure.")
+    # Serialize with ordinary publication, proposal processing and direct SQL.
+    op.execute("""
+    LOCK TABLE application_state, effective_publication, academic_change,
+        academic_change_event, academic_candidate, academic_retirement IN ACCESS EXCLUSIVE MODE
+    """)
+    if op.get_bind().exec_driver_sql("""
+        SELECT EXISTS (SELECT 1 FROM application_state WHERE active_publication_id IS NOT NULL)
+            OR EXISTS (SELECT 1 FROM effective_publication)
+            OR EXISTS (SELECT 1 FROM academic_change)
+            OR EXISTS (SELECT 1 FROM academic_change_event)
+            OR EXISTS (SELECT 1 FROM academic_candidate)
+            OR EXISTS (SELECT 1 FROM academic_retirement)
+    """).scalar_one():
+        raise RuntimeError("Effective publication history requires a reviewed archival and rollback procedure.")
+
+    _update_proof_functions(downgrade=True)
+    op.execute("""
+    DROP TRIGGER zz_capture_effective_run ON application_state;
+    DROP TRIGGER zzz_guard_effective_pointer ON application_state;
+    DROP TRIGGER retired_eligibility_guard ON request_eligibility;
+    DROP TRIGGER academic_effective_metadata ON resource_request;
+    DROP TRIGGER academic_effective_binding_insert ON legacy_calendar_binding;
+    DROP TRIGGER academic_effective_binding_update ON legacy_calendar_binding;
+    DROP TRIGGER academic_effective_binding_delete ON legacy_calendar_binding;
+    DROP TRIGGER academic_effective_period ON academic_period;
+    """)
+    for table in ("resource_request", "request_slot", "request_participant", "exam_details", "academic_request_section"):
+        op.execute(f"DROP TRIGGER effective_request_guard ON {table}")
+    for table in ("allocation_run", "allocation", "allocation_participant", "request_decision", "suggestion_group",
+                  "meeting_suggestion"):
+        op.execute(f"DROP TRIGGER native_history_guard ON {table}")
+        op.execute(f"DROP TRIGGER native_history_no_truncate ON {table}")
+    op.execute("""
+    DROP VIEW active_academic_item;
+    ALTER TABLE application_state DROP COLUMN active_publication_id;
+    DROP TABLE academic_retirement, academic_candidate, academic_change_event, academic_change, effective_publication;
+    DROP FUNCTION ras_effective_bindings(integer), ras_make_effective_run(bigint, bigint, text),
+        ras_capture_effective_run(), ras_guard_effective_pointer(), ras_guard_retirement_commit(),
+        ras_effective_administrator(integer), ras_academic_instant(timestamp, text), ras_effective_occurrences(jsonb),
+        ras_assert_effective_date_delta(jsonb, jsonb), ras_guard_native_history(), ras_guard_academic_change(),
+        ras_guard_retired_eligibility(), ras_effective_metadata(integer[], text), ras_revise_effective_metadata(),
+        ras_effective_request_guard();
+    """)

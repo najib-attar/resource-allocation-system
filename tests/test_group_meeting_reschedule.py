@@ -321,13 +321,17 @@ class ConfirmedMeetingRescheduleTests(AppointmentFixture):
 
     def test_decision_history_guard_upgrade_preserves_existing_votes(self):
         meeting = self.confirmed(required=(2,), optional=())
+        proposal = self.proposal(meeting)
+        self.vote(meeting, proposal, 2, "decline")
+        with self.database.transaction(read_only=True) as session:
+            recorded = [(row.user_id, row.decision, row.decided_at) for row in decisions_for(session, proposal)]
         config = Config(str(ROOT / "alembic.ini"))
         with patch.dict(os.environ, {"DATABASE_URL": self.url}):
             command.downgrade(config, "0051h")
-            proposal = self.proposal(meeting)
-            self.vote(meeting, proposal, 2, "decline")
             with self.database.transaction(read_only=True) as session:
+                self.assertEqual(session.scalar(text("SELECT version_num FROM alembic_version")), "0051h")
                 before = [(row.user_id, row.decision, row.decided_at) for row in decisions_for(session, proposal)]
+            self.assertEqual(before, recorded)
             command.upgrade(config, "head")
         with self.database.transaction(read_only=True) as session:
             after = [(row.user_id, row.decision, row.decided_at) for row in decisions_for(session, proposal)]

@@ -23,7 +23,7 @@ from web.group_meeting_service import decide, submit
 from web.group_meeting_rooms import (
     MeetingRoomError, meeting_room_candidates, meeting_room_choices, meeting_room_features, require_meeting_room,
 )
-from web.persistence.database import DatabaseBusy
+from web.persistence.database import DatabaseBusy, database_url
 from web.persistence.models import (GroupMeeting, GroupMeetingAvailability, GroupMeetingCommitment,
     GroupMeetingParticipant, Resource, Role, StudentRoomRequest, User)
 from web.persistence.repository import state_row
@@ -330,21 +330,31 @@ class ScopedMeetingRoomIntegrationTests(RoomFixture):
 
     def test_downgrade_checks_for_scoped_requests_after_a_concurrent_insert_commits(self):
         config = Config(str(ROOT / "alembic.ini"))
-        with mock.patch.dict(os.environ, {"DATABASE_URL": self.url}), ThreadPoolExecutor(max_workers=1) as pool:
+        application = f"downgrade-{self.schema}"
+        migration_url = database_url(self.url).update_query_dict({"application_name": application})
+        with mock.patch.dict(os.environ, {"DATABASE_URL": migration_url.render_as_string(hide_password=False)}), \
+                ThreadPoolExecutor(max_workers=1) as pool:
             with self.database.transaction() as writer:
                 request = self.rooms.submit_group_meeting(writer, 2, purpose="Fictional in-flight room request",
                     start=START, duration=60, participant_ids=[1, 2], features=["computers"], room_id=303,
                     submission_key="a" * 64)
-                relation = writer.scalar(text("SELECT 'student_room_request'::regclass::oid"))
+                writer_pid = writer.scalar(text("SELECT pg_backend_pid()"))
                 downgrade = pool.submit(command.downgrade, config, "0051g")
                 deadline = monotonic() + 10
-                with self.database.transaction(read_only=True) as observer:
-                    while not observer.scalar(text(
-                        "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE relation = :relation AND NOT granted)"),
-                        {"relation": relation}):
-                        if downgrade.done() or monotonic() >= deadline:
-                            self.fail("Downgrade did not wait for the scoped request transaction.")
-                        sleep(0.01)
+                while True:
+                    # PostgreSQL caches activity snapshots within a transaction.
+                    with self.database.transaction(read_only=True) as observer:
+                        if observer.scalar(text(
+                            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity "
+                            "WHERE application_name = :application AND :writer = ANY(pg_blocking_pids(pid)))"),
+                            {"application": application, "writer": writer_pid}):
+                            break
+                    if downgrade.done():
+                        downgrade.result()
+                        self.fail("Downgrade completed before the scoped request committed.")
+                    if monotonic() >= deadline:
+                        self.fail("Downgrade did not wait for the scoped request transaction.")
+                    sleep(0.01)
             with self.assertRaisesRegex(RuntimeError, "discard group room authorization history"):
                 downgrade.result(timeout=10)
         with self.database.transaction(read_only=True) as session:

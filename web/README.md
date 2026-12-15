@@ -216,7 +216,7 @@ preserve the previous active result; database failures never switch to file stor
 
 ### Migrations and existing data
 
-The current head is `0051o`. The key milestones through `0051f` are listed below.
+The current head is `0051p`. The key milestones through `0051f` are listed below.
 For the current publication handoff and database authority, see
 [effective publication](../docs/professor-services/effective-publication.md).
 

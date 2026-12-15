@@ -61,6 +61,9 @@ Owner-scoped proposal tied to the exact effective version, request revision and 
 - Check: `revision > 0`.
 - Check: `status IN ('Submitted', 'Approved', 'Rejected', 'Candidate ready', 'Unsuccessful', 'Effective', 'Stale')`.
 - Unique: `replacement_id`.
+- Index: `ix_academic_change_owner_id (owner_id)`.
+- Index: `ix_academic_change_request_id (request_id)`.
+- Index: `ix_academic_change_reviewer_id (reviewer_id)`.
 - Index: `uq_academic_change_open (publication_id, request_id)`.
 
 ## academic_change_event
@@ -81,6 +84,7 @@ Append-only proposal review, candidate and activation audit.
 - Foreign key: `(actor_id) -> university_user (id)`; NO ACTION.
 - Foreign key: `(change_id) -> academic_change (id)`; NO ACTION.
 - Unique: `change_id, revision`.
+- Index: `ix_academic_change_event_actor_id (actor_id)`.
 
 ## academic_period
 
@@ -128,6 +132,7 @@ Permanent declaration exclusion committed with its authorized effective successo
 - Foreign key: `(publication_id) -> effective_publication (id)`; NO ACTION.
 - Foreign key: `(request_id) -> resource_request (id)`; NO ACTION.
 - Unique: `change_id`.
+- Index: `ix_academic_retirement_publication_id (publication_id)`.
 
 ## allocation
 
@@ -555,6 +560,7 @@ Immutable research task revision and progress history, with an optional scoped I
 - Check: `kind IN ('Assigned','Revised','Started','Completed','Cancelled')`.
 - Check: `revision > 0`.
 - Unique: `task_id, revision`.
+- Index: `ix_delegated_research_event_actor_id (actor_id)`.
 
 ## delegated_research_task
 
@@ -596,6 +602,7 @@ Immutable version of effective academic assignments with frozen bindings and nat
 - Check: `cause IN ('backfill', 'allocation', 'binding', 'metadata', 'cancellation', 'replacement')`.
 - Check: `jsonb_typeof(items) = 'object'`.
 - Index: `ix_effective_ordinary_run (ordinary_run_id)`.
+- Index: `ix_effective_publication_parent_id (parent_id)`.
 
 ## eligibility_event
 
@@ -1336,6 +1343,8 @@ Explicit administrator-authorized professor and research assistant relationship 
 - Check: `(revoked_by IS NULL) = (revoked_at IS NULL)`.
 - Check: `professor_id <> assistant_id`.
 - Index: `ix_research_association_assistant_id (assistant_id)`.
+- Index: `ix_research_association_created_by (created_by)`.
+- Index: `ix_research_association_revoked_by (revoked_by)`.
 - Index: `uq_research_association_active (professor_id, assistant_id)`.
 
 ## research_task

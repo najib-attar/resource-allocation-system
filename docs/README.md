@@ -1,7 +1,7 @@
 # Documentation index
 
 All five Campus Space portals are implemented on local
-`codex/cdmcs-application-integration`. The migration head is **0051o**.
+`campus-space/cdmcs-application-integration`. The migration head is **0051p**.
 See the [R01–R24 traceability matrix and release gates](srs/shared-system-traceability.md).
 
 ## Start here
