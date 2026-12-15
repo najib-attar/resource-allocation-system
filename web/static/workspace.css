@@ -110,7 +110,7 @@
 .workspace-student-home .student-agenda > .workspace-class-upcoming { background: #edf5fb; }
 .workspace-class-state { font-weight: 650; }
 .workspace-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 8px; }
-.workspace-actions-primary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.workspace-actions-primary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .workspace-meeting-services { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
 .workspace-meeting-overview { align-items: stretch; margin-block: 8px 12px; }
 .workspace-meeting-overview ul { padding-inline-start: 19px; }
@@ -256,3 +256,6 @@
     .workspace-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .booking-prototype .appointment-pickers { grid-template-columns: minmax(0, 1fr); }
 }
+.workspace-resource-results { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr)); gap:10px; }
+.workspace-resource-results > article { border:1px solid var(--workspace-border); border-radius:8px; padding:12px; margin:0; }
+.workspace-resource-results .workspace-catalogue-row { grid-template-columns:1fr; }

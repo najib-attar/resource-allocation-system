@@ -113,7 +113,7 @@ class StudentPortalTemplateTests(TestCase):
         _, page = self.render()
         services = page.find('section', **{'aria-labelledby': 'services-heading'})[0]
         destinations = [a.attrs['href'] for a in services.find('a')]
-        self.assertEqual(destinations, ['/appointments/new', '/courses/mine', '/rooms/directory', '/equipment/catalog'])
+        self.assertEqual(destinations, ['/appointments/schedule', '/rooms/directory', '/equipment/catalog'])
         navigation = page.find('nav', **{'aria-label': 'Main navigation'})[0].find('a')
         for path in ['/appointments/', '/waiting-lists/', '/feedback/']:
             self.assertIn(path, [a.attrs['href'] for a in navigation])
@@ -250,7 +250,7 @@ class EquipmentControlTests(TestCase):
                 web_app.app.test_request_context('/equipment/catalog', method='POST', data={'reservationMode':mode}):
             g.principal = SimpleNamespace(name='Fictional Student', role='Student', administrator=False, user_id=1)
             return Document(render_template('equipment_catalog.html', items=[],
-                directory={'faculties':[], 'periods':[]}, result=None, preview_token=None,
+                directory={'faculties':[], 'periods':[]}, searched=True, result=None, preview_token=None,
                 waiting_policy={'version':'test', 'noticeMinutes':60}, submission_key='a'*32,
                 start='2030-01-07T10:00', due='2030-01-07T11:00', zone='Europe/Istanbul')).root
 

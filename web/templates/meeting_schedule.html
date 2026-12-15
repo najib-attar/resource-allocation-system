@@ -1,0 +1,11 @@
+{% extends 'service_base.html' %}
+{% from 'components/_workspace_card.html' import service_card %}
+{% block page_heading %}Schedule a meeting{% endblock %}
+{% block service_content %}
+<div class="workspace-actions">
+  {{ service_card(url_for('appointments.new'), 'Academic consultation', 'Meet one or more professors during their published office hours.', 'book') }}
+  {% if group_meetings_enabled %}
+  {{ service_card(url_for('group_meetings.new'), 'General meeting', 'Find a time when everyone required can attend.', 'users') }}
+  {% endif %}
+</div>
+{% endblock %}

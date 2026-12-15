@@ -111,14 +111,14 @@
                     <dt>Required facilities</dt><dd data-review-field="features"></dd>
                     <dt>Preferred start</dt><dd data-review-field="preferredStart"></dd>
                 </dl>
-                {% if unified_meetings_enabled %}
+                {% if unified_meetings_enabled and g.principal.role != "Student" %}
                 <div>
                     <label><input type="checkbox" name="considerMoves" value="yes"{% if form.considerMoves %} checked{% endif %}> Also consider moving one flexible online meeting</label>
                     <p>A move requires separate consent from everyone affected. Room bookings use direct times.</p>
                 </div>
                 {% endif %}
                 <div class="booking-submit"><button class="ui-button ui-button--primary" type="submit">Find times</button></div>
-                {% if unified_meetings_enabled %}
+                {% if unified_meetings_enabled and g.principal.role != "Student" %}
                 <details class="ui-card booking-section"><summary>Propose a time manually</summary>
                     <input type="hidden" name="manual_token" value="{{ manual_token }}">
                     <label class="ui-field">Proposed start <input type="datetime-local" name="manualStart"></label>
@@ -143,7 +143,7 @@
             {% endif %}
             {% if result.direct or result.moves %}{% include "components/_rehearsal_preference_policy.html" %}{% endif %}
             {{ options(result.direct, 'Direct options', 'direct-options', false, result.room, form.findRoom) }}
-            {% if not result.room and not form.findRoom and (not unified_meetings_enabled or form.considerMoves) %}{{ options(result.moves, 'Options requiring one move', 'move-options', true, none) }}{% endif %}
+            {% if g.principal.role != 'Student' and not result.room and not form.findRoom and (not unified_meetings_enabled or form.considerMoves) %}{{ options(result.moves, 'Options requiring one move', 'move-options', true, none) }}{% endif %}
             {% endif %}
         </div>
         <aside class="booking-guide">

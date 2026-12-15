@@ -31,6 +31,7 @@
         if (!result || !event.target.name) return;
         const preview = document.querySelector('[name=previewToken]');
         if (preview) preview.value = '';
+        form.querySelector('button[value=submit]').disabled = true;
         result.classList.add('is-stale');
         result.querySelector('h2').textContent = 'Selection changed. Check equipment and alternatives again.';
     });

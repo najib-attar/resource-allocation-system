@@ -36,14 +36,11 @@
     <input type="hidden" name="start">
     <p class="service-notice" id="reschedule-warning">Rescheduling resets all required professor approvals. The new time needs fresh approval.</p>
     <label class="workspace-reschedule-date" data-reschedule-date hidden>New date <input name="appointmentDate" type="date" value="{{ reschedule_date }}" min="1970-01-01" max="2099-12-31"></label>
-    {% with slot_url=url_for('appointments.reschedule_times', appointment_id=item.id), allow_specific_time=true %}
+    {% with slot_url=url_for('appointments.reschedule_times', appointment_id=item.id) %}
       {% include 'components/_appointment_slots.html' %}
     {% endwith %}
     <button class="button-primary" type="submit" data-appointment-submit disabled>Request new time</button>
-    <noscript>
-      <label>New proposed time <input name="manualStart" type="datetime-local" required></label>
-      <button class="button-primary" type="submit">Request new time</button>
-    </noscript>
+    <noscript>Enable JavaScript to choose an available time.</noscript>
   </form>
 </details>
 {% endif %}

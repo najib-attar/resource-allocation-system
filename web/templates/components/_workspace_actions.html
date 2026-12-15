@@ -3,8 +3,7 @@
 {% set cards = [] %}
 {% if student_shell %}
   {% set cards = [
-    ('appointments.new','Meet a professor','Find a time in published office hours.','meeting'),
-    ('group_meetings.new','Organize a meeting','Find a time with your group.','users') if group_meetings_enabled else ('courses.mine','My Courses','See your published classes and timetable.','book'),
+    ('appointments.schedule','Schedule a meeting','Find a time with professors or other participants.','meeting'),
     ('rooms.catalog','Book a room','Browse rooms and check dated availability.','room'),
     ('equipment.catalog','Borrow equipment','Check inventory for your pickup and return dates.','equipment')
   ] %}

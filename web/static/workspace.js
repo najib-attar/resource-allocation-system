@@ -180,3 +180,25 @@
         refresh();
     }
 })();
+for (const form of document.querySelectorAll("[data-room-search]")) {
+    const faculty = form.elements.faculty;
+    const building = form.elements.building;
+    function updateBuildings() {
+        for (const option of building.options) {
+            const owners = option.dataset.faculties;
+            option.hidden = Boolean(faculty.value && owners && !owners.split(" ").includes(faculty.value));
+            option.disabled = option.hidden;
+            if (option.hidden && option.selected) building.value = "";
+        }
+        building.setCustomValidity("");
+    }
+    faculty.addEventListener("change", updateBuildings);
+    building.addEventListener("change", updateBuildings);
+    form.addEventListener("submit", event => {
+        if (faculty.value || building.value) return;
+        event.preventDefault();
+        building.setCustomValidity("Choose a faculty or building.");
+        building.reportValidity();
+    });
+    updateBuildings();
+}

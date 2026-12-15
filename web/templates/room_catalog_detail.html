@@ -1,35 +1,28 @@
 {% extends 'service_base.html' %}
 {% block page_heading %}{{ room.name }}{% endblock %}
-{% block service_eyebrow %}Rooms / Directory{% endblock %}
-{% block service_actions %}
-<a class="service-button" href="{{ url_for('rooms.catalog', date=room.date.isoformat()) }}">Back to directory</a>
-<a class="button-primary" href="{{ url_for('rooms.new', room=room.id, date=room.date.isoformat()) }}">Request this room</a>
-{% endblock %}
+{% block service_eyebrow %}Rooms / Select a time{% endblock %}
+{% block service_actions %}<a class="service-button" href="{{ url_for('rooms.catalog', building=room.building, faculty=room.facultyId, date=room.date, duration=duration) }}">Back to search</a>{% endblock %}
 {% block service_content %}
-<section class="panel" aria-label="Room information">
-  <dl>
-    <dt>Room identifier</dt><dd>{{ room.id }}</dd>
-    <dt>Faculty and building</dt><dd>{{ room.faculty }} · {{ room.building or 'Building not recorded' }}</dd>
-    <dt>Category and capacity</dt><dd>{{ room.category if room.category != 'MeetingRoom' else 'Meeting room' }} · {{ room.capacity }} seats</dd>
-    <dt>Permitted independent activities</dt><dd>{{ room.purposes|join(', ') }}</dd>
-    <dt>Access</dt><dd>{{ 'Restricted to approved users' if room.restricted else 'Standard student booking access' }}. Faculty approval is required.</dd>
-  </dl>
-  <h2>Facilities</h2>
-  <ul>{% for value, label in [('projector', 'Projector'), ('whiteboard', 'Whiteboard'), ('computers', 'Installed computers')] %}
-    <li>{{ label }} · {{ 'Available' if room.facilities[value] else 'Not confirmed' }}</li>
-  {% endfor %}</ul>
-</section>
-<section id="room-availability" class="panel" aria-label="Dated availability">
-  <h2>Availability</h2>
-  <form method="get"><label>Date <input type="date" name="date" value="{{ room.date.isoformat() }}" required></label><button>Show date</button></form>
-  {% if room.calendar.unresolved %}<p role="status">Availability is unknown because academic occupancy is unresolved.</p>{% endif %}
-  <h3>Busy intervals</h3>
-  <ul>{% for row in room.calendar.busy %}<li>{{ row.start|university_range(row.end) }}</li>
-  {% else %}<li>No known occupied intervals.</li>{% endfor %}</ul>
-  {% if not room.calendar.unresolved %}
-  <h3>Intervals with no recorded conflict</h3>
-  <ul>{% for start, end in room.free %}<li>{{ start|university_range(end) }}</li>
-  {% else %}<li>None for this date.</li>{% endfor %}</ul>
-  {% endif %}
+<section class="panel" id="room-availability">
+  <h2>Available times</h2>
+  <p>{{ room.faculty }} · {{ room.building or 'Building not recorded' }} · {{ room.capacity }} seats. Faculty approval required.</p>
+  <p>{{ room.category }} · {% for key, label in [('projector','Projector'), ('whiteboard','Whiteboard'), ('computers','Installed computers')] if room.facilities[key] %}{{ label }}{{ ' · ' if not loop.last }}{% else %}No facilities confirmed{% endfor %}</p>
+  <form method="get" class="workspace-filter-grid">
+    <label>Date <input type="date" name="date" value="{{ room.date }}" required></label>
+    <label>Duration (minutes) <input name="duration" type="number" min="1" max="1440" required value="{{ duration }}"></label>
+    <button type="submit">Find times</button>
+  </form>
+  <form method="get" action="{{ url_for('rooms.new') }}">
+    <input type="hidden" name="room" value="{{ room.id }}"><input type="hidden" name="date" value="{{ room.date }}"><input type="hidden" name="duration" value="{{ duration }}">
+    {% if slots %}
+    <fieldset><legend>Choose a time</legend><div class="workspace-filter-grid">
+      {% for start, end in slots %}<label><input type="radio" required name="start" value="{{ start|university_input_time }}"> {{ (start|university_range(end)).split(', ', 1)[1] }}</label>{% endfor %}
+    </div></fieldset>
+    <button type="submit" class="button-primary">Review and request</button>
+    {% else %}
+    <p role="status">{{ 'Availability cannot be verified for this date.' if room.calendar.unresolved else 'No available times for this date and duration.' }}</p>
+    <a href="{{ url_for('rooms.new', room=room.id, date=room.date, duration=duration) }}">Check alternatives or join a waiting list</a>
+    {% endif %}
+  </form>
 </section>
 {% endblock %}

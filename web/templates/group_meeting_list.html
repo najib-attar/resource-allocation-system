@@ -10,12 +10,13 @@
 {% endblock %}
 {% block service_content %}
 {% if not campus_shell %}<div class="service-actions">{{ self.service_actions() }}</div>{% endif %}
-{% set student_booking = unified_meetings_enabled and g.principal.role == 'Student' %}
+{% set student_booking = g.principal.role == 'Student' %}
 <div class="workspace-actions workspace-meeting-services">
     {% if student_booking %}
-    {{ service_card(url_for('appointments.new'), 'Meet a Professor', 'Book a conversation during published office hours.', 'meeting') }}
-    {% endif %}
+    {{ service_card(url_for('appointments.schedule'), 'Schedule a meeting', 'Choose an office-hour consultation or a general meeting.', 'meeting') }}
+    {% else %}
     {{ service_card(url_for('group_meetings.new'), 'Organize a Meeting', 'Find a time that works for your group.', 'users') }}
+    {% endif %}
 </div>
 <nav class="workspace-shortcuts workspace-secondary-services" aria-label="Meeting history">
     <a href="{{ url_for('appointments.index') }}">Appointment requests and history</a>

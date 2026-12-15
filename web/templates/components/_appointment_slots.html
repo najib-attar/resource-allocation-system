@@ -3,12 +3,4 @@
   <div class="time-slot-grid" data-slot-choices role="group" aria-label="Available appointment times" aria-busy="false"></div>
   <p class="booking-selected-time" data-slot-selected aria-live="polite"></p>
   <button class="button-secondary" type="button" data-slot-retry hidden>Try again</button>
-  {% if allow_specific_time %}
-  <details class="workspace-disclosure">
-    <summary>Advanced time option</summary>
-    <label>Enter a specific time <input id="manual-time" type="time"></label>
-    {% if allow_preferred_time %}<button class="button-secondary" type="button" data-slot-prefer>Rank slots near this time</button>{% endif %}
-    <p>Availability is checked when you submit.</p>
-  </details>
-  {% endif %}
 </div>

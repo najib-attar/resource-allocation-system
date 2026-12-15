@@ -539,6 +539,26 @@ class EquipmentService:
                         select(OrganizationUnit).where(OrganizationUnit.unit_type == 'Faculty').order_by(OrganizationUnit.name))],
                     'isAdmin': account.administrator or role == 'Administrator',**policy_directory(session)}
 
+    def browse(self, actor, query='', faculty=None):
+        with self.database.transaction(read_only=True) as session:
+            user, _, _ = self._user(session, actor, student=True)
+            scope = set(self._faculties(session, user))
+            rows = select(EquipmentType, EquipmentCategory.name, OrganizationUnit.name).join(
+                EquipmentCategory, EquipmentType.category_id == EquipmentCategory.id).join(
+                OrganizationUnit, EquipmentType.faculty_id == OrganizationUnit.id).where(EquipmentType.enabled.is_(True))
+            if faculty is not None:
+                rows = rows.where(EquipmentType.faculty_id == faculty)
+            result = []
+            for item, category, owner in session.execute(rows.order_by(EquipmentType.name, EquipmentType.id)):
+                if item.eligible_faculty_ids and not scope.intersection(item.eligible_faculty_ids):
+                    continue
+                if query.casefold() not in f'{item.name} {category} {owner}'.casefold():
+                    continue
+                result.append(dict(id=item.id, name=item.name, description=item.description, specifications=item.specifications,
+                                   category=category, facultyId=item.faculty_id, faculty=owner, maxDays=item.max_loan_days,
+                                   pickup=item.pickup_instructions))
+            return result
+
     def catalog(self, actor, start, due):
         start, due = self._period(start, due)
         with self.database.transaction(read_only=True) as session:

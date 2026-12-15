@@ -168,7 +168,7 @@ def appointment_options(session, fixture, actor, roster, selection, *, exhaustiv
 
 
 def plan(session, fixture, actor, roster, selection, room_id, features, *, replace_meeting=None, find_room=False,
-         consider_moves=True):
+         consider_moves=True, exhaustive=False):
     required, optional, duration, first, last, _ = selection
     future = datetime.now(timezone.utc).replace(second=0, microsecond=0) + timedelta(minutes=1)
     minutes = max(0, int((future - first).total_seconds() // 60))
@@ -205,7 +205,7 @@ def plan(session, fixture, actor, roster, selection, room_id, features, *, repla
         payload["candidate_starts"] = [value for value in payload["candidate_starts"] if value != original]
         if not payload["candidate_starts"]:
             return [], [], room
-    rows = _direct_results(fixed, payload, find_room or bounded_search(fixture))
+    rows = _direct_results(fixed, payload, find_room or exhaustive or bounded_search(fixture))
     direct_rows = _rank(fixed, selection, payload, rows)
     if find_room:
         rooms = meeting_room_candidates(session, actor, [*required, *optional],
@@ -213,7 +213,7 @@ def plan(session, fixture, actor, roster, selection, room_id, features, *, repla
         options = [{**item, "candidate_room": candidate}
                    for item in sorted(direct_rows, key=lambda item: item["rank"])
                    for candidate in rooms.get(item["start"], ())]
-        return options[:8], [], None
+        return (options if exhaustive else options[:8]), [], None
     moved = []
     if consider_moves and room_id is None and replace_meeting is None:
         query = select(GroupMeeting.id).join(GroupMeetingParticipant).where(
@@ -236,4 +236,5 @@ def plan(session, fixture, actor, roster, selection, room_id, features, *, repla
             if candidate is not None:
                 rows = _relocation_rows(fixed, candidate, flex)
                 moved.extend(_rank(fixed, selection, candidate, rows, earliest=min(payload["candidate_starts"]), target=target))
-    return sorted(direct_rows, key=lambda item: item["rank"])[:8], sorted(moved, key=lambda item: item["rank"])[:8], room
+    direct = sorted(direct_rows, key=lambda item: item["rank"])
+    return (direct if exhaustive else direct[:8]), sorted(moved, key=lambda item: item["rank"])[:8], room

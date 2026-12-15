@@ -771,7 +771,7 @@ class RoomRequestService:
         with self.database.transaction(read_only=True) as session:
             return {**room_availability(session, actor, room_id, start, end), 'date': day}
 
-    def catalog(self, actor, *, category=None, building=None, capacity=None, features=(), room_id=None, day=None):
+    def catalog(self, actor, *, category=None, building=None, capacity=None, features=(), faculty_id=None, room_id=None, day=None, duration=None):
         if category and category not in {'Classroom', 'Laboratory', 'MeetingRoom'}:
             raise RoomRequestError('Choose a listed room category.')
         facilities = meeting_room_features(tuple(features))
@@ -793,35 +793,60 @@ class RoomRequestService:
             buildings = sorted({room.building for room, _, _ in rows if room.building})
             matches = [
                 dict(id=room.id, name=room.name, building=room.building, category=room.type,
-                     capacity=room.capacity, faculty=faculty, restricted=policy.restricted,
+                     capacity=room.capacity, faculty=faculty, facultyId=policy.faculty_id, restricted=policy.restricted,
                      purposes=independent_categories(room, policy),
                      facilities={name: bool(getattr(room, name)) for name in ('projector', 'whiteboard', 'computers')})
                 for room, policy, faculty in rows
                 if (not category or room.type == category) and (not building or room.building == building)
-                and (capacity is None or room.capacity >= capacity)
+                and (faculty_id is None or policy.faculty_id == faculty_id) and (capacity is None or room.capacity >= capacity)
                 and all(getattr(room, feature) for feature in facilities)
             ]
             if room_id is None:
+                if day is not None and duration is not None:
+                    matches = [room for room in matches if self._catalog_slots(session, actor, room['id'], day, duration)]
                 return matches, buildings
             if not matches:
                 raise PermissionError('This room is not available in your reservation directory.')
             item = matches[0]
             if day is None:
                 return item
-            zone = university_zone()
-            start = local_instant(datetime.combine(day, time()), zone)
-            end = local_instant(datetime.combine(day + timedelta(days=1), time()), zone)
-            calendar = room_availability(session, actor, room_id, start, end)
-            free = []
-            if not calendar['unresolved']:
-                cursor = start
-                for event in calendar['busy']:
-                    if cursor < event['start']:
-                        free.append((cursor, event['start']))
-                    cursor = max(cursor, min(event['end'], end))
-                if cursor < end:
-                    free.append((cursor, end))
-            return dict(item, calendar=calendar, date=day, free=free)
+            calendar, free = self._catalog_free(session, actor, room_id, day, duration)
+            return dict(item, calendar=calendar, date=day, free=free,
+                        slots=self._slots(free, duration, day) if duration is not None else [])
+
+    @staticmethod
+    def _catalog_free(session, actor, room_id, day, duration=None):
+        zone = university_zone()
+        start = local_instant(datetime.combine(day, time()), zone)
+        end = local_instant(datetime.combine(day + timedelta(days=1), time()), zone)
+        if duration:
+            end += timedelta(minutes=duration - 1)
+        calendar = room_availability(session, actor, room_id, start, end)
+        free = []
+        if not calendar['unresolved']:
+            cursor = start
+            for event in calendar['busy']:
+                if cursor < event['start']:
+                    free.append((cursor, event['start']))
+                cursor = max(cursor, min(event['end'], end))
+            if cursor < end:
+                free.append((cursor, end))
+        return calendar, free
+
+    @staticmethod
+    def _slots(free, duration, day):
+        length, step = timedelta(minutes=duration), timedelta(minutes=15)
+        now = datetime.now(timezone.utc)
+        slots = []
+        for start, end in free:
+            while start.astimezone(university_zone()).date() <= day and start + length <= end:
+                if start > now:
+                    slots.append((start, start + length))
+                start += step
+        return slots
+
+    def _catalog_slots(self, session, actor, room_id, day, duration):
+        return self._slots(self._catalog_free(session, actor, room_id, day, duration)[1], duration, day)
 
 
 def room_availability_query(session, actor):

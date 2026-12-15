@@ -135,6 +135,11 @@ def create_appointment_blueprint(database_provider, gateway_provider):
     def index():
         return render_template("appointments.html", items=service().list_for(g.principal.user_id), zone=university_zone().key)
 
+    @blueprint.get("/schedule")
+    def schedule():
+        student()
+        return render_template("meeting_schedule.html")
+
     @blueprint.route("/new", methods=["GET", "POST"])
     def new():
         actor = student()
@@ -293,7 +298,7 @@ def create_appointment_blueprint(database_provider, gateway_provider):
     def reschedule(appointment_id):
         student()
         service().reschedule(appointment_id, g.principal.user_id, revision(),
-                             local_instant(request.form.get("start") or request.form.get("manualStart")))
+                             local_instant(request.form.get("start")))
         return redirect(url_for("appointments.detail", appointment_id=appointment_id))
 
     @blueprint.post("/<int:appointment_id>/reschedule-times")

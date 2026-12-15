@@ -51,7 +51,7 @@
 
             <fieldset class="ui-card booking-section" data-guide-step="Office-hour time" data-require-value="start">
                 <legend>Choose an available time</legend>
-                {% with slot_url=url_for('appointments.times'), allow_specific_time=true, allow_preferred_time=true %}
+                {% with slot_url=url_for('appointments.times') %}
                     {% include 'components/_appointment_slots.html' %}
                 {% endwith %}
                 <input id="appointment-start" name="start" type="hidden">

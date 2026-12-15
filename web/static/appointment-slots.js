@@ -11,18 +11,15 @@ for (const picker of document.querySelectorAll("[data-appointment-slots]")) {
         date.required = true;
     }
     const start = form.elements.start;
-    const manual = picker.querySelector("#manual-time");
     const submit = form.querySelector("[data-appointment-submit]");
     const message = picker.querySelector("[data-slot-message]");
     const choices = picker.querySelector("[data-slot-choices]");
     const selected = picker.querySelector("[data-slot-selected]");
     const retry = picker.querySelector("[data-slot-retry]");
-    const prefer = picker.querySelector("[data-slot-prefer]");
     picker.hidden = false;
     let inputKey;
     let controller;
     let loaded = false;
-    let preferredStart = "";
 
     function searchInputs() {
         const formData = new FormData(form);
@@ -57,10 +54,8 @@ for (const picker of document.querySelectorAll("[data-appointment-slots]")) {
             controller?.abort();
             controller = null;
             loaded = false;
-            preferredStart = "";
             choices.replaceChildren();
             choices.setAttribute("aria-busy", "false");
-            if (manual) manual.value = "";
             setSelection("");
         }
         if (step?.hidden || (disclosure && !disclosure.open)) return;
@@ -73,7 +68,6 @@ for (const picker of document.querySelectorAll("[data-appointment-slots]")) {
         controller = request;
         choices.setAttribute("aria-busy", "true");
         feedback("Checking availability…");
-        if (preferredStart) inputs.set("preferredStart", preferredStart);
         inputs.set("csrf_token", form.elements.csrf_token.value);
         try {
             const response = await fetch(picker.dataset.appointmentSlots, {
@@ -96,7 +90,6 @@ for (const picker of document.querySelectorAll("[data-appointment-slots]")) {
                 button.setAttribute("aria-pressed", String(start.value === item.localStart));
                 button.textContent = item.timeLabel;
                 button.addEventListener("click", () => {
-                    if (manual) manual.value = "";
                     setSelection(item.localStart, `Selected ${item.timeLabel}`, button);
                 });
                 choices.append(button);
@@ -118,21 +111,5 @@ for (const picker of document.querySelectorAll("[data-appointment-slots]")) {
     form.addEventListener("workflow:step", load);
     disclosure?.addEventListener("toggle", load);
     retry.addEventListener("click", load);
-    prefer?.addEventListener("click", () => {
-        if (!date.value || !manual.value || !manual.validity.valid) {
-            manual.focus();
-            return;
-        }
-        preferredStart = `${date.value}T${manual.value}`;
-        controller?.abort();
-        controller = null;
-        loaded = false;
-        choices.replaceChildren();
-        load();
-    });
-    manual?.addEventListener("input", () => {
-        const valid = date.value && date.validity.valid && manual.value && manual.validity.valid;
-        setSelection(valid ? `${date.value}T${manual.value}` : "", valid ? `Proposed ${manual.value}` : "");
-    });
     if (!step) load();
 }

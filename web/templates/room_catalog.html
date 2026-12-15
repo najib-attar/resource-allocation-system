@@ -4,41 +4,42 @@
 {% block service_actions %}<a class="service-button" href="{{ url_for('rooms.index') }}">Room requests</a><a class="service-button" href="{{ url_for('waiting.index') }}">Waiting Lists</a>{% endblock %}
 {% block service_content %}
 <section class="panel">
-  <form method="get">
+  <form method="get" data-room-search><input type="hidden" name="search" value="1">
     <div class="workspace-filter-grid">
       <label>Room category <select name="category"><option value="">All categories</option>
         {% for value, label in [('Classroom', 'Classroom'), ('Laboratory', 'Laboratory'), ('MeetingRoom', 'Meeting room')] %}
         <option value="{{ value }}"{% if selected.category == value %} selected{% endif %}>{{ label }}</option>
         {% endfor %}</select></label>
+      <label>Faculty <select name="faculty"><option value="">All faculties</option>{% for id, name in faculties %}<option value="{{ id }}"{% if id == selected.faculty_id %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
       <label>Building <select name="building"><option value="">All buildings</option>
-        {% for building in buildings %}<option{% if selected.building == building %} selected{% endif %}>{{ building }}</option>{% endfor %}
+        {% for building in buildings %}<option data-faculties="{{ directory|selectattr('building','equalto',building)|map(attribute='facultyId')|unique|join(' ') }}"{% if selected.building == building %} selected{% endif %}>{{ building }}</option>{% endfor %}
       </select></label>
       <label>Minimum capacity <input name="capacity" type="number" min="1" value="{{ selected.capacity or '' }}"></label>
       <label>Availability date <input name="date" type="date" required value="{{ day.isoformat() }}"></label>
+      <label>Duration (minutes) <input name="duration" type="number" min="1" max="1440" value="{{ duration }}" required></label>
     </div>
     <details class="workspace-filter-details"{% if selected.features %} open{% endif %}><summary>Filter by installed facilities</summary><fieldset><legend>Facilities</legend>
       {% for value, label in [('projector', 'Projector'), ('whiteboard', 'Whiteboard'), ('computers', 'Installed computers')] %}
       <label class="check-label"><input type="checkbox" name="feature" value="{{ value }}"{% if value in selected.features %} checked{% endif %}>{{ label }}</label>
       {% endfor %}
     </fieldset></details>
-    <button type="submit">Filter rooms</button>
+    <button type="submit" class="button-primary">Find available rooms</button>
   </form>
 </section>
-<section class="panel" aria-labelledby="matching-rooms" data-directory>
+{% if searched %}<section class="panel" aria-labelledby="matching-rooms" data-directory>
   <div class="workspace-section-title"><h2 id="matching-rooms">Matching rooms</h2>
     <label data-directory-search-control hidden>Search listed rooms <input type="search" data-directory-search placeholder="Room, building or faculty"></label>
   </div>
   <p role="status" data-directory-status></p>
-  <div>{% for room in rooms %}
-      {% set detail = url_for('rooms.catalog_room', room_id=room.id, date=day.isoformat()) %}
+  <div class="workspace-resource-results">{% for room in rooms %}
+      {% set detail = url_for('rooms.catalog_room', room_id=room.id, date=day.isoformat(), duration=duration) %}
       <article class="workspace-catalogue-row" data-directory-entry><div>
-        <h3><a href="{{ detail }}">{{ room.name }}</a></h3>
+        <h3>{{ room.name }}</h3>
         <p>{{ room.category if room.category != 'MeetingRoom' else 'Meeting room' }} · {{ room.capacity }} seats · Room {{ room.id }}</p>
         <p>{{ room.faculty }} · {{ room.building or 'Building not recorded' }}</p>
         <p>{% for key, label in [('projector','Projector'),('whiteboard','Whiteboard'),('computers','Installed computers')] if room.facilities[key] %}{{ label }}{{ ' · ' if not loop.last }}{% else %}No facilities confirmed{% endfor %}</p>
         <p>{{ room.purposes|map('capitalize')|join(', ') }} · {{ 'Restricted access' if room.restricted else 'Faculty approval required' }}</p>
-      </div><div class="workspace-catalogue-actions"><a class="button-secondary" href="{{ detail }}#room-availability">Check availability</a>
-      <a href="{{ url_for('rooms.new', room=room.id, date=day.isoformat()) }}">Request room</a></div></article>
-  {% else %}<p>No rooms match your filters.</p>{% endfor %}</div>
-</section>
+      </div><div class="workspace-catalogue-actions"><a class="button-secondary" href="{{ detail }}">View available times</a></div></article>
+  {% else %}<p>No rooms have a matching time.</p><a href="{{ url_for('rooms.new', date=day, duration=duration) }}">Check alternatives or join a waiting list</a>{% endfor %}</div>
+</section>{% endif %}
 {% endblock %}

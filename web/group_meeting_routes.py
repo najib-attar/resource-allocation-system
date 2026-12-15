@@ -5,7 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 from secrets import token_urlsafe
 
-from flask import Blueprint, current_app, redirect, render_template, request, session as login_session, url_for
+from flask import Blueprint, current_app, g, redirect, render_template, request, session as login_session, url_for
 from itsdangerous import BadData, URLSafeTimedSerializer
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
@@ -201,11 +201,13 @@ def _register_group_meeting_routes(app, fixture):
                     return redirect(url_for("group_meetings.detail", meeting_id=meeting_id), code=303)
                 if room in attached:
                     raise MeetingError("That room booking already belongs to an active group meeting.")
-                data["considerMoves"] = request.form.get("considerMoves") == "yes"
+                student_direct = g.principal.role == "Student"
+                data["considerMoves"] = not student_direct and request.form.get("considerMoves") == "yes"
                 revision = state_row(db).calendar_revision
                 with search_admission(fixture):
                     direct, moves, room_view = plan(db, fixture, actor, roster, selection, room, data["features"],
-                        find_room=data["findRoom"], consider_moves=not unified or data["considerMoves"])
+                        find_room=data["findRoom"], consider_moves=not student_direct and (not unified or data["considerMoves"]),
+                        exhaustive=student_direct)
                 ensure_search_current(fixture, revision, selection[0] + selection[1])
                 context = {"actor": actor, "login": _login_key(), "sides": list(sides.items()),
                     "duration": selection[2], "room": room, "features": data["features"],
@@ -233,6 +235,8 @@ def _register_group_meeting_routes(app, fixture):
         with group_session(fixture, write=True) as (db, actor, roster):
             if value["actor"] != actor or value["login"] != _login_key():
                 raise PermissionError("The recommendation belongs to another session.")
+            if value.get("move") and g.principal.role == "Student":
+                raise PermissionError("Students can request directly available meeting times only.")
             digest = sha256(raw.encode("utf-8")).hexdigest()
             candidate = value.get("candidate_room")
             if candidate:

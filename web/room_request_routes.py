@@ -79,14 +79,30 @@ def create_room_blueprint(database_provider, gateway_provider, strategy_provider
         capacity = integer(request.args['capacity']) if request.args.get('capacity') else None
         selected = dict(category=request.args.get('category'), building=request.args.get('building'),
                         capacity=capacity, features=request.args.getlist('feature'))
-        rooms, buildings = service().catalog(student(), **selected)
-        return render_template('room_catalog.html', rooms=rooms, buildings=buildings,
-                               selected=selected, day=selected_date())
+        selected['faculty_id'] = integer(request.args['faculty']) if request.args.get('faculty') else None
+        duration = selected_duration()
+        directory, buildings = service().catalog(student())
+        faculties = sorted({(room['facultyId'], room['faculty']) for room in directory}, key=lambda row: row[1])
+        searched = bool(selected['faculty_id'] or selected['building'])
+        if request.args.get('search') and not searched:
+            raise RoomRequestError('Choose a faculty or building.')
+        day = selected_date()
+        rooms = service().catalog(actor(), day=day, duration=duration, **selected)[0] if searched else []
+        return render_template('room_catalog.html', rooms=rooms, buildings=buildings, directory=directory,
+                               faculties=faculties, searched=searched, duration=duration,
+                               selected=selected, day=day)
+
+    def selected_duration():
+        value = integer(request.args.get('duration', '60'))
+        if value > 1440:
+            raise RoomRequestError('Choose a duration from 1 to 1440 minutes.')
+        return value
 
     @blueprint.get('/directory/<int:room_id>')
     def catalog_room(room_id):
-        return render_template('room_catalog_detail.html',
-            room=service().catalog(student(), room_id=integer(room_id), day=selected_date()))
+        duration = selected_duration()
+        room = service().catalog(student(), room_id=room_id, day=selected_date(), duration=duration)
+        return render_template('room_catalog_detail.html', room=room, slots=room['slots'], duration=duration)
 
     @blueprint.get('/availability/<int:room_id>')
     def availability(room_id):
@@ -106,11 +122,22 @@ def create_room_blueprint(database_provider, gateway_provider, strategy_provider
                 return redirect(url_for('waiting.detail', entry_id=key))
             key=service().submit(actor(),fields(),invitees(),integer(request.form.get('roomId')),submission_key=request.form.get('submission_key'))
             return redirect(url_for('rooms.detail',request_id=key))
-        room = (service().catalog(actor(), room_id=integer(request.args['room']))
-                if request.args.get('room') else None)
+        initial_start = request.args.get('start')
+        initial_duration = selected_duration()
+        day = selected_date()
+        room = None
+        if request.args.get('room'):
+            room_id = integer(request.args['room'])
+            if initial_start:
+                room = service().catalog(actor(), room_id=room_id, day=day, duration=initial_duration)
+                if not any(local_instant(initial_start) == start for start, _ in room['slots']):
+                    raise RoomRequestError('That time is no longer available. Return to the room to choose another time.')
+            else:
+                room = service().catalog(actor(), room_id=room_id)
         return render_template('room_request_new.html',directory=service().directory(actor()),item=None, catalog_room=room,
                                waiting_policy=waiting().policy(), submission_key=uuid.uuid4().hex,
-                               today=selected_date().isoformat(),zone=university_zone().key)
+                               today=day.isoformat(), initial_start=initial_start,
+                               initial_duration=initial_duration, zone=university_zone().key)
 
     @blueprint.post('/candidates')
     def candidates():

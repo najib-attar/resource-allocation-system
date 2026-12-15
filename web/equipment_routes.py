@@ -59,7 +59,15 @@ def create_equipment_blueprint(database_provider, gateway_provider):
         due_text = source.get('due', (default_start+timedelta(days=3)).strftime('%Y-%m-%dT%H:%M'))
         start, due = local_instant(start_text), local_instant(due_text)
         recurring=recurrence_fields(source)
-        rows = service().catalog(actor(), start, due)
+        search = source.get('catalogSearch', '').strip()[:120]
+        faculty_filter = integer(source['catalogFaculty']) if source.get('catalogFaculty') else None
+        searched = bool(search or faculty_filter or request.method == 'POST' or 'start' in source)
+        rows = service().browse(actor(), search, faculty_filter) if searched else []
+        if request.method == 'POST':
+            known = {row['id'] for row in rows}
+            requested = {int(key[4:]) for key in source if key.startswith('qty_') and key[4:].isdigit() and source[key] not in {'', '0'}}
+            if requested - known:
+                rows.extend(row for row in service().browse(actor()) if row['id'] in requested - known)
         result = None
         preview_token=None
         if request.method == 'POST':
@@ -93,10 +101,16 @@ def create_equipment_blueprint(database_provider, gateway_provider):
                 return redirect(url_for('waiting.detail', entry_id=key))
             else:
                 raise EquipmentError('Choose check availability or submit.')
-        return render_template('equipment_catalog.html', items=rows, directory=service().directory(actor()),
+        alternatives = {}
+        if result:
+            alternative_ids = {key for item in result['items'] for key in item['alternativeTypeIds']}
+            if alternative_ids:
+                alternatives = {item['id']: item['name'] for item in service().browse(actor())
+                                if item['id'] in alternative_ids}
+        return render_template('equipment_catalog.html', items=rows, alternatives=alternatives, directory=service().directory(actor()),
             waiting_policy=waiting().policy(),
             start=start_text, due=due_text, zone=university_zone().key, result=result,
-            preview_token=preview_token,
+            preview_token=preview_token, searched=searched, search=search, faculty_filter=faculty_filter,
             submission_key=source.get('submission_key') or uuid.uuid4().hex)
 
     @blueprint.get('/<int:request_id>')
