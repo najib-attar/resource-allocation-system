@@ -23,6 +23,7 @@ from web.waiting_list_service import WaitingListService
 
 
 SCHEDULE_LEASE = 369283211
+SCOPE_ERRORS = (BackendExecutableError, CalendarError, EngineIntegrationError, DatabaseBusy, SQLAlchemyError)
 
 
 class ScheduledWorkError(RuntimeError):
@@ -91,20 +92,28 @@ def process(database, gateway, *, kind=None, faculty=None, budget=45, clock=None
             waiting = WaitingListService(database, gateway, clock=clock)
             scopes = [(resource_kind, faculty_id) for faculty_id in faculties
                       for resource_kind in ((kind,) if kind else ('room', 'equipment'))]
+            ready = []
+            failed = 0
             for resource_kind, faculty_id in scopes:
                 check_budget()
-                waiting.expire_offers(resource_kind, faculty_id, check_budget=check_budget)
+                try:
+                    waiting.expire_offers(resource_kind, faculty_id, check_budget=check_budget)
+                except SCOPE_ERRORS as error:
+                    failed += 1
+                    logging.error('Offer expiry failed for %s faculty %s (%s); it can be retried.',
+                                  resource_kind, faculty_id, type(error).__name__)
+                else:
+                    ready.append((resource_kind, faculty_id))
             delivered = reminders.commitments(check_budget=check_budget) if kind != 'equipment' and faculty is None else 0
             issued = 0
             if kind != 'room':
                 for faculty_id in faculties:
                     delivered += reminders.equipment(faculty_id, check_budget=check_budget)
-            failed = 0
-            for resource_kind, faculty_id in scopes:
+            for resource_kind, faculty_id in ready:
                 check_budget()
                 try:
                     issued += len(waiting.issue_offers(resource_kind, faculty_id, check_budget=check_budget))
-                except (BackendExecutableError, CalendarError, EngineIntegrationError, DatabaseBusy, SQLAlchemyError) as error:
+                except SCOPE_ERRORS as error:
                     failed += 1
                     logging.error('Offer matching failed for %s faculty %s (%s); it can be retried.',
                                   resource_kind, faculty_id, type(error).__name__)

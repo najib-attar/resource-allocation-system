@@ -1,6 +1,13 @@
 # PostgreSQL setup and safe operations
 
-## Current schema (0051f)
+## Current schema (0051o)
+
+Revision `0051o` backfills an effective publication from the active academic
+allocation and preserves historical native results and unresolved dates. Read the
+[effective publication migration contract](professor-services/effective-publication.md#migration-and-authority)
+before approving a rollout or recovery procedure.
+
+## Group meetings (0051f)
 
 Revision `0051f` adds six empty group meeting tables and a nullable
 group-event reference to the shared Inbox. It preserves the existing
@@ -552,7 +559,9 @@ Invoke the same command through an operating-system or future production
 scheduler every minute, using the application's `DATABASE_URL` and backend
 configuration. A PostgreSQL advisory lease makes concurrent invocations skip
 the same pass. Each faculty queue and reminder pass has its own transaction.
-Completed passes survive interruption. The next invocation retries unfinished
+Completed passes survive interruption. A failed expiry skips matching for its own
+resource kind and faculty. Other scopes can continue within the shared budget.
+The invocation reports failed scopes for retry. The next pass retries unfinished
 work and sends the current reminder phase. `--budget-seconds` sets the processing
 budget (default 45). On a persistent budget failure, increase the budget or
 schedule separate `--kind` and `--faculty-id` scopes. Omitting the faculty scope

@@ -205,6 +205,37 @@ class WaitingRoomTests(RoomFixture):
             self.assertIsNone(session.scalar(select(WaitingResourceHold.id)))
         self.assertEqual(scheduler.process('room', self.other_faculty), [second])
 
+    def test_scheduled_expiry_failure_does_not_skip_other_faculties(self):
+        from scripts.process_waiting_lists import ScheduledWorkError, process
+        from web.persistence.database import DatabaseBusy
+
+        first, second = self.join(), self.join(actor=4)
+        for entry in (first, second):
+            self.waiting.review(entry, 7, True)
+        self.open_room()
+        deadline = self.waiting.detail(first, 1)['offer'].deadline
+        expire = WaitingListService.expire_offers
+        issue = WaitingListService.issue_offers
+
+        def expire_scope(service, kind, faculty, **kwargs):
+            if faculty == self.faculty:
+                raise DatabaseBusy('Fictional transient expiry failure.')
+            return expire(service, kind, faculty, **kwargs)
+
+        def issue_scope(service, kind, faculty, **kwargs):
+            self.assertEqual(faculty, self.other_faculty)
+            return issue(service, kind, faculty, **kwargs)
+
+        with (mock.patch.object(WaitingListService, 'expire_offers', autospec=True, side_effect=expire_scope),
+              mock.patch.object(WaitingListService, 'issue_offers', autospec=True, side_effect=issue_scope),
+              self.assertLogs(level='ERROR'), self.assertRaises(ScheduledWorkError)):
+            process(self.database, self.waiting.gateway, kind='room', clock=lambda: deadline)
+        clocked = WaitingListService(self.database, self.waiting.gateway, clock=lambda: deadline)
+        self.assertEqual(clocked.detail(first, 1)['offer'].status, 'Expired')
+        self.assertEqual(clocked.detail(second, 4)['status'], 'Offered')
+        self.assertEqual(process(self.database, self.waiting.gateway, kind='room', clock=lambda: deadline), (0, 0))
+        self.assertEqual(self.totals(), (0, 0))
+
     def test_0051l_upgrade_preserves_recorded_preapproval_and_requires_acceptance(self):
         from alembic import command
         from alembic.config import Config

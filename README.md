@@ -161,12 +161,11 @@ deployment package. The Flask development server should remain loopback-only.
 Trusted account provisioning is implemented; public registration and password
 recovery are not offered.
 
-Professors receive private Inbox notices for eligibility decisions on requests
-they submit. Allocation notifications, academic-request cancellation and
-versioned replacements of published academic requests are deferred. Appointment notifications
-and authorized appointment cancellation are implemented. Weekly academic inputs
-need explicit date bindings for calendar use; enrollment and teaching assignments
-are not inferred from participant counts or course declarations.
+Professors receive private Inbox notices for eligibility, allocation and
+published-change decisions on their requests. Published cancellation and
+replacement use the versioned effective publication. Weekly academic inputs
+need explicit date bindings for calendar use. Teaching and enrollment information
+come from recorded assignments and enrollment data. [Requirements and release gates](docs/srs/shared-system-traceability.md)
 
 **Meetings unifies student–professor appointments and general meetings on
 the locally owned fictional faculty profile.** CDMCS recommends direct

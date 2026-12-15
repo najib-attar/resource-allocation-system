@@ -222,7 +222,7 @@ def workspace_error_response(message, status, headers=None):
         "courses": ("courses.catalog", "course catalogue"),
         "notifications": ("notifications.index", "Inbox"),
         "professor": (("professor.pages", "academic requests") if principal.role == "Instructor" else home),
-        "eligibility": ("eligibility.index", "academic eligibility"),
+        "eligibility": (("eligibility.index", "academic eligibility") if principal.administrator else home),
     }.get(request.blueprint, home)
     if status != 403:
         recovery = {

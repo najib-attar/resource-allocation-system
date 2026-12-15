@@ -74,4 +74,10 @@ Campus shell/home/service styles and service Jinja macros were promoted from the
 Academic dates remain explicit administrative applicability; private teaching responsibility is never inferred from declarations. Administrative eligibility review â†’ `EligibilityService.decide` â†’ immutable `eligibility_event`
 and owner-only `notification` saved in the same transaction â†’ Inbox link to the exact
 review reason. `test_academic_notifications` verifies privacy, stale retries and upgrades.
-Allocation notifications, cancellation and versioned published replacements remain deferred. Personal blocks retain their original semantics: appointment/room conflicts are enforced; an overlapping block does not change an existing academic allocation. Every supported action remains accessible through the new Home, shared service pages, account controls or appropriate owner details.
+Allocation notices and published cancellation and replacement are implemented.
+[Effective publication](effective-publication.md)
+
+Personal blocks retain their existing appointment and room conflict checks.
+Published academic changes use the authorized publication workflow. Supported
+actions are available through Home, shared service pages, account controls
+or owner details.

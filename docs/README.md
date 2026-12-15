@@ -1,9 +1,8 @@
 # Documentation index
 
-The Student Portal and Professor Services are implemented in `main`. Student
-[PR #24](https://github.com/najib-attar/resource-allocation-system/pull/24) and
-Professor [PR #25](https://github.com/najib-attar/resource-allocation-system/pull/25)
-record their integration. The application migration head is **0051f**.
+All five Campus Space portals are implemented on local
+`codex/cdmcs-application-integration`. The migration head is **0051o**.
+See the [R01–R24 traceability matrix and release gates](srs/shared-system-traceability.md).
 
 ## Start here
 
@@ -39,14 +38,15 @@ PostgreSQL records: [Student gallery](ui/student-portal/screenshots.md),
 Acceptance records identify the exact revisions, commands and results that ran;
 historical counts are not claims of a fresh test execution on every later commit.
 
-## Administration implementation awaiting review
+## Administration and Staff workspaces
 
-Administration Services v1 is on `feature/admin-services-v1`, outside the published
-beta. Its [guide](administration/README.md),
+The Administration [guide](administration/README.md),
 [approved scope](administration/specification.md),
 [traceability](administration/traceability.md) and
 [acceptance record](administration/acceptance-report.md) describe the new shared
-workspace and preserved service-specific authorization.
+workspace and preserved service-specific authorization. The Staff Portal
+uses the current faculty approver and equipment custodian assignments.
+[Staff requirements and coverage](srs/staff-workflows.md)
 
 ## Evaluation, research and inactive foundations
 
@@ -76,11 +76,10 @@ These foundations do not grant new scheduling, delegation or booking permissions
   [design reports](design/) preserve development history. Their version-specific
   schema counts, branch states and test results apply to their recorded checkpoints.
 
-Professors receive private Inbox links to their recorded eligibility decisions.
-Deferred application functionality includes academic allocation notifications,
-academic cancellation, versioned replacement of published academic requests,
-a standalone student office-hours browser and a unified cross-service activity API.
-Appointment notifications/cancellation and existing service-specific activity pages
-are implemented. Production deployment and real-data CDMCS activation require
-separate work; no prototype or research document implies their availability.
+Professors receive private Inbox notices for eligibility, allocation and
+published-change decisions. Published cancellation and replacement use
+[effective publication](professor-services/effective-publication.md).
+The standalone student office-hours browser and a cross-service activity API
+remain deferred. Production deployment and real-data CDMCS activation require
+separate approval.
 [Project roadmap](roadmap.md) records packages and deferred implementation.

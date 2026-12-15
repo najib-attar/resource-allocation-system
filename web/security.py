@@ -65,7 +65,7 @@ def init_security(app, database_provider):
                 g.authenticated_database_url = database.engine.url
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
             supplied = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token", "")
-            if not isinstance(supplied, str) or not hmac.compare_digest(session.get("csrf", ""), supplied) or not supplied:
+            if not supplied or not supplied.isascii() or not hmac.compare_digest(session.get("csrf", ""), supplied):
                 abort(400, description="Missing or invalid CSRF token. Refresh the form and retry.")
         if request.endpoint == "login":
             return None

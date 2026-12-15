@@ -61,7 +61,11 @@ class LogoutSessionTests(ProfessorFixture):
 
     def test_invalid_csrf_cannot_log_out_or_create_denial(self):
         client, _ = self.login()
-        self.assertEqual(client.post('/logout', data={'csrf_token': 'wrong'}).status_code, 400)
+        for supplied in ('wrong', 'geçersiz'):
+            with self.subTest(supplied=supplied):
+                response = client.post('/logout', data={'csrf_token': supplied})
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(b'Missing or invalid CSRF token', response.data)
         self.assertEqual(client.get('/appointments/').status_code, 200)
         with self.database.transaction(read_only=True) as session:
             self.assertEqual(session.scalar(select(func.count()).select_from(LoggedOutSession)), 0)

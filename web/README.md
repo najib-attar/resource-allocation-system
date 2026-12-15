@@ -216,7 +216,9 @@ preserve the previous active result; database failures never switch to file stor
 
 ### Migrations and existing data
 
-The current chain ends `0050b -> 0051a -> 0051b -> 0051c -> 0051d -> 0051e -> 0051f`.
+The current head is `0051o`. The key milestones through `0051f` are listed below.
+For the current publication handoff and database authority, see
+[effective publication](../docs/professor-services/effective-publication.md).
 
 - `0051a` adds independent academic eligibility, immutable review history, per-run
   eligibility proofs and faculty declarations. Old inputs await explicit review;

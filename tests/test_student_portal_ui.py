@@ -272,11 +272,11 @@ class EquipmentControlTests(TestCase):
 
 
 class StudentFailurePresentationTests(TestCase):
-    def context(self, role='Student'):
+    def context(self, role='Student', path='/equipment/catalog'):
         self.settings = mock.patch.dict(web_app.app.config, {'SECRET_KEY':'isolated-failure-template-test-key-2030'})
         self.settings.start()
         self.addCleanup(self.settings.stop)
-        context = web_app.app.test_request_context('/equipment/catalog')
+        context = web_app.app.test_request_context(path)
         context.push()
         self.addCleanup(context.pop)
         g.principal = Principal(1, 'Fictional user', role, False, 1)
@@ -315,3 +315,17 @@ class StudentFailurePresentationTests(TestCase):
         body, status, _ = web_app.submission_conflict(web_app.SubmissionConflict('Refresh this request.'))
         self.assertEqual(status, 409)
         self.assertIn('Refresh this request.', body)
+
+    def test_eligibility_forbidden_recovers_to_each_available_workspace(self):
+        from werkzeug.exceptions import Forbidden
+        self.context(path='/academic-eligibility/')
+        for role, home, assistant in (
+                ('Student', '/student/', False), ('Instructor', '/professor/', False),
+                ('Staff', '/staff/', False), ('TeachingAssistant', '/research-assistant/', True)):
+            with self.subTest(role=role):
+                g.principal = Principal(1, 'Fictional user', role, False, 1, research_assistant=assistant)
+                response = web_app.workspace_http_error(Forbidden())
+                self.assertEqual(response.status_code, 403)
+                body = response.get_data(as_text=True)
+                self.assertIn(f'href="{home}">Back to Home</a>', body)
+                self.assertNotIn('Back to academic eligibility', body)
