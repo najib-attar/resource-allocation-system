@@ -5,7 +5,7 @@
 {% block service_intro %}Describe your activity. Your chosen room's faculty reviews the complete request.{% endblock %}
 {% block service_actions %}<a class="service-button" href="{{ url_for('rooms.detail',request_id=item.id) if item else url_for('rooms.index') }}">{{ 'Back to request' if item else 'Back to rooms' }}</a>{% endblock %}
 {% block service_content %}
-<p class="student-card-note">{{ zone }} &middot; One room &middot; Pending requests do not hold a room</p>
+<p class="student-card-note">One room &middot; Pending requests do not hold a room</p>
 <form method="post" id="room-request-form" data-url="{{ url_for('rooms.candidates') }}" data-availability-url="{{ url_for('rooms.availability',room_id=0) }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if item %}<input type="hidden" name="revision" value="{{ item.revision }}">{% endif %}
 {% if not item %}<input type="hidden" name="submission_key" value="{{ submission_key }}">{% endif %}
@@ -17,7 +17,7 @@
 <label>Description <textarea name="description" maxlength="4000">{{ item.description if item else '' }}</textarea></label>
 <label>Declared club affiliation (optional) <input name="club" maxlength="200" value="{{ item.club if item else '' }}"><small>This is a declaration, not verified membership. The faculty reviews club-branded activities.</small></label>
 </section><section class="panel"><h2>Time and requirements</h2>
-<div class="appointment-grid"><label data-one-time-start>Date and start time <input name="start" type="datetime-local" value="{{ item.start|university_time|replace(' ','T') if item else today+'T10:00' }}" min="1970-01-01T00:00" max="2099-12-31T23:59" required></label><label>Duration (minutes) <input name="duration" type="number" min="1" max="1440" value="{{ item.duration if item else 60 }}" required></label></div>
+<div class="appointment-grid"><label data-one-time-start>Date and start time <input name="start" type="datetime-local" value="{{ item.start|university_input_time if item else today+'T10:00' }}" min="1970-01-01T00:00" max="2099-12-31T23:59" required></label><label>Duration (minutes) <input name="duration" type="number" min="1" max="1440" value="{{ item.duration if item else 60 }}" required></label></div>
 {% if not item %}<details class="workspace-disclosure"><summary>Recurring booking options</summary>{% include 'components/_recurrence_fields.html' %}</details>{% endif %}
 <details class="workspace-disclosure"{% if item %} open{% endif %}><summary>Facilities and location preferences</summary>
 <fieldset><legend>Required facilities</legend>{% for feature,label in [('projector','Projector'),('whiteboard','Whiteboard'),('computers','Computers')] %}<label class="check-label"><input type="checkbox" name="features" value="{{ feature }}"{% if item and feature in item.features %} checked{% endif %}>{{ label }}</label>{% endfor %}</fieldset>

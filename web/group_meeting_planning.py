@@ -132,7 +132,7 @@ def _search_context(fixture, first, last):
     return replace(fixture, start=start, end=end, flexible=())
 
 
-def appointment_options(session, fixture, actor, roster, selection):
+def appointment_options(session, fixture, actor, roster, selection, *, exhaustive=False):
     """Rank ordinary appointments on their existing office-hour grid."""
     required, _, duration, first, last, _ = selection
     fixed = _search_context(fixture, first, last)
@@ -163,7 +163,8 @@ def appointment_options(session, fixture, actor, roster, selection):
     if payload is None:
         return [], revision
     rows = _direct_results(fixed, payload, True)
-    return sorted(_rank(fixed, selection, payload, rows), key=lambda item: item["rank"])[:100], revision
+    ranked = sorted(_rank(fixed, selection, payload, rows), key=lambda item: item["rank"])
+    return (ranked if exhaustive else ranked[:100]), revision
 
 
 def plan(session, fixture, actor, roster, selection, room_id, features, *, replace_meeting=None, find_room=False,

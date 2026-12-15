@@ -77,7 +77,7 @@
                         <label class="ui-field">Duration (minutes) <input name="duration" type="number" min="15" max="120" step="15" required value="{{ form.duration }}"></label>
                         <label class="ui-field">Preferred start (optional) <input name="preferredStart" type="datetime-local" value="{{ form.preferredStart }}"></label>
                     </div>
-                    <p>Times use {{ zone }}. Enter a preferred start to break ties between equally ranked times.</p>
+                    <p>Enter a preferred start to break ties between equally ranked times.</p>
                     {% if max_dates %}<p id="meeting-date-limit">Choose up to {{ max_dates }} consecutive dates within the meeting period.</p>{% endif %}
                 </fieldset>
                 <fieldset class="ui-card booking-section" data-guide-step="Location">

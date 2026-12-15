@@ -83,6 +83,7 @@
             previous.hidden = step === 0;
             next.hidden = step === panels.length - 1;
             refreshReview();
+            form.dispatchEvent(new Event("workflow:step"));
             if (focus) {
                 const heading = panels[step].querySelector("legend, h2");
                 if (heading) {

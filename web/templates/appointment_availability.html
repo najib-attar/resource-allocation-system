@@ -3,7 +3,7 @@
 {% block title %}{{ 'My Availability | Campus Space' if availability_section else 'Office hours | Campus Space' }}{% endblock %}
 {% block page_heading %}{{ 'My Availability' if availability_section else 'Office hours' }}{% endblock %}
 {% block service_eyebrow %}Availability / Appointment hours{% endblock %}
-{% block service_intro %}Publish when students may request appointments. Validity dates are inclusive and all times use {{ zone }}.{% endblock %}
+{% block service_intro %}Publish when students may request appointments. Validity dates are inclusive.{% endblock %}
 {% block service_actions %}<a class="service-button" href="{{ url_for('calendar.index') }}">University Calendar</a><a class="service-button" href="{{ url_for('appointments.index') }}">Appointments</a>{% endblock %}
 {% block service_content %}
 {% if error %}<section class="panel service-notice" role="alert"><h2>Hours were not changed</h2><p>{{ error }}</p></section>{% endif %}

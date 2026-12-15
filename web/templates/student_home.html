@@ -11,18 +11,18 @@
 <div class="student-home student-dashboard workspace-student-home">
   <header class="student-welcome student-dashboard-header">
     <div>
-      <p class="student-eyebrow"><time datetime="{{ home.today.isoformat() }}">{{ home.now.strftime('%A, %d %B %Y') }}</time></p>
+      <p class="student-eyebrow"><time datetime="{{ home.today.isoformat() }}">{{ home.now.strftime('%a, %d %b %Y') }}</time></p>
       <h1>Welcome, {{ home.profile.name|person_name }}</h1>
     </div>
     <details class="workspace-quick-guide">
       <summary>{{ icon('info', 16) }} Quick Guide</summary>
-      <p>Use Services to find a time, room or equipment. Open an activity card to track your requests and decisions.</p>
+      <p>Choose an action to get started. Use the sidebar for courses, waiting lists and feedback.</p>
     </details>
   </header>
 
   {% include "components/_workspace_actions.html" %}
   <nav class="student-dashboard-metrics" aria-label="Activity summary">
-    {% for key, label, filter, symbol in [('actions', 'Requires Attention', 'action', 'check'), ('upcoming', 'Upcoming', 'upcoming', 'calendar'), ('pending', 'Pending', 'pending', 'clock')] %}
+    {% for key, label, filter, symbol in [('actions', 'Requires Attention', 'action', 'check'), ('upcoming', 'Upcoming', 'upcoming', 'calendar'), ('pending', 'Open requests', 'pending', 'clock')] %}
     <a href="{{ url_for('student.activity', status=filter) }}" data-status-card="{{ key }}">
       <span class="workspace-status-icon">{{ icon(symbol, 16) }}</span>
       <span>{{ label }}</span><strong>{{ home.summary[key] }}</strong>{{ icon('chevron', 14) }}
@@ -31,14 +31,14 @@
   </nav>
 
   <div class="student-dashboard-grid">
-      <section class="panel" aria-labelledby="attention-heading">
+      <section class="panel{% if not home.actions %} workspace-attention-empty{% endif %}" aria-labelledby="attention-heading">
         <div class="student-section-heading"><h2 id="attention-heading">Requires your attention</h2>
           {% if home.summary.actions > home.actions|length %}<a class="student-inline-link" href="{{ url_for('student.activity', status='action') }}">View all actions</a>{% endif %}
         </div>
         {{ activity_cards(home.actions, 'Nothing needs your attention right now.') }}
       </section>
       <section class="panel" aria-labelledby="upcoming-heading">
-        <div class="student-section-heading"><h2 id="upcoming-heading">Upcoming commitments</h2><a class="student-inline-link" href="{{ url_for('student.activity') }}">My Activity</a></div>
+        <div class="student-section-heading"><h2 id="upcoming-heading">Upcoming commitments</h2></div>
         {{ activity_cards(home.upcoming, 'No upcoming commitments.') }}
       </section>
       <section class="panel" aria-labelledby="schedule-heading">
@@ -48,22 +48,24 @@
         {% for warning in home.warnings %}<p class="student-calendar-warning" role="status">{{ warning }}</p>{% endfor %}
         <ol class="student-agenda" aria-label="Today's dated entries">
         {% for event in home.todayEvents %}
-          <li>
+          {% set is_class = (event.id|default('')).startswith('course:') %}
+          {% set class_state = 'Completed' if event.state == 'completed' else 'Upcoming' if is_class and event.start > home.now else 'In progress' %}
+          <li{% if is_class %} class="workspace-class-{{ class_state|lower|replace(' ', '-') }}"{% endif %}>
             <p class="student-agenda-time"><time datetime="{{ event.start.isoformat() }}">{{ event.start.strftime('%H:%M' if event.start.date() == home.today else '%d %b %H:%M') }}</time>
-              {% if event.end %}– <time datetime="{{ event.end.isoformat() }}">{{ event.end.strftime('%H:%M' if event.end.date() == home.today else '%d %b %H:%M') }}</time>{% endif %}
+              {%- if event.end %}–<time datetime="{{ event.end.isoformat() }}">{{ event.end.strftime('%H:%M' if event.end.date() == home.today else '%d %b %H:%M') }}</time>{% endif %}
             </p>
             <div><a href="{{ event.url }}">{{ event.title }}</a>
-              <p>{% if event.reminder %}Equipment deadline{% elif event.optional %}{{ 'Room participation' if event.category == 'room' else 'Optional attendance' }}{% elif event.state == 'completed' %}Completed commitment{% else %}Commitment{% endif %}{% if event.location %} · {{ event.location }}{% endif %}</p>
+              <p>{% if is_class %}<span class="workspace-class-state">{{ class_state }} class</span>{% elif event.reminder %}Equipment deadline{% elif event.optional %}{{ 'Room participation' if event.category == 'room' else 'Optional attendance' }}{% elif event.state == 'completed' %}Completed commitment{% else %}Commitment{% endif %}{% if event.location %} · {{ event.location }}{% endif %}</p>
             </div>
           </li>
         {% else %}<li class="student-calendar-empty">No dated entries today.</li>{% endfor %}
         </ol>
         {% if home.todayCount > home.todayEvents|length %}<p class="student-caption">Showing the first {{ home.todayEvents|length }} of {{ home.todayCount }} entries.</p>{% endif %}
-        <p class="student-caption">{{ home.zone }} · Equipment deadlines and optional attendance do not block your time.</p>
+        {% if home.todayEvents %}<p class="student-caption">Equipment deadlines and optional attendance do not block your time.</p>{% endif %}
       </section>
       <section class="panel" aria-labelledby="pending-heading">
-        <div class="student-section-heading"><h2 id="pending-heading">Pending requests</h2><a class="student-inline-link" href="{{ url_for('student.activity', status='pending') }}">View requests</a></div>
-        {{ activity_cards(home.pending, 'No pending requests.') }}
+        <div class="student-section-heading"><h2 id="pending-heading">Requests in progress</h2></div>
+        {{ activity_cards(home.pending, 'No requests in progress.') }}
       </section>
   </div>
 

@@ -23,8 +23,8 @@
         {% if meeting.move_start_at %}
             {% if relocation %}
                 <h3>Proposed relocation</h3>
-                <p>Current meeting <a href="{{ url_for('group_meetings.detail', meeting_id=relocation.id) }}">{{ relocation.purpose }}</a> · {{ relocation.start|university_time }} – {{ relocation.end|university_time }}</p>
-                <p>Replacement time {{ meeting.move_start_at|university_time }} – {{ relocation.replacement_end|university_time }}</p>
+                <p>Current meeting <a href="{{ url_for('group_meetings.detail', meeting_id=relocation.id) }}">{{ relocation.purpose }}</a> · {{ relocation.start|university_range(relocation.end) }}</p>
+                <p>Replacement time {{ meeting.move_start_at|university_range(relocation.replacement_end) }}</p>
                 <p>{{ responses|selectattr('decision', 'equalto', 'Approved')|list|length }} of {{ responses|length }} affected people consented.</p>
                 <p>The current meeting stays in place until every affected person consents, all required participants approve, and both times pass conflict checks.</p>
             {% elif consent %}

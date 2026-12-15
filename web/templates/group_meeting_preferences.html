@@ -50,7 +50,7 @@
   {% if error %}<p class="service-notice" role="alert">{{ error }}</p>{% endif %}
   {% if saved == 'preferences' %}<p class="service-notice" role="status">Your preferences were saved.</p>{% endif %}
   {% if saved == 'availability' %}<p class="service-notice" role="status">Your availability was saved.</p>{% endif %}
-  <p>All times use {{ zone }}. These settings apply to the synthetic meeting period from {{ first }} through {{ last }}.</p>
+  <p>These settings apply to the synthetic meeting period from {{ first }} through {{ last }}.</p>
   <div{% if not availability_section %} class="service-split"{% endif %}>
     {% if availability_section != 'general' %}
     <section class="panel" aria-labelledby="meeting-preferences">
@@ -78,9 +78,9 @@
       {% endif %}
       {% include "components/_rehearsal_preference_policy.html" %}
       {% if soft_bounds %}
-      <p>Saved preferences must use {{ zone }} and cover the selected dates plus {{ context_days }} neighboring dates on each side. The search uses these dates to account for neighboring commitments.</p>
+      <p>Saved preferences must cover the selected dates plus {{ context_days }} neighboring dates on each side. The search uses these dates to account for neighboring commitments.</p>
       {% else %}
-      <p>Saved preferences must cover the full rehearsal period in {{ zone }} to apply.</p>
+      <p>Saved preferences must cover the full rehearsal period to apply.</p>
       {% endif %}
       <p>Preferred weekdays and hours improve the ranking of feasible times. Leave weekdays unchecked to give all days equal preference. If you select specific days, enter preferred hours on those days. Leave both times blank if you have no preferred hours for a day.</p>
       {% set submitted = attempted if action == 'preferences' else none %}

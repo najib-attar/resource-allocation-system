@@ -10,7 +10,7 @@
   {% set week = overview.selection %}
   <section class="panel" aria-labelledby="availability-week">
     <h2 id="availability-week">{{ week.weekStart.strftime('%d %b %Y') }} – {{ week.weekEnd.strftime('%d %b %Y') }}</h2>
-    <p>All times use {{ week.zone }}. An empty day provides no confirmation of free time.</p>
+    <p>An empty day provides no confirmation of free time.</p>
     <nav class="service-actions" aria-label="Choose a week">
       {% if overview.previous %}<a class="service-button" href="{{ url_for(endpoint, week=overview.previous) }}">Previous week</a>{% endif %}
       <a class="service-button" href="{{ url_for(endpoint) }}">This week</a>

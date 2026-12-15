@@ -19,7 +19,7 @@
         <div class="workspace-course-week" aria-labelledby="my-course-week">
         {% for day in schedule.week.dates if day in schedule.classes or day.weekday() < 5 %}
             <section class="workspace-course-day">
-                <h3><time datetime="{{ day }}">{{ day.strftime('%A, %d %B') }}</time></h3>
+                <h3><time datetime="{{ day }}">{{ day.strftime('%a, %d %b %Y') }}</time></h3>
                 {{ class_rows(schedule.classes.get(day, ())) }}
             </section>
         {% endfor %}

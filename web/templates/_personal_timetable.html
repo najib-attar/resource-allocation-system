@@ -8,7 +8,7 @@
 
 {% macro timetable(schedule, endpoint, agenda_view=false) %}
 <section class="panel personal-timetable" aria-labelledby="schedule-heading">
-    <div class="timetable-toolbar"><div><p class="eyebrow">My schedule</p><h2 id="schedule-heading">{{ schedule.monthTitle }}</h2><p>{{ schedule.zone }} &middot; Your own commitments</p></div>
+    <div class="timetable-toolbar"><div><p class="eyebrow">My schedule</p><h2 id="schedule-heading">{{ schedule.monthTitle }}</h2><p>Your own commitments</p></div>
         <form method="get" action="{{ url_for(endpoint) }}"><label for="schedule-month">Month</label><input id="schedule-month" name="month" type="month" value="{{ schedule.month }}" min="1970-01" max="2099-12" required><button type="submit">Show month</button></form>
     </div>
     <nav class="timetable-weeks" aria-label="Weeks in selected month">{% for week in schedule.weeks %}<a href="{{ url_for(endpoint, month=schedule.month, week=week.isoformat()) }}"{% if week == schedule.weekStart %} aria-current="page"{% endif %}>{{ week.strftime('%d %b') }} &ndash; {{ (week + timedelta(days=4)).strftime('%d %b') }}</a>{% endfor %}</nav>

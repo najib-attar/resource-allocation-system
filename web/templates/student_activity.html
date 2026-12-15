@@ -15,7 +15,7 @@
 </section>
 <section class="panel">
   <h2>Activity history</h2>
-  <p>Dates use {{ view.zone }}. For recurring activity, open the series to see every occurrence.</p>
+  <p>For recurring activity, open the series to see every occurrence.</p>
   {{ activity_cards(view['items'], 'No activities match these filters.' if view.kind or view.group else 'You have no activities yet.') }}
   {% if view.page > 1 or view.hasNext %}
   <nav class="service-actions" aria-label="Activity pages">

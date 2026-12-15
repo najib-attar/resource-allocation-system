@@ -64,7 +64,7 @@
     <section class="panel" aria-labelledby="staff-upcoming">
       <div class="student-section-heading"><h2 id="staff-upcoming">Upcoming commitments</h2>
         <a href="{{ url_for('calendar.index', scope='personal') }}">Open Calendar</a></div>
-      <p class="student-caption">{{ home.upcoming_count }} in the next seven days · {{ home.zone }}</p>
+      <p class="student-caption">{{ home.upcoming_count }} in the next seven days</p>
       {{ agenda(home.upcoming, 'No upcoming commitments in this period.', home.today) }}
       {% for warning in home.warnings %}<p class="student-calendar-warning">{{ warning }}</p>{% endfor %}
       <div class="service-actions"><a href="{{ url_for('appointments.calendar') }}">My schedule and blocks</a>

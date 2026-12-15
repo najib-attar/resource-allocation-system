@@ -101,7 +101,21 @@ def create_appointment_blueprint(database_provider, gateway_provider):
 
     @blueprint.app_template_filter("university_time")
     def university_time(value, seconds=False):
-        return value.astimezone(university_zone()).strftime("%Y-%m-%d %H:%M:%S %Z" if seconds else "%Y-%m-%d %H:%M")
+        return value.astimezone(university_zone()).strftime("%d %b %Y, %H:%M:%S" if seconds else "%d %b %Y, %H:%M")
+
+    @blueprint.app_template_filter("university_input_time")
+    def university_input_time(value):
+        return value.astimezone(university_zone()).strftime("%Y-%m-%dT%H:%M")
+
+    def time_range(start, end):
+        close = end.strftime("%H:%M" if end.date() == start.date() else "%d %b %Y, %H:%M")
+        return f"{start:%H:%M}–{close}"
+
+    @blueprint.app_template_filter("university_range")
+    def university_range(start, end):
+        zone = university_zone()
+        begins = start.astimezone(zone)
+        return f"{begins:%d %b %Y}, {time_range(begins, end.astimezone(zone))}"
 
     @blueprint.app_template_filter("university_display_time")
     def university_display_time(value):
@@ -113,7 +127,7 @@ def create_appointment_blueprint(database_provider, gateway_provider):
 
     @blueprint.errorhandler(CalendarError)
     def invalid(error):
-        if request.endpoint == "appointments.times":
+        if request.endpoint in {"appointments.times", "appointments.reschedule_times"}:
             return jsonify(error=str(error)), 409
         return render_template("appointment_error.html", message=str(error)), 409
 
@@ -180,12 +194,25 @@ def create_appointment_blueprint(database_provider, gateway_provider):
         runtime = meeting_runtime()
         if runtime:
             return ranked_appointment_times(runtime, actor, start, end, last, first, preferred, zone)
-        result, _ = service().evaluate(actor, ids("professorIds"), ids("invitedIds"), integer(request.form.get("duration")),
-                    max(start, datetime.now(timezone.utc).replace(second=0, microsecond=0) + timedelta(minutes=1)), end,
-                    preferred=preferred, faculty=integer(request.form.get("facultyId")), limit=100 if single_date else None)
-        values = [{**item, "localStart": datetime.fromtimestamp(item["start"], timezone.utc).astimezone(zone).strftime("%Y-%m-%dT%H:%M"),
-                   "label": f"{datetime.fromtimestamp(item['start'], timezone.utc).astimezone(zone):%Y-%m-%d %H:%M} - {datetime.fromtimestamp(item['end'], timezone.utc).astimezone(zone):%H:%M}"}
-                  for item in result["recommendations"]]
+        return ordinary_times(actor, ids("professorIds"), ids("invitedIds"), integer(request.form.get("duration")),
+                              start, end, single_date=single_date, preferred=preferred,
+                              faculty=integer(request.form.get("facultyId")))
+
+    def ordinary_times(actor, professors, invitees, duration, start, end, *, single_date, preferred=None,
+                       faculty=None, exclude=None):
+        zone = university_zone()
+        start = max(start, datetime.now(timezone.utc).replace(second=0, microsecond=0) + timedelta(minutes=1))
+        if single_date and start >= end:
+            return jsonify(items=[], reason="Choose today or a future date to see available times.")
+        result, _ = service().evaluate(actor, professors, invitees, duration, start, end,
+                                      preferred=preferred, faculty=faculty, exclude=exclude,
+                                      limit=100 if single_date else None, exhaustive=single_date)
+        values = []
+        for item in result["recommendations"]:
+            begins = datetime.fromtimestamp(item["start"], timezone.utc).astimezone(zone)
+            ends = datetime.fromtimestamp(item["end"], timezone.utc).astimezone(zone)
+            values.append({**item, "localStart": begins.strftime("%Y-%m-%dT%H:%M"),
+                           "label": f"{begins:%Y-%m-%d %H:%M} - {ends:%H:%M}", "timeLabel": time_range(begins, ends)})
         return jsonify(items=values, reason=REASONS.get(result["reasonCode"], "Feasible times ranked by available invitees, preferred-time distance, then chronology."))
 
     def ranked_appointment_times(runtime, actor, start, end, last, first, preferred, zone):
@@ -210,7 +237,8 @@ def create_appointment_blueprint(database_provider, gateway_provider):
                 service().validate_participants(db, actor, professors, invitees, faculty)
                 with search_admission(runtime):
                     rows, revision = appointment_options(db, runtime, actor, roster,
-                        ([actor, *professors], invitees, duration, start, end, preferred))
+                        ([actor, *professors], invitees, duration, start, end, preferred),
+                        exhaustive="appointmentDate" in request.form)
                 ensure_search_current(runtime, revision, participants)
         except (RehearsalError, SearchBusy) as error:
             raise AppointmentError(str(error)) from None
@@ -224,12 +252,16 @@ def create_appointment_blueprint(database_provider, gateway_provider):
             ends = (row["start"] + timedelta(minutes=duration)).astimezone(zone)
             values.append({"localStart": begins.strftime("%Y-%m-%dT%H:%M"),
                            "label": f"{begins:%Y-%m-%d %H:%M} - {ends:%H:%M}",
+                           "timeLabel": time_range(begins, ends),
                            "reason": "Fits the required calendars and published professor office hours."})
         return jsonify(items=values, reason="No available time was found within published professor office hours.")
 
     @blueprint.get("/<int:appointment_id>")
     def detail(appointment_id):
-        return render_template("appointment_detail.html", item=service().detail(appointment_id, g.principal.user_id), zone=university_zone().key, now=datetime.now(timezone.utc))
+        item = service().detail(appointment_id, g.principal.user_id)
+        now = datetime.now(timezone.utc)
+        reschedule_date = max(now, item["start"]).astimezone(university_zone()).date()
+        return render_template("appointment_detail.html", item=item, now=now, reschedule_date=reschedule_date)
 
     @blueprint.get("/<int:appointment_id>/calendar.ics")
     def download_calendar(appointment_id):
@@ -239,7 +271,7 @@ def create_appointment_blueprint(database_provider, gateway_provider):
 
     @blueprint.after_request
     def private_appointment_response(response):
-        if request.endpoint == "appointments.download_calendar" or meeting_runtime():
+        if request.endpoint in {"appointments.download_calendar", "appointments.reschedule_times"} or meeting_runtime():
             response.headers["Cache-Control"] = "private, no-store"
         return response
 
@@ -260,8 +292,26 @@ def create_appointment_blueprint(database_provider, gateway_provider):
     @blueprint.post("/<int:appointment_id>/reschedule")
     def reschedule(appointment_id):
         student()
-        service().reschedule(appointment_id, g.principal.user_id, revision(), local_instant(request.form.get("start")))
+        service().reschedule(appointment_id, g.principal.user_id, revision(),
+                             local_instant(request.form.get("start") or request.form.get("manualStart")))
         return redirect(url_for("appointments.detail", appointment_id=appointment_id))
+
+    @blueprint.post("/<int:appointment_id>/reschedule-times")
+    def reschedule_times(appointment_id):
+        actor = student()
+        current = service().detail(appointment_id, actor)
+        if current["organizerId"] != actor:
+            abort(403)
+        if current["revision"] != revision() or current["status"] not in {"Pending Approval", "Confirmed"}:
+            raise AppointmentError("This revision cannot be rescheduled. Refresh its current status.")
+        selected = day(request.form.get("appointmentDate"))
+        if not date(1970, 1, 1) <= selected < date(2100, 1, 1):
+            raise AppointmentError("Choose a valid appointment date.")
+        return ordinary_times(actor, [row["id"] for row in current["professors"]],
+                              [row["id"] for row in current["invitations"]], current["duration"],
+                              local_instant(datetime.combine(selected, time())),
+                              local_instant(datetime.combine(selected + timedelta(days=1), time())),
+                              single_date=True, exclude=appointment_id)
 
     @blueprint.post("/<int:appointment_id>/decline-invitation")
     def decline(appointment_id):

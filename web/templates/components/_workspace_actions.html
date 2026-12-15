@@ -49,22 +49,13 @@
 {% if cards %}
 {% set actions_heading = "services-heading" if student_shell else "workspace-actions-heading" %}
 <section class="workspace-launchpad" aria-labelledby="{{ actions_heading }}">
-  <div class="workspace-section-title"><h2 id="{{ actions_heading }}">{{ 'Services' if student_shell else 'Quick actions' }}</h2></div>
+  <div class="workspace-section-title"><h2 id="{{ actions_heading }}">{{ 'What would you like to do today?' if student_shell else 'Quick actions' }}</h2></div>
   <div class="workspace-actions{% if student_shell %} workspace-actions-primary{% endif %}">
     {% for item in cards %}
       {{ service_card(url_for(item[0], **(item[4] if item|length > 4 else {})), item[1], item[2], item[3]) }}
     {% endfor %}
   </div>
-  {% if student_shell %}
-  <nav class="workspace-shortcuts workspace-secondary-services" aria-label="Other student services">
-    {% if group_meetings_enabled %}<a href="{{ url_for('courses.mine') }}">My Courses</a>{% endif %}
-    <a href="{{ url_for('waiting.index') }}">Waiting Lists</a>
-    <a href="{{ url_for('feedback.index') }}">Report a problem</a>
-    <a href="{{ url_for(meeting_home) }}">{{ 'Meetings history' if group_meetings_enabled else 'Appointment history' }}</a>
-    <a href="{{ url_for('rooms.index') }}">Room requests</a>
-    <a href="{{ url_for('equipment.index') }}">Equipment requests</a>
-  </nav>
-  {% else %}
+  {% if not student_shell %}
   <aside class="workspace-guide" data-workspace-guide="{{ workspace_name }}" hidden>
     <p><strong>Quick Guide</strong> {{ tip }}</p>
     <button type="button" data-dismiss-guide>Dismiss guide</button>

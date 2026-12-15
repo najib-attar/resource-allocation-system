@@ -2,30 +2,12 @@
 
 const form = document.getElementById("appointment-form");
 const faculty = document.getElementById("faculty");
-const date = document.getElementById("appointment-date");
-const duration = form.elements.duration;
-const refresh = document.getElementById("find-times");
-const message = document.getElementById("times-message");
-const list = document.getElementById("times-list");
-const start = document.getElementById("appointment-start");
-const selected = document.getElementById("selected-time");
-const submit = document.getElementById("submit-appointment");
-const manual = document.getElementById("manual-time");
 const validation = document.getElementById("appointment-validation");
 const lookup = form.querySelector("[data-invitee-lookup]");
 const identity = lookup.querySelector("[data-invitee-identity]");
 const findStudent = lookup.querySelector("[data-find-invitee]");
 const lookupMessage = lookup.querySelector("[data-invitee-message]");
 const invitees = lookup.querySelector("[data-invitee-results]");
-let controller;
-let sequence = 0;
-let debounce;
-
-function feedback(text, error = false) {
-    message.textContent = text;
-    message.setAttribute("role", error ? "alert" : "status");
-    message.closest(".booking-times-state")?.classList.toggle("is-error", error);
-}
 
 function showValidation() {
     if (!validation) return;
@@ -42,26 +24,8 @@ function showValidation() {
     validation.hidden = errors.length === 0;
 }
 
-function ready() {
-    return faculty.value && form.querySelector('[name="professorIds"]:checked') &&
-        date.value && date.validity.valid && duration.validity.valid;
-}
-
-function invalidate() {
-    sequence += 1;
-    controller?.abort();
-    clearTimeout(debounce);
-    start.value = "";
-    selected.textContent = "No time selected.";
-    selected.classList.remove("is-selected");
-    submit.disabled = true;
-    refresh.disabled = false;
-    list.replaceChildren();
-    list.setAttribute("aria-busy", "false");
-}
-
 function updatePickers() {
-    form.querySelectorAll(".participant-picker").forEach(picker => {
+    form.querySelectorAll('[data-picker="professorIds"]').forEach(picker => {
         const query = picker.querySelector(".picker-search").value.trim().toLocaleLowerCase();
         const choices = [...picker.querySelectorAll(".picker-option")];
         choices.forEach(option => {
@@ -94,71 +58,14 @@ function updatePickers() {
     });
 }
 
-async function loadTimes() {
-    invalidate();
-    if (!ready()) {
-        feedback("Choose a faculty, at least one professor, a duration and one date.");
-        return;
-    }
-    const current = sequence;
-    controller = new AbortController();
-    refresh.disabled = true;
-    list.setAttribute("aria-busy", "true");
-    feedback("Checking your calendar and required professors' availability...");
-    const data = new FormData(form);
-    if (manual.value) data.set("preferredStart", `${date.value}T${manual.value}`);
-    try {
-        const response = await fetch(refresh.dataset.url, {method: "POST", body: data, signal: controller.signal});
-        if (!response.headers.get("content-type")?.includes("application/json")) {
-            throw new Error("Availability could not be loaded. Check your sign-in and retry shortly.");
-        }
-        const result = await response.json();
-        if (current !== sequence) return;
-        if (!response.ok) throw new Error(result.error || "Availability could not be checked.");
-        const ranking = "Choose a time that fits published office hours and required calendars.";
-        feedback(result.items.length ? ranking : result.reason);
-        result.items.forEach(item => {
-            const choice = document.createElement("button");
-            choice.type = "button";
-            choice.className = "appointment-choice";
-            choice.setAttribute("aria-pressed", "false");
-            choice.textContent = item.label.slice(11);
-            choice.title = item.reason;
-            choice.addEventListener("click", () => {
-                list.querySelectorAll("button").forEach(button => button.setAttribute("aria-pressed", "false"));
-                choice.setAttribute("aria-pressed", "true");
-                start.value = item.localStart;
-                manual.value = "";
-                selected.textContent = `Selected: ${item.label}. ${item.reason}`;
-                selected.classList.add("is-selected");
-                submit.disabled = false;
-            });
-            list.append(choice);
-        });
-    } catch (error) {
-        if (current === sequence && error.name !== "AbortError") feedback(error.message, true);
-    } finally {
-        if (current === sequence) {
-            refresh.disabled = false;
-            list.setAttribute("aria-busy", "false");
-        }
-    }
-}
-
 function changed() {
-    invalidate();
-    manual.value = "";
     updatePickers();
-    feedback(ready() ? "Updating available times..." : "Choose a faculty and professors to see available times.");
-    if (ready()) debounce = setTimeout(loadTimes, 200);
+    form.dispatchEvent(new Event("appointment:participants"));
 }
 
 faculty.addEventListener("change", changed);
-date.addEventListener("input", changed);
-duration.addEventListener("input", changed);
-form.querySelectorAll('.participant-picker input[type="checkbox"]').forEach(input => input.addEventListener("change", changed));
-form.querySelectorAll(".picker-search").forEach(input => input.addEventListener("input", updatePickers));
-refresh.addEventListener("click", loadTimes);
+form.querySelectorAll('[name="professorIds"]').forEach(input => input.addEventListener("change", changed));
+form.querySelector(".picker-search").addEventListener("input", updatePickers);
 findStudent.addEventListener("click", async () => {
     const query = identity.value.trim();
     if (!query) {
@@ -167,7 +74,7 @@ findStudent.addEventListener("click", async () => {
         return;
     }
     findStudent.disabled = true;
-    lookupMessage.textContent = "Finding student…";
+    lookupMessage.textContent = "Finding studentâ€¦";
     try {
         const response = await fetch(lookup.dataset.inviteeLookup, {
             method: "POST",
@@ -188,16 +95,11 @@ findStudent.addEventListener("click", async () => {
             lookupMessage.textContent = "That student is already selected.";
             return;
         }
-        const row = document.createElement("label");
-        row.className = "picker-option";
-        const input = document.createElement("input");
-        input.type = "checkbox";
-        input.name = "invitedIds";
+        const row = lookup.querySelector("[data-invitee-row]").content.firstElementChild.cloneNode(true);
+        const input = row.querySelector("input");
         input.value = student.id;
         input.checked = true;
-        const name = document.createElement("strong");
-        name.textContent = student.name;
-        row.append(input, name);
+        row.querySelector("strong").textContent = student.name;
         existing?.closest("label").remove();
         invitees.append(row);
         identity.value = "";
@@ -215,22 +117,6 @@ identity.addEventListener("keydown", event => {
     findStudent.click();
 });
 invitees.addEventListener("change", changed);
-manual.addEventListener("input", () => {
-    invalidate();
-    if (ready() && manual.value && manual.validity.valid) {
-        start.value = `${date.value}T${manual.value}`;
-        selected.textContent = `Proposed: ${date.value} ${manual.value}. Availability will be validated on submission.`;
-        selected.classList.add("is-selected");
-        submit.disabled = false;
-    }
-});
-form.addEventListener("submit", event => {
-    if (!ready() || !start.value) {
-        event.preventDefault();
-        feedback("Select an available time or enter a proposal before submitting.", true);
-        message.scrollIntoView({block: "center"});
-    }
-});
 form.addEventListener("invalid", showValidation, true);
 form.addEventListener("input", event => {
     if (event.target.validity?.valid) event.target.removeAttribute("aria-invalid");

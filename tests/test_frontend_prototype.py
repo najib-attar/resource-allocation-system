@@ -119,8 +119,10 @@ class FrontendPrototypeWorkflowTests(AppointmentFixture):
         self.assertRegex(html, r'href="/calendar/\?view=day&amp;date=\d{4}-\d{2}-\d{2}"')
         self.assertTrue(Document(html).select('a', href='/appointments/calendar'))
         self.assertNotIn('Monday to Friday hourly timetable', html)
-        for href in ('/appointments/', '/rooms/', '/equipment/', '/waiting-lists/', '/feedback/', '/calendar/'):
+        for href in ('/appointments/', '/rooms/directory', '/equipment/catalog', '/waiting-lists/', '/feedback/', '/calendar/'):
             self.assertTrue(Document(html).select('a', href=href))
+        self.assertTrue(Document(self.client.get('/rooms/directory').get_data(as_text=True)).select('a', href='/rooms/'))
+        self.assertTrue(Document(self.client.get('/equipment/catalog').get_data(as_text=True)).select('a', href='/equipment/'))
 
     def test_form_preserves_contract_validation_and_successful_submission(self):
         response = self.client.get('/appointments/new')

@@ -109,14 +109,14 @@ class StudentPortalTemplateTests(TestCase):
         )
         self.assertEqual(links[0].attrs.get('aria-current'), 'page')
 
-    def test_five_service_hubs_link_to_existing_routes(self):
+    def test_home_offers_primary_actions_and_uses_shared_navigation_for_secondary_services(self):
         _, page = self.render()
         services = page.find('section', **{'aria-labelledby': 'services-heading'})[0]
         destinations = [a.attrs['href'] for a in services.find('a')]
-        for path in ['/appointments/', '/rooms/', '/equipment/', '/waiting-lists/', '/feedback/']:
-            with self.subTest(path=path):
-                self.assertEqual(destinations.count(path), 1)
-        self.assertNotIn('/appointments/availability', destinations)
+        self.assertEqual(destinations, ['/appointments/new', '/courses/mine', '/rooms/directory', '/equipment/catalog'])
+        navigation = page.find('nav', **{'aria-label': 'Main navigation'})[0].find('a')
+        for path in ['/appointments/', '/waiting-lists/', '/feedback/']:
+            self.assertIn(path, [a.attrs['href'] for a in navigation])
 
     def test_empty_dashboard_is_honest_and_has_no_mock_search_or_filters(self):
         source, page = self.render()
@@ -150,7 +150,7 @@ class StudentPortalTemplateTests(TestCase):
              'busy':False, 'reminder':False, 'optional':True, 'category':'appointment'},
             {'title':'Equipment collection', 'start':start + timedelta(hours=2), 'end':None, 'url':'/equipment/22',
              'busy':False, 'reminder':True, 'category':'equipment'},
-            {'title':'Completed class', 'start':start - timedelta(hours=3), 'end':start - timedelta(hours=2),
+            {'id':'course:1:0', 'title':'Completed class', 'start':start - timedelta(hours=3), 'end':start - timedelta(hours=2),
              'url':'/courses/1','busy':False, 'reminder':False, 'state':'completed', 'category':'academic'},
             {'title':'Past personal block', 'start':start - timedelta(hours=2), 'end':start - timedelta(hours=1),
              'url':'/appointments/calendar','busy':False, 'reminder':False, 'state':'completed', 'category':'personal'},
@@ -160,7 +160,9 @@ class StudentPortalTemplateTests(TestCase):
         schedule = page.find('section', **{'aria-labelledby': 'schedule-heading'})[0]
         self.assertEqual(schedule.text.count('Optional appointment'), 1)
         self.assertEqual(schedule.text.count('Optional attendance'), 1)
-        self.assertEqual(schedule.text.count('Completed commitment'), 2)
+        self.assertEqual(schedule.text.count('Completed commitment'), 1)
+        self.assertEqual(schedule.text.count('Completed class'), 2)
+        self.assertTrue(schedule.find('li', **{'class': 'workspace-class-completed'}))
         self.assertIn('Equipment deadline', schedule.text)
         self.assertIn('/calendar/?view=day&date=2030-01-07', [a.attrs['href'] for a in schedule.find('a')])
 

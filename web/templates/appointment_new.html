@@ -35,6 +35,7 @@
                             <button type="button" class="ui-button ui-button--secondary" data-find-invitee>Find student</button>
                             <p class="picker-hint" data-invitee-message role="status">Enter the full ID or email.</p>
                             <div class="picker-options" role="group" aria-label="Selected students" data-invitee-results></div>
+                            <template data-invitee-row><label class="picker-option"><input type="checkbox" name="invitedIds"><strong></strong></label></template>
                         </div>
                     </div>
                 </div>
@@ -50,11 +51,10 @@
 
             <fieldset class="ui-card booking-section" data-guide-step="Office-hour time" data-require-value="start">
                 <legend>Choose an available time</legend>
-                <div class="ui-section-heading"><h2 id="available-times-heading">Available times</h2><button class="ui-button ui-button--secondary" type="button" id="find-times" data-url="{{ url_for('appointments.times') }}">{{ icon('clock', 16) }}Refresh times</button></div>
-                <div class="booking-times-state"><p id="times-message" role="status" aria-live="polite">Available times appear here for your selected professors and date.</p></div>
-                <div id="times-list" class="time-slot-grid" role="group" aria-label="Available appointment times" aria-busy="false"></div>
-                <input id="appointment-start" name="start" type="hidden"><p id="selected-time" class="booking-selected-time" aria-live="polite">No time selected.</p>
-                <details class="manual-time"><summary>Check or propose a specific time</summary><label class="ui-field" for="manual-time">Specific time<input id="manual-time" type="time" aria-describedby="manual-time-help"></label><p class="ui-field-help" id="manual-time-help">Refresh times to see recommendations near this time. If you propose it directly, it must pass the same availability checks.</p></details>
+                {% with slot_url=url_for('appointments.times'), allow_specific_time=true, allow_preferred_time=true %}
+                    {% include 'components/_appointment_slots.html' %}
+                {% endwith %}
+                <input id="appointment-start" name="start" type="hidden">
             </fieldset>
             <section class="ui-card booking-section" data-guide-step="Review and submit">
                 <h2>Review appointment</h2>
@@ -66,7 +66,7 @@
                     <dt>Minutes</dt><dd data-review-field="duration"></dd>
                 </dl>
                 <p>Each professor must approve before the appointment can be confirmed.</p>
-                <div class="booking-submit"><p>{{ icon('info', 17) }}Availability is rechecked when you submit.</p><button class="ui-button ui-button--primary" id="submit-appointment" type="submit" disabled>Submit for professor approval {{ icon('arrow', 17) }}</button></div>
+                <div class="booking-submit"><p>{{ icon('info', 17) }}Availability is rechecked when you submit.</p><button class="ui-button ui-button--primary" id="submit-appointment" data-appointment-submit type="submit" disabled>Submit for professor approval {{ icon('arrow', 17) }}</button></div>
             </section>
             {% include 'components/_workflow_controls.html' %}
             <noscript><p class="ui-alert ui-alert--warning" role="alert">Enable JavaScript to load available times and select participants. Your request has not been submitted.</p></noscript>
@@ -76,9 +76,9 @@
                 <details><summary>How approval works</summary><ol><li><strong>Professors review</strong><span>Each required professor accepts or declines the same proposal.</span></li><li><strong>Availability is rechecked</strong><span>Pending requests do not reserve time.</span></li><li><strong>Your meeting is confirmed</strong><span>After everyone approves and the time remains available, it appears in your calendar.</span></li></ol></details>
                 <p id="booking-rules" class="ui-note">Optional invitees may decline. Their response does not prevent confirmation.</p>
             </div>
-            <p class="booking-timezone">Times shown in {{ zone }}.</p>
         </aside>
     </div>
 </div>
 <script src="{{ url_for('static', filename='appointments.js') }}" defer></script>
+<script src="{{ url_for('static', filename='appointment-slots.js') }}" defer></script>
 {% endblock %}

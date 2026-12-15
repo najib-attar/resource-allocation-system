@@ -17,7 +17,7 @@
 <button class="button-secondary" name="decision" value="decline">Decline offer</button>
 </form>{% endif %}</section>
 {% endif %}
-<p>{{ item.owner|person_name }} &middot; {{ item.start|university_time }} to {{ item.end|university_time }}</p>
+<p>{{ item.owner|person_name }} &middot; {{ item.start|university_range(item.end) }}</p>
 <p role="status">{{ item.explanation }}</p>
 {% if item.position %}<p><strong>{{ item.positionLabel }} position {{ item.position }}</strong> for the same requirements, faculty and interval. Other compatible queues may compete; this is not a reservation guarantee.</p>{% endif %}
 {% if item.kind == 'room' %}<p>{{ item.requirements.count }} attendees &middot; {{ item.requirements.category }} &middot; {{ item.requirements.duration }} minutes &middot; facilities {{ item.requirements.features|join(', ') or 'None' }}</p><p>{{ item.requirements.description }}</p>{% else %}<ul>{% for line in item.requirements %}<li>{{ line.name }} &times; {{ line.quantity }} &middot; {{ line.specifications }}</li>{% endfor %}</ul>{% endif %}

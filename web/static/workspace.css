@@ -98,6 +98,17 @@
 .workspace-student-home .student-dashboard-metrics a:hover { background: #edf5fb; border-color: #8ab2ce; }
 .workspace-status-icon { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 5px; background: #eaf2f8; }
 .workspace-student-home .student-dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+.workspace-student-home .student-dashboard-grid > .panel { padding: 14px 16px; }
+.workspace-student-home .student-dashboard-grid > .workspace-attention-empty { align-self: start; padding-block: 10px; }
+.workspace-attention-empty .student-section-heading { margin: 0; }
+.workspace-attention-empty .service-empty { padding-block: 3px 0; }
+.workspace-student-home .student-agenda > :is(.workspace-class-completed, .workspace-class-upcoming, .workspace-class-in-progress) {
+    border-inline-start: 3px solid #3b739c;
+    padding-inline-start: 8px;
+}
+.workspace-student-home .student-agenda > .workspace-class-completed { border-inline-start-color: #819196; background: #f4f6f7; }
+.workspace-student-home .student-agenda > .workspace-class-upcoming { background: #edf5fb; }
+.workspace-class-state { font-weight: 650; }
 .workspace-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 8px; }
 .workspace-actions-primary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .workspace-meeting-services { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
@@ -158,6 +169,20 @@
 .appointment-lookup { padding: 10px; }
 .appointment-lookup .picker-options:empty, .appointment-pickers .picker-hint:empty { display: none; }
 .appointment-workspace .appointment-choice { font-size: .86rem; }
+.appointment-slots .time-slot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(112px, 100%), 1fr)); gap: 8px; }
+.appointment-slots .appointment-choice { font-size: .86rem; font-variant-numeric: tabular-nums; }
+.appointment-slots [data-slot-message] { margin-block: 6px 10px; }
+.appointment-slots [role="alert"] { color: #8c2e32; }
+.appointment-slots :is([data-slot-selected], .time-slot-grid):empty { display: none; }
+.workspace-appointment-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: start; }
+.workspace-appointment-actions > form { margin: 0; }
+.workspace-reschedule > summary, .workspace-history > summary { cursor: pointer; font-weight: 650; }
+.workspace-reschedule[open] { flex: 1 0 100%; }
+.workspace-reschedule-date { max-width: 15rem; }
+.workspace-history > summary span { margin-inline-start: .35rem; color: var(--workspace-muted); font-size: .83em; }
+.workspace-timeline { list-style: none; padding-inline-start: 10px; }
+.workspace-timeline li { border-inline-start: 2px solid var(--workspace-border); padding: 5px 12px 10px; }
+.workspace-timeline li p { margin-block: 0 3px; }
 .workspace-step-controls { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-block: 10px; }
 .workspace-step-controls [data-guide-next] { margin-inline-start: auto; }
 [data-guide-message]:empty, [data-directory-status]:empty { display: none; }

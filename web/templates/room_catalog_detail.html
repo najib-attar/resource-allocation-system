@@ -20,15 +20,15 @@
   {% endfor %}</ul>
 </section>
 <section id="room-availability" class="panel" aria-label="Dated availability">
-  <h2>Availability · {{ room.calendar.zone }}</h2>
+  <h2>Availability</h2>
   <form method="get"><label>Date <input type="date" name="date" value="{{ room.date.isoformat() }}" required></label><button>Show date</button></form>
   {% if room.calendar.unresolved %}<p role="status">Availability is unknown because academic occupancy is unresolved.</p>{% endif %}
   <h3>Busy intervals</h3>
-  <ul>{% for row in room.calendar.busy %}<li>{{ row.start|university_time }} – {{ row.end|university_time }}</li>
+  <ul>{% for row in room.calendar.busy %}<li>{{ row.start|university_range(row.end) }}</li>
   {% else %}<li>No known occupied intervals.</li>{% endfor %}</ul>
   {% if not room.calendar.unresolved %}
   <h3>Intervals with no recorded conflict</h3>
-  <ul>{% for start, end in room.free %}<li>{{ start|university_time }} – {{ end|university_time }}</li>
+  <ul>{% for start, end in room.free %}<li>{{ start|university_range(end) }}</li>
   {% else %}<li>None for this date.</li>{% endfor %}</ul>
   {% endif %}
 </section>

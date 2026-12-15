@@ -1,7 +1,6 @@
 {% macro week_controls(week, endpoint, params={}) %}
 <section class="panel workspace-week-controls" aria-labelledby="timetable-week">
     <h2 id="timetable-week">{{ week.title }}</h2>
-    <p>{{ week.zone }}</p>
     <nav class="service-actions" aria-label="Week navigation">
         {% if week.previous %}<a class="service-button" rel="prev" href="{{ url_for(endpoint, date=week.previous, **params) }}">Previous week</a>{% endif %}
         <a class="service-button" href="{{ url_for(endpoint, date=week.today, **params) }}">This week</a>

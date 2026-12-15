@@ -75,7 +75,6 @@
         <div class="student-section-heading"><h2 id="schedule-heading">Today's schedule</h2>
           <a class="student-inline-link" href="{{ url_for('calendar.index', view='day', date=home.today.isoformat()) }}">Open calendar</a>
         </div>
-        <p class="student-caption">{{ home.zone }}</p>
         {% for warning in home.warnings %}<p class="student-calendar-warning" role="status">{{ warning }}</p>{% endfor %}
         {{ agenda(home.todayEvents, 'No dated entries today.', home.today) }}
         {% if home.todayCount > home.todayEvents|length %}<p class="student-caption">Showing {{ home.todayEvents|length }} of {{ home.todayCount }} entries.</p>{% endif %}

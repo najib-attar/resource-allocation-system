@@ -18,10 +18,10 @@
 <label class="check-label"><input type="checkbox" name="restricted" value="yes">Restrict to an explicit whitelist</label><label>Allowed university identifiers (comma-separated)<input name="allowedUsers" placeholder="No whitelist entries"></label><button>Save room policy</button></form>
 {% for row in directory.policies %}<p>Room {{ row.room }} / faculty {{ row.faculty }}: {{ 'Enabled' if row.enabled else 'Disabled' }}, independent activities {{ row.categories|join(', ') or 'none' }}, {{ 'restricted' if row.restricted else 'unrestricted' }}, physical meetings {{ 'allowed' if row.physical else ('denied' if row.physical is sameas false else 'use legacy policy') }}</p>{% endfor %}</section>
 {% endif %}
-<section class="panel" id="room-closures"><h2>Dated room closures</h2><p>{{ zone }}. Only authorized rooms are listed. Closures cannot overwrite confirmed bookings or applicable academic allocations. No booking is silently cancelled.</p>
+<section class="panel" id="room-closures"><h2>Dated room closures</h2><p>Only authorized rooms are listed. Closures cannot overwrite confirmed bookings or applicable academic allocations. No booking is silently cancelled.</p>
 <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="close">
 <label>Room<select name="roomId" required>{% for row in directory.rooms %}<option value="{{ row.id }}">{{ row.name }}</option>{% endfor %}</select></label>
 <div class="appointment-grid"><label>From<input name="start" type="datetime-local" required></label><label>Until<input name="end" type="datetime-local" required></label></div>
 <label>Reason<input name="reason" maxlength="2000"></label><button>Add closure</button></form>
-{% for row in directory.closures %}<p>Room {{ row.room }}: {{ row.start|university_time }} &ndash; {{ row.end|university_time }}. {{ row.reason }}</p><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="reopen"><input type="hidden" name="closureId" value="{{ row.id }}"><button>Remove closure</button></form>{% endfor %}</section>
+{% for row in directory.closures %}<p>Room {{ row.room }}: {{ row.start|university_range(row.end) }}. {{ row.reason }}</p><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="reopen"><input type="hidden" name="closureId" value="{{ row.id }}"><button>Remove closure</button></form>{% endfor %}</section>
 {% endblock %}

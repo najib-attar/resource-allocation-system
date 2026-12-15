@@ -7,7 +7,7 @@
 {% block service_intro %}Your authorized activities, room bookings, appointments and equipment reminders.{% endblock %}
 {% block service_actions %}<a class="service-button" href="{{ url_for('research_assistant.availability') if research_assistant_shell else url_for('professor.availability') if professor_shell else url_for('appointments.calendar') }}">{{ 'My Availability' if professor_shell or research_assistant_shell else 'My schedule and blocks' }}</a><a class="service-button" href="{{ url_for('courses.catalog') }}">Course catalogue</a>{% endblock %}
 {% block service_content %}
-<section class="calendar-intro"><div><h2>{{ calendar.title }}</h2><p>University time · <strong>{{ calendar.zone }}</strong></p></div>
+<section class="calendar-intro"><div><h2>{{ calendar.title }}</h2></div>
 <div class="calendar-actions">{% if calendar.administrator %}<a href="{{ url_for('calendar.publications') }}">Publish academic schedules</a>{% endif %}</div></section>
 <section class="panel calendar-controls" aria-label="Calendar controls">
 <nav class="calendar-toolbar" aria-label="Calendar navigation"><div>{% if calendar.previous %}<a class="button-secondary" rel="prev" href="{{ calendar_link(day=calendar.previous) }}">Previous</a>{% endif %}<a class="button-secondary" href="{{ calendar_link(day=calendar.today) }}">Today</a>{% if calendar.next %}<a class="button-secondary" rel="next" href="{{ calendar_link(day=calendar.next) }}">Next</a>{% endif %}</div>

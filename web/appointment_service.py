@@ -97,7 +97,8 @@ class AppointmentService:
                 if ancestor is None:
                     raise AppointmentError("Every selected professor must belong to the selected faculty.")
 
-    def evaluate(self, organizer, professors, invitees, duration, start, end, proposed=None, preferred=None, exclude=None, faculty=None, limit=None):
+    def evaluate(self, organizer, professors, invitees, duration, start, end, proposed=None, preferred=None, exclude=None,
+                 faculty=None, limit=None, exhaustive=False):
         with self.database.transaction(read_only=True) as session:
             self.validate_participants(session, organizer, professors, invitees, faculty)
             snapshot, revision = calendar_snapshot(session, organizer, professors, invitees, duration, start, end,
@@ -107,7 +108,25 @@ class AppointmentService:
                     raise AppointmentError("Recommendation count must be between 1 and 100.")
                 snapshot["limit"] = limit
         result, _ = self.gateway.execute_appointment(snapshot)
+        if exhaustive and len(result["recommendations"]) == 100:
+            result["recommendations"] = self._all_recommendations(snapshot)
         return result, revision
+
+    def _all_recommendations(self, snapshot):
+        # Keep the original office-hour anchors and occupancy. Overlap the
+        # horizons by the duration so starts near the boundary remain eligible.
+        first, last = snapshot["horizon"]["start"], snapshot["horizon"]["end"]
+        middle = ((first + last) // 120) * 60
+        overlap = (snapshot["durationMinutes"] - 1) * 60
+        options = []
+        for start, end in ((first, min(last, middle + overlap)), (middle, last)):
+            portion = dict(snapshot, horizon={"start": start, "end": end})
+            result, _ = self.gateway.execute_appointment(portion)
+            rows = result["recommendations"]
+            if len(rows) == 100:
+                rows = self._all_recommendations(portion)
+            options.extend(row for row in rows if start == middle or row["start"] < middle)
+        return sorted(options, key=lambda row: (-len(row["availableInvitees"]), row["preferenceDistanceSeconds"], row["start"]))
 
     def _feasible(self, result):
         if not result["feasible"]:
