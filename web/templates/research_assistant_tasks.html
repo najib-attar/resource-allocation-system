@@ -1,14 +1,17 @@
 {% extends 'service_base.html' %}
 {% from 'components/ui.html' import icon %}
-{% block title %}My research tasks | Campus Space{% endblock %}
-{% block page_heading %}My research tasks{% endblock %}
+{% from 'components/services.html' import status %}
+{% from 'components/_assigned_task_progress.html' import progress %}
+{% block title %}Research Tasks | Campus Space{% endblock %}
+{% block page_heading %}Research Tasks{% endblock %}
 {% block service_eyebrow %}Research tasks{% endblock %}
-{% block service_intro %}Manage your private research tasks. Due dates stay on this list.{% endblock %}
-{% block service_actions %}<a class="service-button" href="{{ url_for('research_assistant.delegated_tasks') }}">Delegated tasks</a>{% endblock %}
+{% block service_intro %}Manage private research plans and tasks assigned by your professors. Task deadlines appear here and on Home.{% endblock %}
 {% macro list_context(board) -%}
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<input type="hidden" name="state" value="{{ board.state }}">
+<input type="hidden" name="source" value="{{ board.source }}">
+<input type="hidden" name="status" value="{{ board.status }}">
 <input type="hidden" name="page" value="{{ board.page }}">
+{% if board.task %}<input type="hidden" name="task" value="{{ board.task }}">{% endif %}
 {%- endmacro %}
 {% macro fields(values) -%}
 <div class="appointment-grid">
@@ -22,9 +25,10 @@
 {%- endmacro %}
 {% block service_content %}
 {% if message %}<p class="service-notice" role="alert">{{ message }}</p>{% endif %}
-<div class="service-split">
+<div{% if board.source != 'assigned' and not board.task %} class="service-split"{% endif %}>
+    {% if board.source != 'assigned' and not board.task %}
     <section class="panel" aria-labelledby="add-task">
-        <h2 id="add-task">Add a task</h2>
+        <h2 id="add-task">Add a private task</h2>
         <form method="post" action="{{ url_for('research_assistant.create') }}">
             {{ list_context(board) }}
             <input type="hidden" name="submission_key" value="{{ submission_key }}">
@@ -32,31 +36,48 @@
             <button class="button-primary" type="submit">{{ icon('plus', 16) }} Add task</button>
         </form>
     </section>
+    {% endif %}
     <section class="panel" aria-labelledby="research-task-list">
         <h2 id="research-task-list">Tasks</h2>
-        <nav class="service-tabs" aria-label="Filter research tasks">
-            {% for value, label in [('open', 'Open'), ('completed', 'Completed'), ('all', 'All tasks')] %}
-            <a href="{{ url_for('research_assistant.tasks', state=value) }}"{% if board.state == value %} aria-current="page"{% endif %}>{{ label }}</a>
-            {% endfor %}
+        {% if board.task %}<a class="service-button" href="{{ url_for('research_assistant.tasks', source='personal') }}">All private tasks</a>
+        {% else %}
+        <nav class="service-tabs" aria-label="Task source">
+          {% for value, label in [('all', 'All'), ('personal', 'Personal'), ('assigned', 'Assigned')] %}
+          <a href="{{ url_for('research_assistant.tasks', source=value, status=board.status) }}"{% if board.source == value %} aria-current="page"{% endif %}>{{ label }}</a>
+          {% endfor %}
         </nav>
+        <form method="get" action="{{ url_for('research_assistant.tasks') }}" class="appointment-grid">
+          <input name="source" type="hidden" value="{{ board.source }}">
+          <label>Status<select name="status">
+            <option value="">All statuses</option>
+            <option value="active"{% if board.status == 'active' %} selected{% endif %}>Active tasks</option>
+            {% for value in board.statuses %}
+            <option value="{{ value }}"{% if board.status == value %} selected{% endif %}>{{ value }}</option>
+            {% endfor %}
+          </select></label>
+          <div class="service-actions"><button class="button-secondary" type="submit">Apply filter</button></div>
+        </form>
+        {% endif %}
         {% for task in board['items'] %}
         {% set editing = edit_task_id|default(none) and task.id|string == edit_task_id|string %}
         <article class="research-task">
-            <h3 class="research-task-title">{{ task.title }}</h3>
+            <h3 class="research-task-title">{% if task.source == 'assigned' %}<a href="{{ url_for('research_assistant.delegated_task', task_id=task.id) }}">{{ task.title }}</a>{% else %}{{ task.title }}{% endif %}</h3>
+            <p>{{ 'Private task' if task.source == 'personal' else 'Assigned by ' ~ (task.assigner|person_name) }}</p>
             <div class="service-actions">
-                {% if task.completed %}
-                <span class="service-status service-status-success">Completed</span>
-                {% elif task.due and task.due|string < today|string %}
+                {{ status(task.status) }}
+                {% if task.status in ['Open', 'Pending', 'In Progress'] and task.due and task.due < today %}
                 <span class="service-status service-status-warning">Overdue</span>
-                {% else %}
-                <span class="service-status service-status-info">Open</span>
                 {% endif %}
                 {% if task.due %}<span>Due <time datetime="{{ task.due }}">{{ task.due }}</time></span>{% else %}<span>No due date</span>{% endif %}
             </div>
+            {% if task.source == 'assigned' %}
+            {{ progress(task, url_for('research_assistant.delegated_task', task_id=task.id)) }}
+            {% else %}
+            {% set completed = task.status == 'Completed' %}
             <form method="post" action="{{ url_for('research_assistant.set_state', task_id=task.id) }}">
                 {{ list_context(board) }}
                 <input type="hidden" name="revision" value="{{ task.revision }}">
-                <button type="submit" name="target" value="{{ 'reopen' if task.completed else 'complete' }}">{{ 'Reopen task' if task.completed else 'Complete task' }}</button>
+                <button type="submit" name="target" value="{{ 'reopen' if completed else 'complete' }}">{{ 'Reopen task' if completed else 'Complete task' }}</button>
             </form>
             <details{% if editing %} open{% endif %}>
                 <summary>Edit task</summary>
@@ -67,14 +88,15 @@
                     <button type="submit">Save changes</button>
                 </form>
             </details>
+            {% endif %}
         </article>
         {% else %}
-        <p class="service-empty">{{ 'No open tasks.' if board.state == 'open' else 'No completed tasks.' if board.state == 'completed' else 'No tasks yet.' }}</p>
+        <p class="service-empty">No tasks match these filters.</p>
         {% endfor %}
         {% if board.page > 1 or board.has_next %}
         <nav class="service-actions research-task-pages" aria-label="Research task pages">
-            {% if board.page > 1 %}<a class="button-secondary" href="{{ url_for('research_assistant.tasks', state=board.state, page=board.page - 1) }}">Previous page</a>{% endif %}
-            {% if board.has_next %}<a class="button-secondary" href="{{ url_for('research_assistant.tasks', state=board.state, page=board.page + 1) }}">Next page</a>{% endif %}
+            {% if board.page > 1 %}<a class="button-secondary" href="{{ url_for('research_assistant.tasks', source=board.source, status=board.status, page=board.page - 1) }}">Previous page</a>{% endif %}
+            {% if board.has_next %}<a class="button-secondary" href="{{ url_for('research_assistant.tasks', source=board.source, status=board.status, page=board.page + 1) }}">Next page</a>{% endif %}
         </nav>
         {% endif %}
     </section>

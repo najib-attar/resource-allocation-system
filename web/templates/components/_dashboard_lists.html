@@ -1,0 +1,20 @@
+{% macro agenda(events, empty, context_date=none) %}
+<ol class="student-agenda">
+  {% for event in events %}
+  <li>
+    <p class="student-agenda-time">
+      <time datetime="{{ event.start.isoformat() }}">{{ event.start.strftime('%H:%M' if event.start.date() == context_date else '%d %b %H:%M') }}</time>
+      {% if event.end %}– <time datetime="{{ event.end.isoformat() }}">{{ event.end.strftime('%H:%M' if event.end.date() == event.start.date() else '%d %b %H:%M') }}</time>{% endif %}
+    </p>
+    <div><a href="{{ event.url }}">{{ event.title }}</a>
+      <p>{{ event.label }}{% if event.location %} · {{ event.location }}{% endif %}</p>
+    </div>
+  </li>
+  {% else %}<li class="student-calendar-empty">{{ empty }}</li>{% endfor %}
+</ol>
+{% endmacro %}
+{% macro updates(items, empty) %}
+  {% for item in items %}
+    <article class="student-week-event"><a href="{{ item.url }}" data-notification-id="{{ item.id }}">{{ item.subject }}</a><span>{{ 'Unread' if not item.read_at else 'Read' }}</span><p>{{ item.message }}</p></article>
+  {% else %}<p class="service-empty">{{ empty }}</p>{% endfor %}
+{% endmacro %}

@@ -172,7 +172,8 @@ def create_preferences_blueprint(fixture):
         zone = university_zone()
         section = request.args.get("section")
         if section in ("general", "preferences"):
-            if g.principal.role != "Instructor":
+            if g.principal.role != "Instructor" and not (
+                    g.principal.research_assistant and not g.principal.administrator):
                 abort(403)
         else:
             section = None

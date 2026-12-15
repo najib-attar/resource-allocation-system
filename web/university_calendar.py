@@ -76,6 +76,11 @@ def _identity(session, actor):
     return row[1].administrator or row[2].name == 'Administrator'
 
 
+def personal_academic_requests(actor):
+    return or_(ResourceRequest.requester_id == actor, ResourceRequest.id.in_(
+        select(RequestParticipant.request_id).where(RequestParticipant.user_id == actor)))
+
+
 class UniversityCalendarService:
     EVENT_LIMIT = 5000
 
@@ -241,8 +246,7 @@ class UniversityCalendarService:
                 a, b, 'Confirmed', f'/courses/{course.id}', busy=not published, location=location,
                 note=f'Published teaching · CRN {section.crn}')
         run_id = state_row(session).active_run_id
-        scope = ResourceRequest.calendar_public.is_(True) if published else or_(ResourceRequest.requester_id == actor,
-            ResourceRequest.id.in_(select(RequestParticipant.request_id).where(RequestParticipant.user_id == actor)))
+        scope = ResourceRequest.calendar_public.is_(True) if published else personal_academic_requests(actor)
         rows = list(session.execute(select(Allocation, ResourceRequest, Resource).join(ResourceRequest,
             ResourceRequest.id == Allocation.request_id).join(Resource, Resource.id == Allocation.resource_id)
             .where(Allocation.run_id == run_id, scope))) if run_id is not None else []

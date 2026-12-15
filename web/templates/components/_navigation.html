@@ -3,7 +3,7 @@
 {% set other = ['appointments.calendar', 'appointments.availability', 'appointments.bindings', 'rooms.configuration', 'equipment.custodians', 'calendar.publications', 'waiting.configuration'] %}
 {% set availability = availability_section|default(none) %}
 {% set meetings = endpoint == 'group_meetings.index' and not availability and request.blueprint in ['appointments', 'group_meetings', 'group_meeting_preferences', 'group_meeting_reschedule'] %}
-{% set active = request.endpoint == endpoint or (endpoint == 'professor.availability' and availability) or ((meetings or (group and request.endpoint and request.endpoint.startswith(group))) and request.endpoint not in other) %}
+{% set active = request.endpoint == endpoint or (endpoint in ['professor.availability', 'research_assistant.availability'] and availability) or ((meetings or (group and request.endpoint and request.endpoint.startswith(group))) and request.endpoint not in other) %}
 <a class="app-nav-link" href="{{ url_for(endpoint) }}"{% if active %} aria-current="page"{% endif %}>{{ icon(symbol, 19) }}<span>{{ label }}</span>{% if active %}<span class="nav-active-dot" aria-hidden="true"></span>{% endif %}</a>
 {%- endmacro %}
 {% if g.principal %}
@@ -46,9 +46,11 @@
     {% elif research_assistant_shell %}
     <p class="app-nav-label">Your workspace</p>
     {{ nav_link('research_assistant.home', 'Home', 'home') }}
-    {% if unified_meetings_enabled %}{{ nav_link('group_meetings.index', 'Meetings', 'meeting') }}{% endif %}
-    {{ nav_link('research_assistant.tasks', 'My tasks', 'book') }}
-    {{ nav_link('research_assistant.delegated_tasks', 'Delegated tasks', 'book', 'research_assistant.delegated_task') }}
+    {{ nav_link('research_assistant.tasks', 'Research Tasks', 'book', 'research_assistant.delegated_task') }}
+    {% if group_meetings_enabled %}{{ nav_link('group_meetings.index', 'Meetings', 'meeting') }}
+    {% else %}{{ nav_link('appointments.index', 'Meetings', 'meeting', 'appointments.') }}{% endif %}
+    {{ nav_link('research_assistant.availability', 'Availability', 'clock') }}
+    {{ nav_link('research_assistant.activity', 'My Activity', 'book') }}
     {{ nav_link('calendar.index', 'Calendar', 'calendar', 'calendar.') }}
     {{ nav_link('notifications.index', 'Inbox', 'meeting', 'notifications.') }}
     {% else %}

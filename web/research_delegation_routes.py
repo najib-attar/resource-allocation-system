@@ -28,6 +28,9 @@ def register_delegation_routes(blueprint, database_provider, side):
 
     @blueprint.get("/delegated-tasks")
     def delegated_tasks():
+        if side == "assistant":
+            return redirect(url_for("research_assistant.tasks", source="assigned",
+                                    status=request.args.get("status", ""), page=request.args.get("page", "1")))
         assistant = form_number(request.args, "assistant") if request.args.get("assistant") else None
         board = service().list_for(g.principal.user_id, side, status=request.args.get("status", ""),
             assistant=assistant, page=form_number(request.args, "page", 1))

@@ -333,11 +333,16 @@ PostgreSQL compatibility, production WSGI/HTTPS and secrets management.
 
 ## Research Assistant workspace
 
-A freshly seeded fictional profile prints an `assistant1` sign-in. Sign in
-and open **My research tasks**. Add a task, optionally set a due date, then
-edit, complete, or reopen it. **Completed** shows finished tasks. Task dates
-stay on the planner. The workspace links to your existing Calendar, schedule
-and Inbox.
+A freshly seeded fictional profile prints an `assistant1` sign-in. Open
+**Research Tasks** and use **All**, **Personal** or **Assigned** to select
+a source, then filter by status. You can add, edit, complete and reopen your
+private tasks. Professor-assigned tasks use **Mark In Progress** and **Mark
+Completed** and retain their revision history. Deadlines also appear on Home.
+
+Use **Availability** to review commitments by week and manage Personal Blocks.
+General Availability and Scheduling Preferences are available when CDMCS is
+enabled. Home summarizes actions, upcoming commitments and Inbox updates.
+Open **My Activity** to browse your task, meeting, academic and resource history.
 
 A profile already seeded by an older version keeps its accounts. For an
 existing university identity with the primary `TeachingAssistant` role and the

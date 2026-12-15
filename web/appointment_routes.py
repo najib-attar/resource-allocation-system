@@ -269,7 +269,7 @@ def create_appointment_blueprint(database_provider, gateway_provider):
     def calendar():
         actor = g.principal.user_id
         personal_tab = request.args.get("section") == "blocks"
-        if personal_tab:
+        if personal_tab and not (g.principal.research_assistant and not g.principal.administrator):
             professor()
         error = None
         if request.method == "POST":

@@ -1,10 +1,11 @@
 {% extends 'service_base.html' %}
 {% from 'components/services.html' import status %}
 {% from 'components/_delegated_task_fields.html' import fields %}
+{% from 'components/_assigned_task_progress.html' import progress %}
 {% block title %}Delegated task | Campus Space{% endblock %}
 {% block page_heading %}Delegated task{% endblock %}
 {% block service_eyebrow %}Research delegation{% endblock %}
-{% block service_actions %}<a class="service-button" href="{{ url_for(list_endpoint) }}">{{ 'Research Tasks' if side == 'professor' else 'Delegated tasks' }}</a>{% endblock %}
+{% block service_actions %}<a class="service-button" href="{{ url_for(list_endpoint) }}">Research Tasks</a>{% endblock %}
 {% macro revision_key() %}
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="revision" value="{{ task.revision }}">
@@ -16,14 +17,7 @@
   <p>{{ 'Assigned to' if side == 'professor' else 'Assigned by' }} <strong>{{ other_name|person_name }}</strong></p>
   <p>Deadline · {{ task.due_date or 'None' }}</p>
   {% if task.description %}<p class="delegated-description">{{ task.description }}</p>{% endif %}
-  {% if task.status in ['Pending', 'In Progress'] %}
-    {% if side == 'assistant' %}
-    <form method="post">{{ revision_key() }}
-      {% if task.status == 'Pending' %}<button class="button-primary" name="action" value="start">Mark In Progress</button>
-      {% else %}<button class="button-primary" name="action" value="complete">Mark Completed</button>{% endif %}
-    </form>
-    {% endif %}
-  {% endif %}
+  {% if side == 'assistant' %}{{ progress(task, url_for('research_assistant.delegated_task', task_id=task.id)) }}{% endif %}
 </section>
 {% if side == 'professor' and task.status in ['Pending', 'In Progress'] %}
 <section class="panel">

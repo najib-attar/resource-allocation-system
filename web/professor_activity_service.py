@@ -84,7 +84,7 @@ class ProfessorActivityService:
         pilot = bool(session.info.get('group_meeting_pilot'))
         sources = [
             _appointments(actor, now).add_columns(Appointment.revision.label('revision')),
-            _rooms(actor, now, pilot, professor=True).add_columns(StudentRoomRequest.revision.label('revision')),
+            _rooms(actor, now, pilot, include_invitation_actions=True).add_columns(StudentRoomRequest.revision.label('revision')),
             _equipment(actor, now).add_columns(cast(literal(None), Integer).label('revision')),
             _waiting(actor, now, state_row(session).waiting_notice_minutes or 0)
                 .add_columns(cast(literal(None), Integer).label('revision')),

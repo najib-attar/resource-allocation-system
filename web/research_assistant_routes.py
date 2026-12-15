@@ -3,9 +3,12 @@
 from datetime import datetime
 from uuid import uuid4
 
-from flask import Blueprint, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, g, redirect, render_template, request, url_for
 
-from .calendar_service import university_zone
+from .calendar_service import CalendarError, university_zone
+from .notification_routes import add_notification_urls
+from .professor_availability import read_availability
+from .research_assistant_portal import ResearchAssistantPortal, board_selection
 from .research_assistant_service import ResearchAssistantService, ResearchTaskError, task_selection
 from .research_delegation_routes import register_delegation_routes
 
@@ -17,12 +20,18 @@ def create_research_assistant_blueprint(database_provider):
     def service():
         return ResearchAssistantService(database_provider())
 
+    def portal():
+        return ResearchAssistantPortal(database_provider())
+
     def selection(values):
         try:
             page = int(values.get("page", "1"))
         except ValueError as error:
             raise ResearchTaskError("Choose a valid task page.") from error
-        return task_selection(values.get("state", "open"), page)
+        state, page = task_selection(values.get("state", "all"), page)
+        return board_selection(values.get("source", "all"),
+            values.get("status", {"open": "active", "completed": "Completed", "all": ""}[state]),
+            page, values.get("task"))
 
     def revision():
         try:
@@ -30,8 +39,8 @@ def create_research_assistant_blueprint(database_provider):
         except ValueError as error:
             raise ResearchTaskError("Open the planner and try again with a current task revision.") from error
 
-    def render_board(state, page, **context):
-        board = service().tasks(g.principal.user_id, state=state, page=page)
+    def render_board(view, **context):
+        board = portal().board(g.principal.user_id, **view)
         return render_template("research_assistant_tasks.html", board=board,
             today=datetime.now(university_zone()).date(), submission_key=uuid4(), **context)
 
@@ -44,53 +53,83 @@ def create_research_assistant_blueprint(database_provider):
         return response
 
     @blueprint.errorhandler(ResearchTaskError)
+    @blueprint.errorhandler(CalendarError)
     @blueprint.errorhandler(PermissionError)
     def failed(error):
-        status = error.status if isinstance(error, ResearchTaskError) else 403
+        status = error.status if isinstance(error, ResearchTaskError) else 403 if isinstance(error, PermissionError) else 400
         delegated = request.endpoint in ("research_assistant.delegated_tasks", "research_assistant.delegated_task")
         return render_template("workspace_error.html", message=str(error), status=status,
-            recovery=("research_assistant.delegated_tasks", "Delegated tasks") if delegated
+            recovery=("research_assistant.tasks", "Research Tasks") if delegated
                      else ("research_assistant.home", "Research Assistant Home")), status
 
     @blueprint.get("/")
     def home():
-        return render_template("research_assistant_home.html", home=service().home(g.principal.user_id))
+        dashboard = portal().home(g.principal.user_id)
+        add_notification_urls(dashboard["inbox"])
+        return render_template("research_assistant_home.html", home=dashboard)
+
+    @blueprint.get("/activity")
+    def activity():
+        try:
+            page = int(request.args.get("page", "1"))
+        except ValueError as error:
+            raise CalendarError("Choose a valid activity page.") from error
+        view = portal().activity(g.principal.user_id, request.args.get("kind", ""), request.args.get("status", ""), page)
+        return render_template("research_assistant_activity.html", view=view, activity_endpoint="research_assistant.activity")
+
+    @blueprint.get("/availability")
+    def availability():
+        section = request.args.get("section", "overview")
+        enabled = current_app.jinja_env.globals.get("group_meetings_enabled", False)
+        if section == "blocks":
+            return redirect(url_for("appointments.calendar", section="blocks"))
+        if section in ("general", "preferences"):
+            if enabled:
+                return redirect(url_for("group_meeting_preferences.index", section=section))
+            return render_template("professor_availability.html", availability_section=section)
+        if section != "overview":
+            abort(404)
+        with database_provider().transaction(read_only=True) as session:
+            ResearchAssistantService._require(session, g.principal.user_id)
+            overview = read_availability(session, g.principal.user_id, request.args.get("week"),
+                                         meeting_settings=enabled, office_hours=False)
+        return render_template("professor_availability.html", availability_section=section, overview=overview)
 
     @blueprint.get("/tasks")
     def tasks():
-        return render_board(*selection(request.args))
+        return render_board(selection(request.args))
 
     @blueprint.post("/tasks")
     def create():
-        state, page = selection(request.form)
+        view = selection(request.form)
         values = form_values()
         try:
             service().create(g.principal.user_id, request.form.get("submission_key", ""), **values)
         except ResearchTaskError as error:
-            return render_board(state, page, message=str(error), form_values=values), error.status
+            return render_board(view, message=str(error), form_values=values), error.status
         return redirect(url_for("research_assistant.tasks"), code=303)
 
     @blueprint.post("/tasks/<uuid:task_id>/edit")
     def edit(task_id):
-        state, page = selection(request.form)
+        view = selection(request.form)
         values = form_values()
         try:
             service().edit(g.principal.user_id, task_id, revision(), **values)
         except ResearchTaskError as error:
             if error.status == 404:
                 raise
-            return render_board(state, page, message=str(error), edit_task_id=task_id, edit_values=values), error.status
-        return redirect(url_for("research_assistant.tasks", state=state, page=page), code=303)
+            return render_board(view, message=str(error), edit_task_id=task_id, edit_values=values), error.status
+        return redirect(url_for("research_assistant.tasks", **view), code=303)
 
     @blueprint.post("/tasks/<uuid:task_id>/state")
     def set_state(task_id):
-        state, page = selection(request.form)
+        view = selection(request.form)
         try:
             service().set_state(g.principal.user_id, task_id, revision(), request.form.get("target"))
         except ResearchTaskError as error:
             if error.status == 404:
                 raise
-            return render_board(state, page, message=str(error)), error.status
-        return redirect(url_for("research_assistant.tasks", state=state, page=page), code=303)
+            return render_board(view, message=str(error)), error.status
+        return redirect(url_for("research_assistant.tasks", **view), code=303)
 
     return blueprint

@@ -7,8 +7,6 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from .account_service import is_research_assistant
-from .notification_service import _visible
-from .personal_schedule_service import read_schedule, select_calendar
 from .persistence.models import LoginAccount, ResearchTask, Role, User
 
 
@@ -96,17 +94,6 @@ class ResearchAssistantService:
             raise ResearchTaskError("Open the planner and try again with a current task revision.")
         if task.revision != revision:
             raise ResearchTaskConflict("This task changed. Review its current version before saving.")
-
-    def home(self, actor):
-        with self.database.transaction(read_only=True) as session:
-            assistant = self._require(session, actor)
-            open_tasks = self._ordered(actor).where(ResearchTask.completed_at.is_(None))
-            count = session.scalar(select(func.count()).select_from(open_tasks.order_by(None).subquery()))
-            preview = [_serialize(task) for task in session.scalars(open_tasks.limit(4))]
-            inbox = _visible(actor)
-            unread = session.scalar(select(func.count()).select_from(inbox).where(inbox.c.read_at.is_(None)))
-            return dict(name=assistant.name, tasks=preview, open_count=count, unread_count=unread,
-                        schedule=read_schedule(session, actor, select_calendar()))
 
     def tasks(self, actor, *, state="open", page=1):
         state, page = task_selection(state, page)

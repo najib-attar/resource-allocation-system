@@ -1,0 +1,10 @@
+{% macro progress(task, endpoint) %}
+{% if task.status in ['Pending', 'In Progress'] %}
+<form method="post" action="{{ endpoint }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="revision" value="{{ task.revision }}">
+  {% if task.status == 'Pending' %}<button class="button-primary" name="action" value="start">Mark In Progress</button>
+  {% else %}<button class="button-primary" name="action" value="complete">Mark Completed</button>{% endif %}
+</form>
+{% endif %}
+{% endmacro %}

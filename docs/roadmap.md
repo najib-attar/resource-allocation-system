@@ -7,6 +7,7 @@
 | Professor B2.1 (R10) | Architecture accepted. Published academic cancellation and replacement are deferred to the Administration Portal effective-publication package. |
 | Professor B3 (R12) | Authorized research assistant task delegation. Implemented. |
 | Professor B4 (R13) | Professor dashboard and unified My Activity. Implemented. |
+| Research Assistant C1 (R14–R16) | Unified Research Tasks, Availability, Home and My Activity. Implemented and pending independent review. |
 
 The Administration Portal package must implement owner proposals, authorized review, atomic cancellation and successful replacement, preservation of incumbent and unrelated reservations, and private decision and effective-publication notices. This requires the [effective publication architecture](professor-services/published-allocation-architecture-decision.md) and its coordinated occupancy cutover.
 

@@ -1,9 +1,9 @@
 <nav class="availability-tabs" aria-label="My Availability">
-  {% set sections = [
-    ('overview', 'Overview', url_for('professor.availability')),
-    ('office', 'Office Hours', url_for('appointments.availability')),
-    ('general', 'General Availability', url_for('professor.availability', section='general')),
-    ('preferences', 'Scheduling Preferences', url_for('professor.availability', section='preferences')),
+  {% set endpoint = 'research_assistant.availability' if research_assistant_shell else 'professor.availability' %}
+  {% set office = [] if research_assistant_shell else [('office', 'Office Hours', url_for('appointments.availability'))] %}
+  {% set sections = [('overview', 'Overview', url_for(endpoint))] + office + [
+    ('general', 'General Availability', url_for(endpoint, section='general')),
+    ('preferences', 'Scheduling Preferences', url_for(endpoint, section='preferences')),
     ('blocks', 'Personal Blocks', url_for('appointments.calendar', section='blocks'))
   ] %}
   {% for key, label, href in sections %}

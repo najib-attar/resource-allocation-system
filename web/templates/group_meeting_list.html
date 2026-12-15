@@ -5,11 +5,11 @@
 {% block service_intro %}Review your upcoming meetings and decisions.{% endblock %}
 {% block service_actions %}
 <a class="button-primary" href="{{ url_for('group_meetings.new') }}">Find meeting times</a>
-<a class="button-secondary" href="{{ url_for('professor.availability', section='preferences') if professor_shell else url_for('group_meeting_preferences.index') }}">Availability and preferences</a>
+<a class="button-secondary" href="{{ url_for('research_assistant.availability') if research_assistant_shell else url_for('professor.availability', section='preferences') if professor_shell else url_for('group_meeting_preferences.index') }}">Availability and preferences</a>
 {% endblock %}
 {% block service_content %}
 {% if not campus_shell %}<div class="service-actions">{{ self.service_actions() }}</div>{% endif %}
-{% if unified_meetings_enabled %}
+{% if unified_meetings_enabled or research_assistant_shell %}
 <section class="panel" aria-labelledby="academic-appointments">
     <h2 id="academic-appointments">Student–professor appointments</h2>
     <p>Use published professor office hours for academic advising, course consultation or thesis supervision.</p>

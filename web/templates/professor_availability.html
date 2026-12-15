@@ -6,14 +6,15 @@
 {% block service_actions %}<a class="service-button" href="{{ url_for('calendar.index') }}">University Calendar</a>{% endblock %}
 {% block service_content %}
 {% if availability_section == 'overview' %}
+  {% set endpoint = 'research_assistant.availability' if research_assistant_shell else 'professor.availability' %}
   {% set week = overview.selection %}
   <section class="panel" aria-labelledby="availability-week">
     <h2 id="availability-week">{{ week.weekStart.strftime('%d %b %Y') }} – {{ week.weekEnd.strftime('%d %b %Y') }}</h2>
     <p>All times use {{ week.zone }}. An empty day provides no confirmation of free time.</p>
     <nav class="service-actions" aria-label="Choose a week">
-      {% if overview.previous %}<a class="service-button" href="{{ url_for('professor.availability', week=overview.previous) }}">Previous week</a>{% endif %}
-      <a class="service-button" href="{{ url_for('professor.availability') }}">This week</a>
-      {% if overview.following %}<a class="service-button" href="{{ url_for('professor.availability', week=overview.following) }}">Next week</a>{% endif %}
+      {% if overview.previous %}<a class="service-button" href="{{ url_for(endpoint, week=overview.previous) }}">Previous week</a>{% endif %}
+      <a class="service-button" href="{{ url_for(endpoint) }}">This week</a>
+      {% if overview.following %}<a class="service-button" href="{{ url_for(endpoint, week=overview.following) }}">Next week</a>{% endif %}
     </nav>
     {% if overview.unresolved %}<p class="service-notice" role="status">Some academic commitments have unresolved dates and cannot be placed in this week.</p>{% endif %}
     {% if not overview.meeting_settings %}<p>CDMCS meeting settings are unavailable in this workspace.</p>

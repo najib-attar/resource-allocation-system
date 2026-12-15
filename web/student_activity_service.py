@@ -101,7 +101,7 @@ def _dates(parent, kind, now):
         ).where(series == parent.id, ReservationOccurrence.end_at > now)
 
 
-def _rooms(actor, now, pilot, *, professor=False):
+def _rooms(actor, now, pilot, *, include_invitation_actions=False):
     room = StudentRoomRequest
     open_dates = _dates(room, 'room', now)
     upcoming_dates = open_dates.where(ReservationOccurrence.status == 'Reserved')
@@ -115,7 +115,7 @@ def _rooms(actor, now, pilot, *, professor=False):
         commitment.meeting_id == member.meeting_id, commitment.user_id == member.user_id)).where(
         GroupMeeting.room_request_id == room.id, GroupMeeting.status == 'Confirmed', member.side != 'optional',
         commitment.start_at == room.start_at, commitment.end_at == room.end_at).exists() if pilot else false()
-    if pilot and professor:
+    if pilot and include_invitation_actions:
         duplicate_invitation = select(GroupMeeting.id).join(member, and_(member.meeting_id == GroupMeeting.id,
             member.user_id == actor, member.revision == GroupMeeting.revision)).where(
             GroupMeeting.room_request_id == room.id, GroupMeeting.status == 'Confirmed',
@@ -129,11 +129,11 @@ def _rooms(actor, now, pilot, *, professor=False):
     invitation = ((and_(RoomInvitation.status == 'Invited',
         room.status.in_(('Pending Faculty Approval', 'Confirmed')),
         or_(upcoming_dates.exists(), awaiting_dates.exists(), and_(~series, room.end_at > now))),
-        'Respond to room invitation'),) if professor else ()
+        'Respond to room invitation'),) if include_invitation_actions else ()
     action = case(*invitation, (and_(room.status == 'Needs Revision', room.organizer_id == actor,
                        or_(room.end_at > now, awaiting_dates.exists())), 'Review room request'))
     attendance = ((RoomInvitation.status.is_not(None),
-                   literal('Optional invitation: ') + RoomInvitation.status),) if professor else ()
+                   literal('Optional invitation: ') + RoomInvitation.status),) if include_invitation_actions else ()
     return _activity('room', room, room.end_at, case(
         (or_(room.status.in_(('Cancelled', 'Rejected')), RoomInvitation.status == 'Declined'), 'unsuccessful'),
         (upcoming, 'active'),
@@ -197,13 +197,18 @@ class StudentActivityService:
         self.database = database
 
     @staticmethod
-    def projection(session, actor, now):
+    def sources(session, actor, now, *, include_invitation_actions=False):
         pilot = bool(session.info.get('group_meeting_pilot'))
-        sources = [_appointments(actor, now), _rooms(actor, now, pilot), _equipment(actor, now),
+        sources = [_appointments(actor, now),
+                   _rooms(actor, now, pilot, include_invitation_actions=include_invitation_actions), _equipment(actor, now),
                    _waiting(actor, now, state_row(session).waiting_notice_minutes or 0)]
         if pilot:
-            sources.append(_meetings(actor, now))
-        return union_all(*sources).subquery()
+            sources.append(_meetings(actor, now, combine_decisions=include_invitation_actions))
+        return sources
+
+    @staticmethod
+    def projection(session, actor, now):
+        return union_all(*StudentActivityService.sources(session, actor, now)).subquery()
 
     @staticmethod
     def cards(session, rows, now, details=DETAILS):

@@ -1,83 +1,79 @@
-{% extends 'service_base.html' %}
-{% from 'components/ui.html' import icon %}
+{% extends 'base.html' %}
+{% from 'components/_student_activity_cards.html' import activity_cards %}
+{% from 'components/_dashboard_lists.html' import agenda, updates %}
+{% from 'components/services.html' import status %}
 {% block title %}Research Assistant Home | Campus Space{% endblock %}
-{% block page_heading %}Research Assistant Home{% endblock %}
-{% block service_eyebrow %}Overview{% endblock %}
-{% block service_intro %}Welcome, {{ home.name|person_name }}. {{ home.schedule.today.strftime('%A, %d %B %Y') }}.{% endblock %}
-{% block service_actions %}
-<a class="service-button" href="{{ url_for('research_assistant.tasks') }}">My research tasks</a>
-{% if group_meetings_enabled %}<a class="service-button" href="{{ url_for('group_meetings.index') }}">{{ 'Meetings' if unified_meetings_enabled else 'Group meetings' }}</a>{% endif %}
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='campus-home.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='campus-services.css') }}">
 {% endblock %}
-{% block service_content %}
-<div class="service-split">
-    <section class="panel" aria-labelledby="research-tasks-heading">
-        <h2 id="research-tasks-heading">Research tasks</h2>
-        <p>{{ home.open_count }} open {{ 'task' if home.open_count == 1 else 'tasks' }}</p>
-        <div class="service-list">
-            {% for task in home.tasks %}
-            <article class="service-row">
-                <span class="service-row-icon" aria-hidden="true">{{ icon('book', 17) }}</span>
-                <div>
-                    <h3 class="research-task-title">{{ task.title }}</h3>
-                    <p>{% if task.due %}Due <time datetime="{{ task.due }}">{{ task.due }}</time>{% else %}No due date{% endif %}</p>
-                </div>
-            </article>
-            {% else %}
-            <p class="service-empty">Your open tasks will appear here.</p>
-            {% endfor %}
+{% macro task_link(task) -%}
+<a href="{{ url_for('research_assistant.tasks', task=task.id) if task.source == 'personal' else url_for('research_assistant.delegated_task', task_id=task.id) }}">{{ task.title }}</a>
+{%- endmacro %}
+{% block content %}
+<div class="student-home student-dashboard">
+  <header class="student-welcome student-dashboard-header">
+    <div>
+      <p class="student-eyebrow"><time datetime="{{ home.today }}">{{ home.now.strftime('%A, %d %B %Y') }}</time></p>
+      <h1>Welcome, {{ home.name|person_name }}</h1>
+    </div>
+    <a class="button-secondary" href="{{ url_for('research_assistant.activity') }}">My Activity</a>
+  </header>
+  <nav class="student-dashboard-metrics" aria-label="Research Assistant summary">
+    <a href="{{ url_for('research_assistant.activity', status='action') }}"><span>Requires attention</span><strong>{{ home.actionCount }}</strong></a>
+    <a href="#upcoming-heading"><span>Upcoming commitments</span><strong>{{ home.upcomingCount }}</strong></a>
+    <a href="{{ url_for('notifications.index') }}"><span>Unread Inbox updates</span><strong>{{ home.inbox.unreadCount }}</strong></a>
+  </nav>
+  <div class="student-dashboard-grid">
+    <div class="student-dashboard-column">
+      <section class="panel" aria-labelledby="attention-heading">
+        <div class="student-section-heading"><h2 id="attention-heading">Requires your attention</h2>
+          {% if home.actionCount > home.actions|length %}<a class="student-inline-link" href="{{ url_for('research_assistant.activity', status='action') }}">View all actions</a>{% endif %}
         </div>
-        <div class="service-actions">
-            <a class="service-button" href="{{ url_for('research_assistant.tasks') }}#add-task">Add a task</a>
+        {{ activity_cards(home.actions, 'Nothing needs your attention right now.') }}
+      </section>
+      <section class="panel" aria-labelledby="tasks-heading">
+        <div class="student-section-heading"><h2 id="tasks-heading">Research tasks</h2>
+          <a class="student-inline-link" href="{{ url_for('research_assistant.tasks') }}">Open Research Tasks</a>
         </div>
-    </section>
-
-    <section class="panel" aria-labelledby="research-schedule-heading">
-        <h2 id="research-schedule-heading">This week</h2>
-        {% set schedule = home.schedule %}
-        <p><time datetime="{{ schedule.weekStart.isoformat() }}">{{ schedule.weekStart.strftime('%d %b') }}</time> &ndash; <time datetime="{{ schedule.weekEnd.isoformat() }}">{{ schedule.weekEnd.strftime('%d %b %Y') }}</time> &middot; {{ schedule.zone }}</p>
-        {% set preview = namespace(events=[]) %}
-        {% for day in schedule.days %}
-            {% for event in day.entries %}
-                {% if event not in preview.events %}{% set preview.events = preview.events + [event] %}{% endif %}
-            {% endfor %}
+        {% for source, label in [('personal', 'Private tasks'), ('assigned', 'Assigned tasks')] %}
+        <h3>{{ label }} · {{ home.counts[source] }} active</h3>
+        {% for task in home.taskPreview[source] %}
+        <p class="student-caption">{{ task_link(task) }} · {{ status(task.status) }}</p>
+        {% else %}<p class="service-empty">No active tasks.</p>{% endfor %}
         {% endfor %}
-        {% for event in schedule.weekend %}
-            {% if event not in preview.events %}{% set preview.events = preview.events + [event] %}{% endif %}
+        <h3>Task deadlines</h3>
+        {% for group, label in [('overdue', 'Overdue'), ('approaching', 'Due today or in the next 7 days')] %}
+        <p>{{ label }} · {{ home.counts[group] }}</p>
+        {% for task in home.deadlines[group] %}
+        <p class="student-caption">{{ task_link(task) }} · <time datetime="{{ task.due }}">{{ task.due.strftime('%d %b %Y') }}</time></p>
         {% endfor %}
-        <div class="service-list">
-            {% for event in (preview.events|sort(attribute='start'))[:5] %}
-            <article class="service-row">
-                <span class="service-row-icon" aria-hidden="true">{{ icon('calendar', 17) }}</span>
-                <div>
-                    <h3 class="research-task-title">
-                        {% if event.appointmentId %}
-                        <a href="{{ url_for('appointments.detail', appointment_id=event.appointmentId) }}">{{ event.title }}</a>
-                        {% elif event.roomRequestId %}
-                        <a href="{{ url_for('rooms.detail', request_id=event.roomRequestId) }}">{{ event.title }}</a>
-                        {% else %}
-                        {{ event.title }}
-                        {% endif %}
-                    </h3>
-                    <p><time datetime="{{ event.start.isoformat() }}">{{ event.start.strftime('%a %d %b, %H:%M') }}</time> &ndash; <time datetime="{{ event.end.isoformat() }}">{{ event.end.strftime('%H:%M' if event.start.date() == event.end.date() else '%a %d %b, %H:%M') }}</time> &middot; {{ event.kind }}</p>
-                </div>
-            </article>
-            {% else %}
-            <p class="service-empty">No dated commitments this week.</p>
-            {% endfor %}
+        {% endfor %}
+      </section>
+    </div>
+    <div class="student-dashboard-column">
+      <section class="panel" aria-labelledby="today-heading">
+        <div class="student-section-heading"><h2 id="today-heading">Today's schedule</h2>
+          <a class="student-inline-link" href="{{ url_for('calendar.index', view='day', date=home.today, scope='personal') }}">Open Calendar</a>
         </div>
-        {% if schedule.unresolved %}
-        <p class="service-notice">Some university commitments need dates. Open your schedule for details.</p>
-        {% endif %}
-        <div class="service-actions">
-            <a class="service-button" href="{{ url_for('appointments.calendar', month=schedule.month, week=schedule.weekStart.isoformat()) }}">My schedule &amp; blocks</a>
-            <a href="{{ url_for('calendar.index', view='week', date=schedule.weekStart.isoformat()) }}">University calendar</a>
+        <p class="student-caption">{{ home.zone }} · {{ home.todayCount }} dated {{ 'entry' if home.todayCount == 1 else 'entries' }}</p>
+        {{ agenda(home.todayEvents, 'No dated entries today.', home.today) }}
+        {% for warning in home.warnings %}<p class="student-calendar-warning">{{ warning }}</p>{% endfor %}
+      </section>
+      <section class="panel" aria-labelledby="upcoming-heading">
+        <div class="student-section-heading"><h2 id="upcoming-heading">Upcoming commitments</h2>
+          <a class="student-inline-link" href="{{ url_for('research_assistant.availability') }}">Weekly overview</a>
         </div>
-    </section>
+        <p class="student-caption">{{ home.upcomingCount }} in the next 7 days</p>
+        {{ agenda(home.upcoming, 'No upcoming commitments in this period.') }}
+      </section>
+      <section class="panel" aria-labelledby="inbox-heading">
+        <div class="student-section-heading"><h2 id="inbox-heading">Inbox</h2>
+          <a class="student-inline-link" href="{{ url_for('notifications.index') }}">Open Inbox</a>
+        </div>
+        {{ updates(home.inbox['items'], 'No notifications yet.') }}
+      </section>
+    </div>
+  </div>
 </div>
-
-<section class="panel" aria-labelledby="research-inbox-heading">
-    <h2 id="research-inbox-heading">Inbox</h2>
-    <p>{{ home.unread_count }} unread {{ 'update' if home.unread_count == 1 else 'updates' }}</p>
-    <a class="service-button" href="{{ url_for('notifications.index') }}">Open Inbox</a>
-</section>
 {% endblock %}

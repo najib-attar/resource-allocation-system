@@ -148,7 +148,8 @@ class ResearchDelegationTests(RoomFixture):
                 .where(Notification.delegated_research_event_id.is_not(None))), 1)
         self.assertIn(b"Fictional personal notes", self.client(4).get("/research-assistant/tasks").data)
         self.assertNotIn(b"Fictional personal notes", self.client(2).get("/professor/delegated-tasks").data)
-        self.assertNotIn(b"Delegate sample", self.client(4).get("/research-assistant/tasks").data)
+        self.assertIn(b"Delegate sample", self.client(4).get("/research-assistant/tasks").data)
+        self.assertNotIn(b"Delegate sample", self.client(4).get("/research-assistant/tasks?source=personal").data)
 
     def test_migration_preserves_personal_rows_and_guards_audit(self):
         tool = Config(str(ROOT / "alembic.ini"))
