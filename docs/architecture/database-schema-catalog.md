@@ -1,9 +1,86 @@
 # Physical schema catalog
 
-Generated from SQLAlchemy metadata. `alembic_version` is migration infrastructure, not one of the 85 application tables.
+Generated from SQLAlchemy metadata. `alembic_version` is migration infrastructure, not one of the 90 application tables.
 
 Foreign keys use PostgreSQL **NO ACTION** unless explicitly marked RESTRICT; no implicit cascading deletion. Nullable columns are explicitly listed; all others are NOT NULL.
 ORM Python defaults are not server defaults. SQL import/admin tools must supply required values unless an identity/server default is listed.
+
+## academic_candidate
+
+Private immutable native input, result and build provenance for an approved replacement.
+
+| Column | PostgreSQL Type | Keys | Nullable | Generated / Default |
+|---|---|---|---|---|
+| change_id | bigint | PK; FK -> academic_change.id | no | - |
+| approval_revision | integer | - | no | - |
+| calendar_revision | bigint | - | no | - |
+| input_revision | bigint | - | no | - |
+| snapshot | jsonb | - | no | - |
+| digest | text | - | no | - |
+| result | jsonb | - | yes | - |
+| build | jsonb | - | yes | - |
+| error | text | - | yes | - |
+| created_at | timestamp with time zone | - | no | now() |
+
+- Primary key: `change_id`.
+- Foreign key: `(change_id) -> academic_change (id)`; NO ACTION.
+- Check: `(result IS NULL) = (build IS NULL)`.
+- Check: `digest ~ '^[0-9a-f]{64}$'`.
+- Check: `result IS NOT NULL OR error IS NOT NULL`.
+
+## academic_change
+
+Owner-scoped proposal tied to the exact effective version, request revision and eligibility proof.
+
+| Column | PostgreSQL Type | Keys | Nullable | Generated / Default |
+|---|---|---|---|---|
+| id | bigint | PK | no | identity |
+| publication_id | bigint | FK -> effective_publication.id | no | - |
+| request_id | integer | FK -> resource_request.id | no | - |
+| request_revision | integer | - | no | - |
+| eligibility_version | integer | - | no | - |
+| owner_id | integer | FK -> university_user.id | no | - |
+| kind | text | - | no | - |
+| reason | text | - | no | - |
+| proposed | jsonb | - | yes | - |
+| bindings | jsonb | - | yes | - |
+| replacement_id | integer | - | yes | - |
+| status | text | - | no | 'Submitted' |
+| revision | integer | - | no | 1 |
+| reviewer_id | integer | FK -> university_user.id | yes | - |
+
+- Primary key: `id`.
+- Foreign key: `(owner_id) -> university_user (id)`; NO ACTION.
+- Foreign key: `(publication_id) -> effective_publication (id)`; NO ACTION.
+- Foreign key: `(request_id) -> resource_request (id)`; NO ACTION.
+- Foreign key: `(reviewer_id) -> university_user (id)`; NO ACTION.
+- Check: `(kind = 'replace') = (proposed IS NOT NULL AND bindings IS NOT NULL AND replacement_id IS NOT NULL)`.
+- Check: `kind IN ('cancel', 'replace')`.
+- Check: `length(btrim(reason)) BETWEEN 1 AND 2000`.
+- Check: `reviewer_id IS NULL OR reviewer_id <> owner_id`.
+- Check: `revision > 0`.
+- Check: `status IN ('Submitted', 'Approved', 'Rejected', 'Candidate ready', 'Unsuccessful', 'Effective', 'Stale')`.
+- Unique: `replacement_id`.
+- Index: `uq_academic_change_open (publication_id, request_id)`.
+
+## academic_change_event
+
+Append-only proposal review, candidate and activation audit.
+
+| Column | PostgreSQL Type | Keys | Nullable | Generated / Default |
+|---|---|---|---|---|
+| id | bigint | PK | no | identity |
+| change_id | bigint | FK -> academic_change.id | no | - |
+| revision | integer | - | no | - |
+| status | text | - | no | - |
+| actor_id | integer | FK -> university_user.id | no | - |
+| reason | text | - | no | - |
+| created_at | timestamp with time zone | - | no | now() |
+
+- Primary key: `id`.
+- Foreign key: `(actor_id) -> university_user (id)`; NO ACTION.
+- Foreign key: `(change_id) -> academic_change (id)`; NO ACTION.
+- Unique: `change_id, revision`.
 
 ## academic_period
 
@@ -35,6 +112,22 @@ Authoritative links from an academic request to selected course sections, checke
 - Foreign key: `(request_id) -> resource_request (id)`; NO ACTION.
 - Foreign key: `(section_id) -> course_section (id)`; NO ACTION.
 - Index: `ix_academic_request_section_section_id (section_id)`.
+
+## academic_retirement
+
+Permanent declaration exclusion committed with its authorized effective successor.
+
+| Column | PostgreSQL Type | Keys | Nullable | Generated / Default |
+|---|---|---|---|---|
+| request_id | integer | PK; FK -> resource_request.id | no | - |
+| change_id | bigint | FK -> academic_change.id | no | - |
+| publication_id | bigint | FK -> effective_publication.id | no | - |
+
+- Primary key: `request_id`.
+- Foreign key: `(change_id) -> academic_change (id)`; NO ACTION.
+- Foreign key: `(publication_id) -> effective_publication (id)`; NO ACTION.
+- Foreign key: `(request_id) -> resource_request (id)`; NO ACTION.
+- Unique: `change_id`.
 
 ## allocation
 
@@ -122,7 +215,7 @@ Immutable input/build provenance and execution status for one engine batch.
 
 ## application_state
 
-Singleton strategy, input revision and currently published run.
+Singleton strategy and revisions, last ordinary native run and authoritative effective publication.
 
 | Column | PostgreSQL Type | Keys | Nullable | Generated / Default |
 |---|---|---|---|---|
@@ -130,12 +223,14 @@ Singleton strategy, input revision and currently published run.
 | input_revision | bigint | - | no | ORM: 0 |
 | strategy | varchar(50) | - | no | ORM: greedy |
 | active_run_id | bigint | FK -> allocation_run.id | yes | - |
+| active_publication_id | bigint | FK -> effective_publication.id | yes | - |
 | calendar_revision | bigint | - | no | 0 |
 | waiting_notice_minutes | integer | - | yes | - |
 | recurring_limits | jsonb | - | no | '{}'::jsonb |
 | reservation_priorities | jsonb | - | no | '[]'::jsonb |
 
 - Primary key: `id`.
+- Foreign key: `(active_publication_id) -> effective_publication (id)`; NO ACTION.
 - Foreign key: `(active_run_id) -> allocation_run (id)`; NO ACTION.
 - Check: `id = 1 AND input_revision >= 0`.
 - Check: `strategy IN ('greedy','priority','multi_room_exam_greedy','multi_room_exam_best_fit','shared_room_exam_best_fit')`.
@@ -481,6 +576,26 @@ Assigned research work bound to one association lifetime, with a revision, statu
 - Check: `revision > 0 AND char_length(btrim(title)) > 0 AND char_length(btrim(description)) BETWEEN 1 AND 4000`.
 - Check: `status IN ('Pending','In Progress','Completed','Cancelled')`.
 - Unique: `association_id, submission_key`.
+
+## effective_publication
+
+Immutable version of effective academic assignments with frozen bindings and native provenance.
+
+| Column | PostgreSQL Type | Keys | Nullable | Generated / Default |
+|---|---|---|---|---|
+| id | bigint | PK | no | identity |
+| parent_id | bigint | FK -> effective_publication.id | yes | - |
+| ordinary_run_id | bigint | FK -> allocation_run.id | no | - |
+| items | jsonb | - | no | - |
+| cause | text | - | no | - |
+| created_at | timestamp with time zone | - | no | now() |
+
+- Primary key: `id`.
+- Foreign key: `(ordinary_run_id) -> allocation_run (id)`; NO ACTION.
+- Foreign key: `(parent_id) -> effective_publication (id)`; NO ACTION.
+- Check: `cause IN ('backfill', 'allocation', 'binding', 'metadata', 'cancellation', 'replacement')`.
+- Check: `jsonb_typeof(items) = 'object'`.
+- Index: `ix_effective_ordinary_run (ordinary_run_id)`.
 
 ## eligibility_event
 
@@ -1986,3 +2101,9 @@ Revision `0041d` adds commit-time constraint triggers to `resource_request`, `re
 Every request has 1-10000 slots; non-recurring requests have exactly one. Exam details exist if and only if the request is an Exam. Participant mappings belong only to CommitteeMeeting requests (an empty committee remains a valid rejected engine input).
 Before child writes, a no-op parent revision update serializes each request aggregate and prevents concurrent child-table write skew, including under repeatable read. The triggers do not evaluate allocation rules or increment the application input revision.
 SQLAlchemy metadata/Alembic drift checks do not inspect SQL functions; dedicated live tests verify these migration-owned triggers. The physical diagram shows at least one request slot; subtype-specific cardinality is conditional.
+
+## Effective academic publication
+
+Revision `0051o` adds five SQL-written tables registered once as SQLAlchemy Core metadata and maps the effective pointer on `application_state`.
+The SQL-managed `active_academic_item` view is a read projection. PostgreSQL owns the publication, metadata revision, dated conflict, deferred retirement and native history triggers. These objects are outside Alembic's table comparison.
+The partial `uq_academic_change_open` index applies to Submitted, Approved and Candidate ready proposals. See the [effective publication contract](../professor-services/effective-publication.md) for trust and activation boundaries.

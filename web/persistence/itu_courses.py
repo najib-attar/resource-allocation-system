@@ -216,8 +216,8 @@ def install_itu_courses(database, directory=DATA, seed=42, *, fictional_teachers
         retired = _retire_old_course_projections(session, term, rooms)
         session.flush()
         assert_teaching_commitments_compatible(session)
-        assert_room_publication(session, state.active_run_id)
-        assert_teaching_participants_compatible(session, state.active_run_id)
+        assert_room_publication(session)
+        assert_teaching_participants_compatible(session)
         state.input_revision += 1
         state.calendar_revision += 1
         report = dict(term=parsed["term"], timezone=parsed["timezone"], sourceSha256=source_hash,

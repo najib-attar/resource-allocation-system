@@ -100,7 +100,7 @@ def slot_dict(item):
     return {"day": item.day, "startMinutes": item.start_minutes, "endMinutes": item.end_minutes}
 
 
-def snapshot_from_session(session, strategy, run_id=None, *, for_allocation=True):
+def snapshot_from_session(session, strategy, run_id=None, *, for_allocation=True, with_requests=True):
     roles = {item.id: item.name for item in session.scalars(select(Role))}
     unit_records = list(session.scalars(select(OrganizationUnit)))
     validate_unit_hierarchy({item.id: item.parent_id for item in unit_records})
@@ -119,9 +119,10 @@ def snapshot_from_session(session, strategy, run_id=None, *, for_allocation=True
                  for item in session.scalars(select(Resource).order_by(Resource.source_order))]
     query = select(ResourceRequest).order_by(ResourceRequest.submission_order)
     if for_allocation:
-        query = query.join(RequestEligibility, RequestEligibility.request_id == ResourceRequest.id).where(
+        from ..effective_publication import retirements
+        query = query.where(ResourceRequest.id.not_in(select(retirements.c.request_id))).join(RequestEligibility, RequestEligibility.request_id == ResourceRequest.id).where(
             RequestEligibility.status == 'Eligible', RequestEligibility.reviewed_revision == ResourceRequest.revision)
-    records = list(session.scalars(query))
+    records = list(session.scalars(query)) if with_requests else []
     keys = [r.id for r in records]
     slots, participants = defaultdict(list), defaultdict(list)
     for item in session.scalars(select(RequestSlot).where(RequestSlot.request_id.in_(keys)).order_by(RequestSlot.request_id, RequestSlot.ordinal)):
@@ -271,9 +272,11 @@ class Repository:
                 raise StaleRun('Allocation input no longer matches current eligible revisions.')
             proof = {p.request_id:(p.request_revision,p.eligibility_version) for p in session.scalars(
                 select(AllocationEligibility).where(AllocationEligibility.run_id == run.id))}
+            from ..effective_publication import retirements
             eligible = {r.id:(r.revision,e.version) for r,e in session.execute(select(ResourceRequest,RequestEligibility)
                 .join(RequestEligibility,RequestEligibility.request_id == ResourceRequest.id)
-                .where(RequestEligibility.status == 'Eligible',RequestEligibility.reviewed_revision == ResourceRequest.revision))}
+                .where(RequestEligibility.status == 'Eligible', RequestEligibility.reviewed_revision == ResourceRequest.revision,
+                       ResourceRequest.id.not_in(select(retirements.c.request_id))))}
             if proof != eligible:
                 raise StaleRun('Allocation eligibility proof is missing or stale.')
             if state.active_run_id is not None and state.active_run_id > run.id:
@@ -327,22 +330,14 @@ class Repository:
                                                resource_id=item["spaceId"], day=slot["day"], start_minutes=slot["startMinutes"],
                                                end_minutes=slot["endMinutes"], score=item["score"], time_distance=item["timeDistanceMinutes"],
                                                day_distance=item["dayDistance"], conflict_count=item["conflictCount"], reason=item["reason"]))
+        session.flush()
         run.status, run.build, run.engine_version = "success", build, result["engineVersion"]
-        from ..calendar_service import COMMITMENT_MODELS, assert_commitments_compatible, legacy_intervals
-        commitments = [row for model in COMMITMENT_MODELS for row in session.scalars(select(model))]
-        if commitments:
-            intervals, unresolved = legacy_intervals(session, {row.user_id for row in commitments},
-                min(row.start_at for row in commitments), max(row.end_at for row in commitments), run.id)
-            if unresolved:
-                raise PersistenceError("New university commitments have unresolved calendar dates for confirmed appointment participants. Configure explicit academic bindings before publishing.")
-            assert_commitments_compatible(session, intervals)
-        from ..room_calendar import assert_room_publication
-        from ..teaching_calendar import assert_teaching_participants_compatible
-        assert_room_publication(session, run.id)
-        assert_teaching_participants_compatible(session, run.id)
+        # Changing the validated native pointer captures the effective snapshot in the database.
+        session.flush()
         state.active_run_id = run.id
         state.calendar_revision += 1
-
+        session.flush()
+        assert_effective_protection(session)
 
     def read_view(self):
         with self.database.transaction(read_only=True) as session:
@@ -356,7 +351,48 @@ class Repository:
                     raise PersistenceError("Active allocation run is inconsistent; refusing stale-file fallback.")
                 document = {"snapshot": run.snapshot, "result": result_from_session(session, run), "build": run.build}
                 validate_publication(document["result"], document["snapshot"])
+                from ..effective_publication import current
+                effective = current(session)
+                if effective:
+                    document["effective"] = effective_result_view(snapshot, document["result"], effective)
             return snapshot, document, state.active_run_id
+
+
+def effective_result_view(snapshot, ordinary_result, effective):
+    """Presentation rows assembled from the effective set; never persist as native output."""
+    items = list(effective["items"].values())
+    requests = [item["request"] for item in items]
+    ordinary_ids = [fragment["allocationId"] for item in items if item["nativeRun"] for fragment in item["fragments"]]
+    next_id = max(ordinary_ids, default=0) + 1
+    fragments = []
+    for item in items:
+        for fragment in item["fragments"]:
+            if item["candidate"]:
+                fragments.append(dict(fragment, allocationId=next_id))
+                next_id += 1
+            else:
+                fragments.append(fragment)
+    fragments.sort(key=lambda fragment: fragment["allocationId"])
+    decisions = [item["decision"] for item in items]
+    rejected = {item["requestId"] for item in decisions if item["status"] == "Rejected"}
+    return {"snapshot": dict(snapshot, requests=requests), "projection": {
+        "allocations": fragments, "requestResults": decisions,
+        "suggestions": [item for item in ordinary_result["suggestions"] if item["requestId"] in rejected]}}
+
+
+def assert_effective_protection(session):
+    from ..calendar_service import COMMITMENT_MODELS, assert_commitments_compatible, legacy_intervals
+    from ..room_calendar import assert_room_publication
+    from ..teaching_calendar import assert_teaching_participants_compatible
+    commitments = [row for model in COMMITMENT_MODELS for row in session.scalars(select(model))]
+    if commitments:
+        intervals, unresolved = legacy_intervals(session, {row.user_id for row in commitments},
+            min(row.start_at for row in commitments), max(row.end_at for row in commitments))
+        if unresolved:
+            raise PersistenceError("University commitments have unresolved dates for confirmed participants. Configure explicit bindings before publishing.")
+        assert_commitments_compatible(session, intervals)
+    assert_room_publication(session)
+    assert_teaching_participants_compatible(session)
 
 
 def result_from_session(session, run):

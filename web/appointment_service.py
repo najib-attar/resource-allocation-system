@@ -350,15 +350,21 @@ class AppointmentService:
                 raise AppointmentError("The named period already has different dates/timezone; use its exact configuration.")
             session.add(LegacyCalendarBinding(period_id=period.id, busy_slot_id=busy_id, request_id=request_id,
                                               week_start=week_start, excluded_dates=list(exclusions)))
-            session.flush()
+            try:
+                session.flush()
+            except IntegrityError as error:
+                from .effective_publication import dated_conflict_message
+                if message := dated_conflict_message(error):
+                    raise AppointmentError(message) from error
+                raise
             from .calendar_service import legacy_intervals
             commits = [row for model in COMMITMENT_MODELS for row in session.scalars(select(model))]
             if commits:
                 values, _ = legacy_intervals(session, {row.user_id for row in commits}, min(row.start_at for row in commits),
-                                             max(row.end_at for row in commits), state.active_run_id)
+                                             max(row.end_at for row in commits))
                 assert_commitments_compatible(session, values)
             from .room_calendar import assert_room_publication
             from .teaching_calendar import assert_teaching_participants_compatible
-            assert_room_publication(session, state.active_run_id)
-            assert_teaching_participants_compatible(session, state.active_run_id)
+            assert_room_publication(session)
+            assert_teaching_participants_compatible(session)
             state.calendar_revision += 1

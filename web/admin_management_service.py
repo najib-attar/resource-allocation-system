@@ -7,26 +7,26 @@ from sqlalchemy.orm import aliased
 
 from .academic_eligibility import administrator
 from .equipment_access import valid_custodians
+from .effective_publication import active_items
 from .persistence.models import (
-    AcademicPeriod, Allocation, BusySlot, Course, CourseSection, CourseSession,
+    AcademicPeriod, BusySlot, Course, CourseSection, CourseSession,
     EquipmentCategory, EquipmentCustodian, EquipmentReservation, EquipmentType, EquipmentUnit,
     FacultyRoomApprover, LegacyCalendarBinding, LoginAccount, OrganizationUnit, Resource,
     ResourceRequest, Role, RoomPolicy, SPACE_TYPES, TeachingAssignment, User, UserRole, WaitingResourceHold,
 )
-from .persistence.repository import state_row
 from .room_booking_policy import independent_categories, physical_meeting_policy
 from .room_calendar import valid_approvers
 
 
-def unresolved_records(run_id):
+def unresolved_records():
     """Unbound academic inputs that the dated calendar cannot expand."""
     busy = select(literal('University commitment').label('kind'), BusySlot.id.label('id'),
                   literal('University commitment').label('title')).where(
         ~select(LegacyCalendarBinding.id).where(LegacyCalendarBinding.busy_slot_id == BusySlot.id).exists())
     request = select(literal('Published allocation'), ResourceRequest.id,
-        func.coalesce(func.nullif(ResourceRequest.title, ''), 'Academic allocation')).where(
-        select(Allocation.id).where(Allocation.run_id == run_id, Allocation.request_id == ResourceRequest.id).exists(),
-        ~select(LegacyCalendarBinding.id).where(LegacyCalendarBinding.request_id == ResourceRequest.id).exists())
+        func.coalesce(func.nullif(ResourceRequest.title, ''), 'Academic allocation')).join(
+        active_items, active_items.c.request_id == ResourceRequest.id).where(
+        active_items.c.reserved, func.jsonb_array_length(active_items.c.item["bindings"]) == 0)
     return union_all(busy, request).subquery()
 
 
@@ -177,7 +177,7 @@ class AdministrationManagement:
                 return self._page(session, _search(query, term, period.name)
                                  .order_by(period.start_date.desc(), binding.id), page)
             if tab == 'unresolved':
-                records = unresolved_records(state_row(session).active_run_id)
+                records = unresolved_records()
                 return self._page(session, _search(select(records), term, records.c.kind, records.c.title)
                                  .order_by(records.c.kind, records.c.id), page)
             section = CourseSection

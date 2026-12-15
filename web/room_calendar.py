@@ -3,11 +3,12 @@
 import uuid
 from sqlalchemy import select
 
-from .calendar_service import COMMITMENT_MODELS, CalendarError, epoch, expand_weekly, legacy_intervals
-from .persistence.models import (AcademicPeriod, Allocation, CalendarBlock,
-    FacultyRoomApprover, LegacyCalendarBinding, LoginAccount, Resource,
+from .calendar_service import COMMITMENT_MODELS, CalendarError, epoch, legacy_intervals
+from .persistence.models import (CalendarBlock,
+    FacultyRoomApprover, LoginAccount, Resource,
     RoomAccess, RoomClosure, RoomOrganizerCommitment, RoomPolicy, RoomReservation, Role, User, WaitingResourceHold)
 from .persistence.repository import state_row
+from .effective_publication import applicable, fragments_in, items
 from .room_booking_policy import independent_categories
 from .teaching_calendar import overlaps_intervals, teaching_room_bounds, teaching_room_intervals
 
@@ -21,29 +22,25 @@ def valid_approvers(session):
             and (role.name in {'Staff', 'Administrator'} or account.administrator)}
 
 
-def academic_room_intervals(session, room_ids, start, end, run_id):
-    if run_id is None or not room_ids:
+def academic_room_intervals(session, room_ids, start, end, run_id=None):
+    if not room_ids:
         return [], set()
-    allocations = list(session.scalars(select(Allocation).where(Allocation.run_id == run_id, Allocation.resource_id.in_(room_ids))))
-    request_ids = {row.request_id for row in allocations}
-    choices = {}
-    for binding, period in session.execute(select(LegacyCalendarBinding, AcademicPeriod).join(
-            AcademicPeriod, AcademicPeriod.id == LegacyCalendarBinding.period_id).where(LegacyCalendarBinding.request_id.in_(request_ids))):
-        choices.setdefault(binding.request_id, []).append((binding, period))
+    room_ids = set(room_ids)
     values, unresolved = [], set()
-    for row in allocations:
-        if row.request_id not in choices:
-            unresolved.add(row.resource_id)
-            continue
-        for binding, period in choices[row.request_id]:
-            values.extend({'resourceId': row.resource_id, 'start': epoch(a), 'end': epoch(b)} for a, b in
-                expand_weekly(row.day, row.start_minutes, row.end_minutes, period.start_date, period.end_date,
-                              period.timezone, start, end, binding.excluded_dates, binding.week_start))
+    for item in items(session, fragments_in(room_ids)):
+        for fragment in item["fragments"]:
+            room = fragment["spaceId"]
+            if room not in room_ids:
+                continue
+            if not item["bindings"]:
+                unresolved.add(room)
+            values.extend({"resourceId": room, "start": epoch(a), "end": epoch(b)}
+                          for a, b in applicable(item, fragment, start, end))
     return values, unresolved
 
 
-def person_busy(session, actor, start, end, active_run, exclude_request=None):
-    intervals, unresolved = legacy_intervals(session, [actor], start, end, active_run)
+def person_busy(session, actor, start, end, active_run=None, exclude_request=None):
+    intervals, unresolved = legacy_intervals(session, [actor], start, end)
     values = [{'start': row['start'], 'end': row['end']} for row in intervals]
     for model in (CalendarBlock, *COMMITMENT_MODELS):
         query = select(model).where(model.user_id == actor, model.start_at < end, model.end_at > start)
@@ -53,9 +50,9 @@ def person_busy(session, actor, start, end, active_run, exclude_request=None):
     return values, not unresolved
 
 
-def room_usage_intervals(session, room_ids, start, end, active_run_id, exclude_request=None):
+def room_usage_intervals(session, room_ids, start, end, active_run_id=None, exclude_request=None):
     """One anonymous occupied-interval projection for scheduling and room pages."""
-    busy, unresolved = academic_room_intervals(session, room_ids, start, end, active_run_id)
+    busy, unresolved = academic_room_intervals(session, room_ids, start, end)
     busy.extend(teaching_room_intervals(session, room_ids, start, end))
     for model in (RoomClosure, RoomReservation):
         query = select(model).where(model.resource_id.in_(room_ids), model.start_at < end, model.end_at > start)
@@ -82,12 +79,12 @@ def room_snapshot(session, actor, role, values, horizon, strategy='best_fit', se
     whitelist = {}
     for row in session.scalars(select(RoomAccess)):
         whitelist.setdefault(row.resource_id, []).append(row.user_id)
-    busy, unresolved = room_usage_intervals(session, [row.id for row in rooms], start, end, state.active_run_id,
-                                         exclude_request)
+    busy, unresolved = room_usage_intervals(session, [row.id for row in rooms], start, end,
+                                         exclude_request=exclude_request)
     grouped = {}
     for row in busy:
         grouped.setdefault(row['resourceId'], []).append({'start': row['start'], 'end': row['end']})
-    person, resolved = person_busy(session, actor, start, end, state.active_run_id, exclude_request)
+    person, resolved = person_busy(session, actor, start, end, exclude_request=exclude_request)
     payload = []
     for row in rooms:
         policy = policies.get(row.id)
@@ -111,17 +108,15 @@ def room_snapshot(session, actor, role, values, horizon, strategy='best_fit', se
     return snapshot, state.calendar_revision
 
 
-def assert_room_publication(session, run_id):
+def assert_room_publication(session, run_id=None):
     """Final exclusivity gate under the same lock as approval; shared exams stay valid."""
-    if run_id is None:
-        return
     protected = [(row.resource_id, row.start_at, row.end_at)
                  for model in (RoomReservation, RoomClosure) for row in session.scalars(select(model))]
     protected.extend((row.room_id, row.start_at, row.end_at) for row in session.scalars(
         select(WaitingResourceHold).where(WaitingResourceHold.room_id.is_not(None))))
     if protected:
         values, unresolved = academic_room_intervals(session, {rid for rid, _, _ in protected},
-            min(start for _, start, _ in protected), max(end for _, _, end in protected), run_id)
+            min(start for _, start, _ in protected), max(end for _, _, end in protected))
         if unresolved:
             raise CalendarError('Academic room allocations have unresolved dates for reserved/closed rooms. Configure explicit calendar bindings before publishing.')
         dated = [{"resourceId": rid, "start": start.timestamp(), "end": end.timestamp()} for rid, start, end in protected]
@@ -129,10 +124,10 @@ def assert_room_publication(session, run_id):
             raise CalendarError('Academic allocation conflicts with a student reservation, room closure or waiting-list hold. Previous results remain active.')
 
     room_ids, start, end = teaching_room_bounds(session,
-        select(Allocation.resource_id).where(Allocation.run_id == run_id))
+        {fragment['spaceId'] for item in items(session) for fragment in item['fragments']})
     if not room_ids:
         return
-    values, unresolved = academic_room_intervals(session, room_ids, start, end, run_id)
+    values, unresolved = academic_room_intervals(session, room_ids, start, end)
     if unresolved:
         raise CalendarError('Academic room allocations have unresolved dates for rooms with published teaching. Configure explicit calendar bindings before publishing.')
     if overlaps_intervals(values, teaching_room_intervals(session, room_ids, start, end), "resourceId"):

@@ -11,7 +11,10 @@ class DatabaseResultAdapter(BackendResultAdapter):
         tables = input_tables(snapshot)
         tables.update({name: table_view(headers, [], exists=False, message="Allocation has not been run yet.")
                        for name, headers in OUTPUT_HEADERS.items()})
+        projection = None
         if document:
-            tables.update(result_tables(document["snapshot"], document["result"]))
+            effective = document.get("effective")
+            projection = effective["projection"] if effective else document["result"]
+            tables.update(result_tables(effective["snapshot"] if effective else document["snapshot"], projection))
         super().__init__(tables, raw_data_files, strategy=snapshot["strategy"],
-                         engine_result=document["result"] if document else None)
+                         engine_result=projection)

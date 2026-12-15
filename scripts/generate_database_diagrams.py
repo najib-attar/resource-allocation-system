@@ -13,6 +13,11 @@ from web.persistence.models import Base
 
 
 PURPOSES = {
+    'effective_publication': 'Immutable version of effective academic assignments with frozen bindings and native provenance.',
+    'academic_change': 'Owner-scoped proposal tied to the exact effective version, request revision and eligibility proof.',
+    'academic_change_event': 'Append-only proposal review, candidate and activation audit.',
+    'academic_candidate': 'Private immutable native input, result and build provenance for an approved replacement.',
+    'academic_retirement': 'Permanent declaration exclusion committed with its authorized effective successor.',
     'request_eligibility': 'Explicit administrative eligibility for the current request revision; legacy provenance is unverified, never automatically approved.',
     'eligibility_event': 'Append-only eligibility decision/revision audit, separate from allocation outcomes and calendar publication.',
     'allocation_eligibility': 'Immutable per-run request revision and eligibility-version proof used to reject stale replacement publications.',
@@ -43,7 +48,7 @@ PURPOSES = {
     "request_participant": "Ordered required committee participants and descriptive roles.",
     "busy_slot": "Explicit weekly user commitments, independent of allocation runs.",
     "allocation_run": "Immutable input/build provenance and execution status for one engine batch.",
-    "application_state": "Singleton strategy, input revision and currently published run.",
+    "application_state": "Singleton strategy and revisions, last ordinary native run and authoritative effective publication.",
     "request_decision": "One decision per run/request, including immutable engine detail/history.",
     "allocation": "Assigned resource/time/count, linked to exactly one run/request decision.",
     "allocation_participant": "Ordered required human commitments of an allocation.",
@@ -113,6 +118,8 @@ MAIN_TABLES.add("logged_out_session")
 MAIN_TABLES |= {"course_import", "course", "course_section", "teaching_assignment", "course_session", "enrollment"}
 MAIN_TABLES |= {'request_eligibility','eligibility_event','allocation_eligibility'}
 MAIN_TABLES |= {'request_withdrawal', 'academic_request_section'}
+MAIN_TABLES |= {'effective_publication', 'academic_change', 'academic_change_event',
+                'academic_candidate', 'academic_retirement'}
 MAIN_TABLES |= {'research_task', 'research_association', 'delegated_research_task', 'delegated_research_event'}
 MAIN_TABLES.add("scheduling_preference_revision")
 MAIN_TABLES |= {'scheduling_cost_policy_revision', 'scheduling_cost_policy_event',
@@ -209,6 +216,10 @@ def catalog(tables):
               "Every request has 1-10000 slots; non-recurring requests have exactly one. Exam details exist if and only if the request is an Exam. Participant mappings belong only to CommitteeMeeting requests (an empty committee remains a valid rejected engine input).",
               "Before child writes, a no-op parent revision update serializes each request aggregate and prevents concurrent child-table write skew, including under repeatable read. The triggers do not evaluate allocation rules or increment the application input revision.",
               "SQLAlchemy metadata/Alembic drift checks do not inspect SQL functions; dedicated live tests verify these migration-owned triggers. The physical diagram shows at least one request slot; subtype-specific cardinality is conditional.", ""]
+    lines += ["## Effective academic publication", "",
+              "Revision `0051o` adds five SQL-written tables registered once as SQLAlchemy Core metadata and maps the effective pointer on `application_state`.",
+              "The SQL-managed `active_academic_item` view is a read projection. PostgreSQL owns the publication, metadata revision, dated conflict, deferred retirement and native history triggers. These objects are outside Alembic's table comparison.",
+              "The partial `uq_academic_change_open` index applies to Submitted, Approved and Candidate ready proposals. See the [effective publication contract](../professor-services/effective-publication.md) for trust and activation boundaries.", ""]
     return "\n".join(lines)
 
 

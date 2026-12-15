@@ -10,7 +10,6 @@ from .calendar_service import CalendarError, aware, legacy_intervals, local_inst
 from .persistence.models import (Appointment, AppointmentInvitation, AppointmentProfessor, CalendarBlock,
     GroupMeeting, GroupMeetingCommitment, GroupMeetingParticipant, Resource, RoomInvitation,
     RoomReservation, StudentRoomRequest, User)
-from .persistence.repository import state_row
 
 
 def select_calendar(month=None, week=None, now=None):
@@ -101,7 +100,7 @@ def read_schedule(session, actor, selection):
     events += [{"start": row.start_at.astimezone(zone), "end": row.end_at.astimezone(zone),
                 "title": row.reason or "Personal blocked time", "kind": "Personal block", "appointmentId": None}
                for row in blocks if row.start_at < end and row.end_at > start]
-    intervals, unresolved = legacy_intervals(session, [actor], start, end, state_row(session).active_run_id, include_details=True)
+    intervals, unresolved = legacy_intervals(session, [actor], start, end, include_details=True)
     events += [{"start": datetime.fromtimestamp(row["start"], zone), "end": datetime.fromtimestamp(row["end"], zone),
                 "title": row["title"], "kind": "University", "appointmentId": None} for row in intervals]
     events.sort(key=lambda row: (row["start"], row["end"], row["kind"],

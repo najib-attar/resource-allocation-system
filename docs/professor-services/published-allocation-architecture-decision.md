@@ -1,5 +1,7 @@
 # B2.1 published academic changes
 
+D2 implements this decision in [Effective academic publication](effective-publication.md). The comparison and witness results below describe the B2.1 baseline.
+
 ## Decision
 
 Use a versioned effective publication for a future implementation. Keep the current whole-run publication as the only authority until every effective-occupancy reader and writer can switch together. This package stops at architecture review. It adds no proposal submission, review, activation, or notification endpoints.

@@ -118,8 +118,11 @@ class EngineGateway:
     def _execute(self, snapshot, mode, validator):
         if mode == '--json':
             from .academic_eligibility import AllocationInput, PresentationInput
+            from .academic_change_service import PublicationCandidateInput
             if type(snapshot) is AllocationInput:
                 AllocationInput.assert_allocation_ready(snapshot)
+            elif type(snapshot) is PublicationCandidateInput:
+                PublicationCandidateInput.assert_allocation_ready(snapshot)
             elif type(snapshot) is PresentationInput:
                 PresentationInput.assert_allocation_ready(snapshot)
             elif not self.allow_unbound_allocations:

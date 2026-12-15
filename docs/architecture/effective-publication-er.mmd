@@ -1,0 +1,65 @@
+erDiagram
+    APPLICATION_STATE }o--o| EFFECTIVE_PUBLICATION : selects
+    APPLICATION_STATE }o--o| ALLOCATION_RUN : last_ordinary_run
+    EFFECTIVE_PUBLICATION }o--o| EFFECTIVE_PUBLICATION : predecessor
+    EFFECTIVE_PUBLICATION }o--|| ALLOCATION_RUN : ordinary_source
+    EFFECTIVE_PUBLICATION ||--o{ ACADEMIC_CHANGE : reviewed_basis
+    RESOURCE_REQUEST ||--o{ ACADEMIC_CHANGE : incumbent
+    ACADEMIC_CHANGE ||--|{ ACADEMIC_CHANGE_EVENT : records
+    ACADEMIC_CHANGE ||--o| ACADEMIC_CANDIDATE : captures
+    ACADEMIC_CHANGE ||--o| ACADEMIC_RETIREMENT : effects
+    RESOURCE_REQUEST ||--o| ACADEMIC_RETIREMENT : excludes
+    EFFECTIVE_PUBLICATION ||--o{ ACADEMIC_RETIREMENT : successor
+    REQUEST_HISTORY ||--o| NOTIFICATION : private_notice
+    APPLICATION_STATE {
+        int id PK
+        bigint active_run_id FK
+        bigint active_publication_id FK
+        bigint input_revision
+        bigint calendar_revision
+    }
+    EFFECTIVE_PUBLICATION {
+        bigint id PK
+        bigint parent_id FK
+        bigint ordinary_run_id FK
+        jsonb items "declarations, native source, fragments, dates, visibility"
+        text cause
+        timestamptz created_at
+    }
+    ACADEMIC_CHANGE {
+        bigint id PK
+        bigint publication_id FK
+        int request_id FK
+        int request_revision
+        int eligibility_version
+        int revision
+        int owner_id FK
+        int reviewer_id FK
+        int replacement_id "reserved identity until activation"
+        jsonb proposed
+        jsonb bindings
+        text status
+    }
+    ACADEMIC_CANDIDATE {
+        bigint change_id PK,FK
+        int approval_revision
+        bigint input_revision
+        bigint calendar_revision
+        jsonb snapshot
+        text digest
+        jsonb result
+        jsonb build
+    }
+    ACADEMIC_CHANGE_EVENT {
+        bigint id PK
+        bigint change_id FK
+        int revision
+        int actor_id FK
+        text status
+        text reason
+    }
+    ACADEMIC_RETIREMENT {
+        int request_id PK,FK
+        bigint change_id FK
+        bigint publication_id FK
+    }

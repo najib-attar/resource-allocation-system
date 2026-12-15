@@ -5,8 +5,8 @@ from datetime import datetime, time, timedelta, timezone
 from sqlalchemy import func, select, union
 
 from .calendar_service import COMMITMENT_MODELS, CalendarError, epoch, expand_weekly
-from .persistence.models import (AcademicPeriod, Allocation, AllocationParticipant,
-    Course, CourseSection, CourseSession, Enrollment, LegacyCalendarBinding, Resource,
+from .persistence.models import (AcademicPeriod,
+    Course, CourseSection, CourseSession, Enrollment, Resource,
     RoomReservation, TeachingAssignment, WaitingResourceHold)
 
 
@@ -117,17 +117,15 @@ def assert_teaching_commitments_compatible(session):
             raise CalendarError("Published teaching conflicts with a confirmed classroom reservation or waiting-list hold.")
 
 
-def assert_teaching_participants_compatible(session, run_id):
+def assert_teaching_participants_compatible(session, run_id=None):
     """Protect dated required academic participants before publication or import."""
-    if run_id is None:
-        return
-    attendee_query = (select(Allocation, AllocationParticipant.user_id)
-        .join(AllocationParticipant, AllocationParticipant.allocation_id == Allocation.id)
-        .where(Allocation.run_id == run_id))
-    attendees = session.execute(attendee_query).all()
+    from .effective_publication import applicable, items
+    published = list(items(session))
+    attendees = {person for item in published for fragment in item["fragments"]
+                 for person in fragment["requiredParticipantIds"]}
     if not attendees:
         return
-    links = _personal_sections({actor for _, actor in attendees})
+    links = _personal_sections(attendees)
     periods = session.execute(select(links.c.user_id, func.min(AcademicPeriod.start_date),
         func.max(AcademicPeriod.end_date)).select_from(links)
         .join(CourseSection, CourseSection.id == links.c.section_id)
@@ -138,22 +136,14 @@ def assert_teaching_participants_compatible(session, run_id):
         return
     known = {actor for actor, _, _ in periods}
     start, end = _term_horizon(periods)
-
-    bookings, choices = [], {}
-    request_ids = {row.request_id for row, actor in attendees if actor in known}
-    for binding, period in session.execute(select(LegacyCalendarBinding, AcademicPeriod)
-            .join(AcademicPeriod, AcademicPeriod.id == LegacyCalendarBinding.period_id)
-            .where(LegacyCalendarBinding.request_id.in_(request_ids))):
-        choices.setdefault(binding.request_id, []).append((binding, period))
-    if request_ids.difference(choices):
-        raise CalendarError("A required academic participant has published teaching. Configure explicit calendar bindings before publishing.")
-    for row, actor in attendees:
-        if actor not in known:
-            continue
-        for binding, period in choices[row.request_id]:
-            bookings.extend({"userId": actor, "start": epoch(a), "end": epoch(b)} for a, b in
-                expand_weekly(row.day, row.start_minutes, row.end_minutes, period.start_date, period.end_date,
-                              period.timezone, start, end, binding.excluded_dates, binding.week_start))
+    bookings = []
+    for item in published:
+        for fragment in item["fragments"]:
+            required = known.intersection(fragment["requiredParticipantIds"])
+            if required and not item["bindings"]:
+                raise CalendarError("A required academic participant has published teaching. Configure explicit calendar bindings before publishing.")
+            bookings.extend({"userId": actor, "start": epoch(a), "end": epoch(b)}
+                for a, b in applicable(item, fragment, start, end) for actor in required)
     if bookings:
         teaching = person_teaching_intervals(session, known,
             datetime.fromtimestamp(min(row["start"] for row in bookings), timezone.utc),

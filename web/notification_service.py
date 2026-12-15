@@ -188,11 +188,15 @@ def _visible(actor, pilot_enabled=False):
     academic = select(Notification.id, Notification.read_at, RequestHistory.created_at,
         RequestHistory.message, ResourceRequest.title.label('subject'), ResourceRequest.id.label('subject_id'),
         literal('academic').label('kind'), cast(literal(None), Integer).label('actor_id'),
-        Notification.recipient_id, literal('Published result').label('current_status'),
+        Notification.recipient_id, case((RequestHistory.kind == 'change_decision', 'Change review'),
+            (RequestHistory.kind == 'change_effective', 'Effective change'),
+            else_='Published result').label('current_status'),
         RequestHistory.id.label('review_version')).join(RequestHistory, RequestHistory.id == Notification.academic_history_id).join(
-        AllocationRun, AllocationRun.id == RequestHistory.run_id).join(ResourceRequest,
+        AllocationRun, AllocationRun.id == RequestHistory.run_id, isouter=True).join(ResourceRequest,
         ResourceRequest.id == RequestHistory.request_id).where(Notification.recipient_id == actor,
-        ResourceRequest.requester_id.in_(instructor), RequestHistory.kind == 'publication', AllocationRun.status == 'success')
+        ResourceRequest.requester_id.in_(instructor), or_(
+            (RequestHistory.kind == 'publication') & (AllocationRun.status == 'success'),
+            RequestHistory.kind.in_(('change_decision', 'change_effective'))))
     delegation = select(Notification.id, Notification.read_at, DelegatedResearchEvent.created_at,
         (literal('Research task ') + func.lower(DelegatedResearchEvent.kind) + literal('.')).label('message'),
         DelegatedResearchEvent.snapshot['title'].astext.label('subject'),

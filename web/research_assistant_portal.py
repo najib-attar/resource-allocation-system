@@ -6,17 +6,17 @@ from sqlalchemy import DateTime, String, and_, case, cast, false, func, literal,
 
 from .calendar_service import CalendarError, aware, local_instant, university_zone
 from .delegation_access import visible_associations
+from .effective_publication import active_items, personal_scope
 from .notification_service import NotificationService
 from .persistence.models import (
-    AcademicPeriod, Allocation, BusySlot, Course, CourseSection, CourseSession,
+    AcademicPeriod, BusySlot, Course, CourseSection, CourseSession,
     DelegatedResearchEvent, DelegatedResearchTask, LegacyCalendarBinding,
     ResearchAssociation, ResearchTask, ResourceRequest, User,
 )
-from .persistence.repository import state_row
 from .research_assistant_service import ResearchAssistantService, ResearchTaskError, ResearchTaskMissing, _task_id
 from .student_activity_service import DETAILS, GROUPS, TYPES, StudentActivityService
 from .teaching_calendar import _personal_sections
-from .university_calendar import UniversityCalendarService, personal_academic_requests, selection
+from .university_calendar import UniversityCalendarService, selection
 
 
 TASK_STATUSES = ('Open', 'Pending', 'In Progress', 'Completed', 'Cancelled')
@@ -68,7 +68,7 @@ def _task_activity(tasks):
         false().label('upcoming'), (literal('Assigned by ') + tasks.c.assigner).label('note'))
 
 
-def _academic_records(actor, run, today):
+def _academic_records(actor, today):
     """One activity per academic record. Calendar expands individual occurrences."""
     def record(key, title, status, bucket, note):
         return select(literal('academic_commitment').label('kind'), key.label('id'), title.label('title'),
@@ -77,13 +77,12 @@ def _academic_records(actor, run, today):
             false().label('upcoming'), note.label('note'))
 
     request = ResourceRequest
-    bound = select(LegacyCalendarBinding.id).where(LegacyCalendarBinding.request_id == request.id).exists()
-    allocated = select(Allocation.id).where(Allocation.run_id == run, Allocation.request_id == request.id).exists()
+    bound = func.jsonb_array_length(active_items.c.item["bindings"]) > 0
     published = record(literal('allocation:') + cast(request.id, String),
         func.coalesce(func.nullif(request.title, ''), func.nullif(request.purpose, ''), 'Academic allocation'),
         literal('Approved'), literal('active'),
         case((bound, 'Published allocation'), else_='Published allocation · Unresolved dates')
-    ).where(personal_academic_requests(actor), allocated) if run is not None else None
+    ).join(active_items, active_items.c.request_id == request.id).where(personal_scope(actor), active_items.c.reserved)
 
     slot = BusySlot
     bound = select(LegacyCalendarBinding.id).where(LegacyCalendarBinding.busy_slot_id == slot.id).exists()
@@ -168,7 +167,7 @@ class ResearchAssistantPortal:
         with self.database.transaction(read_only=True) as session:
             ResearchAssistantService._require(session, actor)
             rows = self._sources(session, actor, now)
-            rows += _academic_records(actor, state_row(session).active_run_id, now.astimezone(university_zone()).date())
+            rows += _academic_records(actor, now.astimezone(university_zone()).date())
             rows.append(_task_activity(_tasks(actor)))
             source = union_all(*rows).subquery()
             query = select(source)

@@ -11,10 +11,10 @@ from .academic_eligibility import administrator, outstanding_legacy_query
 from .admin_management_service import configuration_gaps, unresolved_records
 from .calendar_service import university_zone
 from .equipment_access import custodian_faculties
+from .effective_publication import active_items, current
 from .feedback_access import managed_scope, room_faculties
 from .notification_service import _visible
 from .persistence.models import (Allocation, AllocationRun, BorrowItem, BorrowRequest, EquipmentReservation, EquipmentUnit,
-    LegacyCalendarBinding,
     EquipmentType, RequestDecision, RequestEligibility, Resource, ResourceFeedback,
     OrganizationUnit, ResourceRequest, StudentRoomRequest, User, WaitingListEntry, WaitingOffer, WaitingResourceHold)
 from .persistence.repository import state_row
@@ -94,19 +94,19 @@ class AdminDashboardService:
                 AllocationRun.id == state.active_run_id)).first() if state.active_run_id else None
             visible = _visible(actor)
             follow_up = self._follow_up(session, scopes, state, now)
-            public_dated = select(ResourceRequest.id).where(ResourceRequest.calendar_public.is_(True),
-                select(Allocation.id).where(Allocation.run_id == state.active_run_id,
-                    Allocation.request_id == ResourceRequest.id).exists(),
-                select(LegacyCalendarBinding.id).where(LegacyCalendarBinding.request_id == ResourceRequest.id).exists())
+            effective = current(session)
+            status = active_items.c.item["decision"]["status"].as_string()
+            public_dated = select(active_items.c.request_id).where(active_items.c.reserved,
+                active_items.c.item["public"].as_boolean().is_(True),
+                func.jsonb_array_length(active_items.c.item["bindings"]) > 0)
             return dict(name=session.get(User, actor).name, queue=queue, queues=queues,
                 followUp=follow_up, configurationGaps=configuration_gaps(session),
-                unresolved=session.scalar(select(func.count()).select_from(unresolved_records(state.active_run_id))),
-                publicDated=self._count(session, public_dated),
+                unresolved=session.scalar(select(func.count()).select_from(unresolved_records())),
+                publicDated=self._count(session, public_dated), effectiveVersion=effective['id'] if effective else None,
                 legacyOutstanding=self._count(session, legacy), strategy=state.strategy,
                 activeRun=dict(id=run.id, strategy=run.strategy, created=run.created_at,
                     inputsChanged=run.input_revision != state.input_revision) if run else None,
-                allocationStates=dict(session.execute(select(RequestDecision.status, func.count()).where(
-                    RequestDecision.run_id == state.active_run_id).group_by(RequestDecision.status)).all()),
+                allocationStates=dict(session.execute(select(status, func.count()).select_from(active_items).group_by(status)).all()),
                 runs=[dict(id=r.id, strategy=r.strategy, status=r.status, created=r.created_at)
                     for r in session.execute(select(AllocationRun.id, AllocationRun.strategy, AllocationRun.status,
                         AllocationRun.created_at).order_by(AllocationRun.id.desc()).limit(self.LIMIT))],

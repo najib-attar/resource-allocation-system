@@ -48,9 +48,9 @@ approval and rejection retain their existing Inbox receipts. Successful
 allocation publications write a separate private Inbox notice for each
 processed professor-origin request revision in the published run.
 
-Published request modification and cancellation require versioned effective
-publications. The [R10 publication proposal](../professor-services/published-allocation-lifecycle-proposal.md)
-describes the boundary and the changes required for safe activation.
+Published requests use the D2 owner proposal and administrative review workflow.
+Approval preserves the incumbent. An authorized activation either releases the
+incumbent or publishes a genuine replacement. See [effective academic publication](../professor-services/effective-publication.md).
 
 R11 adds actions to My Courses for an exam, additional lecture, or laboratory
 session using the existing academic request form. Teaching-assignment section
@@ -119,7 +119,7 @@ stay visible when referenced by cancelled or inaccessible meetings.
 | Requirement | Disposition |
 |---|---|
 | R09 | Unified Availability covers current commitments, office hours, group settings and personal blocks. |
-| R10 | Eligibility and publication notices and unpublished withdrawal are implemented. Published cancellation and replacement are deferred to the Administration Portal effective-publication package. |
+| R10 | Owner withdrawal, eligibility and allocation notices, and D2 published cancellation and replacement are implemented. Separate decisions and effective activation are recorded in request history and the Inbox. |
 | R11 | My Courses uses explicit teaching-assignment and section links. |
 | R12 | Research task delegation uses explicit active administrative associations. |
 | R13 | Professor Home and My Activity use authorized read projections and existing action routes. |

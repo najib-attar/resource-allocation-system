@@ -1,6 +1,6 @@
 """Owner-scoped academic intake and tracking; independent of appointments."""
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from flask import Blueprint, abort, current_app, g, jsonify, redirect, render_template, request, url_for
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -16,6 +16,8 @@ from .calendar_service import CalendarError, university_zone
 from .professor_availability import read_availability
 from .research_assistant_service import ResearchTaskError
 from .research_delegation_routes import register_delegation_routes
+from .academic_change_service import AcademicChangeService, ChangeError
+from .persistence.validation import DataValidationError
 
 
 def create_professor_blueprint(database_provider):
@@ -41,6 +43,8 @@ def create_professor_blueprint(database_provider):
         return failure(str(error),403)
 
     @blueprint.errorhandler(ProfessorRequestError)
+    @blueprint.errorhandler(ChangeError)
+    @blueprint.errorhandler(DataValidationError)
     def invalid(error):
         return failure(str(error),400)
 
@@ -160,7 +164,46 @@ def create_professor_blueprint(database_provider):
 
     @blueprint.get('/requests/<int:request_id>')
     def page(request_id):
-        return render_template('professor_request.html',data=service().detail(g.principal.user_id,request_id))
+        data = service().detail(g.principal.user_id, request_id)
+        changes = AcademicChangeService(database_provider()).list_for(g.principal.user_id, request_id=request_id)
+        return render_template('professor_request.html', data=data, changes=changes[:25])
+
+    @blueprint.route('/requests/<int:request_id>/published-change', methods=['GET', 'POST'])
+    def propose_change(request_id):
+        actor = g.principal.user_id
+        item = service().detail(actor, request_id)['item']
+        if not item['canPropose']:
+            raise ChangeError('Choose an active published reservation.')
+        if request.method == 'GET':
+            return render_template('professor_published_change.html', item=item, resources=service().directory(actor)['resources'])
+        kind = request.form.get('kind')
+        changes, dates = {}, None
+        try:
+            if kind == 'replace':
+                if request.form.get('timeData'):
+                    changes['slots'] = parse_time_slots(request.form['timeData'])
+                if request.form.get('spaceId'):
+                    changes['spaceId'] = integer(request.form['spaceId'], 'resource', 1)
+                if request.form.get('participantCount'):
+                    changes['participantCount'] = integer(request.form['participantCount'], 'participant count', 1)
+                if request.form.get('first') or request.form.get('last'):
+                    dates = (date.fromisoformat(request.form.get('first', '')),
+                             date.fromisoformat(request.form.get('last', '')))
+            version = integer(request.form.get('publication'), 'publication', 1)
+            revision = integer(request.form.get('revision'), 'revision', 1)
+        except (EngineIntegrationError, ValueError) as error:
+            raise ChangeError('Enter valid weekly slots, dates, and current publication and request versions.') from error
+        key = AcademicChangeService(database_provider()).propose(actor, request_id, version, revision, kind,
+            request.form.get('reason', ''), changes, dates)
+        return redirect(url_for('professor.published_change', key=key), code=303)
+
+    @blueprint.get('/published-changes/<int:key>')
+    def published_change(key):
+        try:
+            view = AcademicChangeService(database_provider()).detail(g.principal.user_id, key)
+        except LookupError:
+            abort(404)
+        return render_template('academic_change.html', administrative=False, **view)
 
     @blueprint.post('/requests/<int:request_id>/withdraw')
     def withdraw(request_id):

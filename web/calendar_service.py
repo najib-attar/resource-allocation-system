@@ -7,9 +7,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import or_, select
 
-from .persistence.models import (AcademicPeriod, Allocation, AppointmentCommitment, BusySlot,
+from .persistence.models import (AcademicPeriod, AppointmentCommitment, BusySlot,
                                  CalendarBlock, LegacyCalendarBinding, ProfessorAvailability,
-                                 ResourceRequest, RequestParticipant, RoomOrganizerCommitment,
+                                 RoomOrganizerCommitment,
                                  GroupMeetingCommitment)
 from .persistence.repository import PersistenceError, state_row
 
@@ -95,26 +95,13 @@ def legacy_intervals(session, people, start, end, active_run_id=None, include_de
     if not people:
         return [], []
     busy = list(session.scalars(select(BusySlot).where(BusySlot.user_id.in_(people))))
-    allocations, participants = [], {}
-    if active_run_id is not None:
-        member_requests = select(RequestParticipant.request_id).where(RequestParticipant.user_id.in_(people))
-        allocations = list(session.execute(select(Allocation, ResourceRequest).join(
-            ResourceRequest, ResourceRequest.id == Allocation.request_id).where(
-                Allocation.run_id == active_run_id,
-                or_(ResourceRequest.requester_id.in_(people), ResourceRequest.id.in_(member_requests)))))
-    request_ids = {request.id for _, request in allocations}
-    if request_ids:
-        for request_id, user_id in session.execute(select(RequestParticipant.request_id, RequestParticipant.user_id).where(
-                RequestParticipant.request_id.in_(request_ids), RequestParticipant.user_id.in_(people))):
-            participants.setdefault(request_id, []).append(user_id)
-    busy_bindings, request_bindings = {}, {}
-    bindings = session.execute(select(LegacyCalendarBinding, AcademicPeriod).join(
-        AcademicPeriod, AcademicPeriod.id == LegacyCalendarBinding.period_id).where(or_(
-            LegacyCalendarBinding.busy_slot_id.in_([row.id for row in busy]),
-            LegacyCalendarBinding.request_id.in_(request_ids))))
-    for binding, period in bindings:
-        target = busy_bindings if binding.busy_slot_id is not None else request_bindings
-        target.setdefault(binding.busy_slot_id if binding.busy_slot_id is not None else binding.request_id, []).append((binding, period))
+    from .effective_publication import applicable, for_people, title
+    published = list(for_people(session, people))
+    busy_bindings = {}
+    for binding, period in session.execute(select(LegacyCalendarBinding, AcademicPeriod).join(
+            AcademicPeriod, AcademicPeriod.id == LegacyCalendarBinding.period_id).where(
+                LegacyCalendarBinding.busy_slot_id.in_([row.id for row in busy]))):
+        busy_bindings.setdefault(binding.busy_slot_id, []).append((binding, period))
     output, unresolved = [], set()
 
     def project(ids, row, choices, title):
@@ -133,9 +120,17 @@ def legacy_intervals(session, people, start, end, active_run_id=None, include_de
 
     for row in busy:
         project([row.user_id], row, busy_bindings.get(row.id, []), row.reason or "University commitment")
-    for row, request in allocations:
-        project([request.requester_id] + participants.get(request.id, []), row, request_bindings.get(request.id, []),
-                request.title or request.purpose or "University commitment")
+    for item in published:
+        declaration = item["request"]
+        owners = people.intersection({declaration["requesterId"],
+                                     *(p["userId"] for p in declaration.get("participants", []))})
+        if not item["bindings"]:
+            unresolved.update(owners)
+            continue
+        dates = {interval for fragment in item["fragments"] for interval in applicable(item, fragment, start, end)}
+        output.extend({"userId": actor, "start": epoch(a), "end": epoch(b),
+                       **({"title": title(item)} if include_details else {})}
+                      for a, b in sorted(dates) for actor in sorted(owners))
     from .teaching_calendar import person_teaching_intervals
     output.extend(person_teaching_intervals(session, people, start, end, include_details))
     return output, sorted(unresolved)
@@ -162,7 +157,7 @@ def calendar_snapshot(session, organizer_id, professor_ids, invited_ids, duratio
         published.extend({"userId": row.user_id, "start": epoch(a), "end": epoch(b)} for a, b in
                          expand_weekly(row.day, row.start_minutes, row.end_minutes, row.valid_from, row.valid_until,
                                        row.timezone, start, end, row.excluded_dates))
-    busy, unresolved = legacy_intervals(session, people, start, end, state.active_run_id)
+    busy, unresolved = legacy_intervals(session, people, start, end)
     pilot = session.info.get("group_meeting_pilot")
     for model in (CalendarBlock, *COMMITMENT_MODELS):
         query = select(model).where(model.user_id.in_(people), model.start_at < end, model.end_at > start)

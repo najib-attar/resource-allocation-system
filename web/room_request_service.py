@@ -744,7 +744,7 @@ class RoomRequestService:
                 raise RoomRequestError('A waiting-list offer currently holds this room during the closure interval.')
             session.add(RoomClosure(resource_id=room_id,start_at=start,end_at=end,reason=reason))
             session.flush()
-            assert_room_publication(session,state.active_run_id)
+            assert_room_publication(session)
             state.calendar_revision += 1
             from .feedback_state import record_resource_action
             record_resource_action(session, 'room', room_id, actor, 'Dated closure added: '+start.isoformat()+' to '+end.isoformat()+'.')
@@ -846,7 +846,7 @@ def room_availability(session, actor, room_id, start, end):
         raise PermissionError('Room availability is not available to this identity.')
     room, policy = match
     zone = university_zone()
-    values, unresolved = room_usage_intervals(session, [room.id], start, end, state_row(session).active_run_id)
+    values, unresolved = room_usage_intervals(session, [room.id], start, end)
     intervals = [{'start': datetime.fromtimestamp(value['start'], zone),
                   'end': datetime.fromtimestamp(value['end'], zone)} for value in values]
     intervals.sort(key=lambda interval: (interval['start'], interval['end']))

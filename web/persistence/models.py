@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import BigInteger, Boolean, CheckConstraint, Computed, Date, DateTime, ForeignKey, ForeignKeyConstraint, Identity, Index, Integer, String, Text, UniqueConstraint, Uuid, func, text
 from sqlalchemy.dialects.postgresql import ExcludeConstraint, JSONB, TSTZRANGE
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from .effective_schema import register_effective_publication
 
 
 ROLES = ("Student", "TeachingAssistant", "Staff", "Instructor", "Administrator")
@@ -16,6 +17,9 @@ SPACE_TYPES = ("Classroom", "Laboratory", "MeetingRoom")
 
 class Base(DeclarativeBase):
     pass
+
+
+register_effective_publication(Base.metadata)
 
 
 def allowed(column, values):
@@ -288,6 +292,7 @@ class ApplicationState(Base):
     input_revision: Mapped[int] = mapped_column(BigInteger, default=0)
     strategy: Mapped[str] = mapped_column(String(50), default="greedy")
     active_run_id: Mapped[int | None] = mapped_column(ForeignKey("allocation_run.id"))
+    active_publication_id: Mapped[int | None] = mapped_column(ForeignKey("effective_publication.id"), deferred=True)
     calendar_revision: Mapped[int] = mapped_column(BigInteger, server_default="0")
     waiting_notice_minutes: Mapped[int | None] = mapped_column(Integer)
     recurring_limits: Mapped[dict] = mapped_column(JSONB, server_default="'{}'::jsonb")

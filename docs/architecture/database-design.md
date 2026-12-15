@@ -1,5 +1,12 @@
 # PostgreSQL application persistence and dated calendars
 
+## Effective academic publication (0051o)
+
+The active effective version supplies academic occupancy and current outcomes.
+The last ordinary run pointer remains the native history and eligibility-proof
+reference. See the [effective publication design](../professor-services/effective-publication.md)
+for immutable snapshots, provenance, the migration and the ER diagram.
+
 ## Generalized meeting pilot (0051f)
 
 The schema now has **75 application tables** plus Alembic. Six additive tables

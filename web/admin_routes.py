@@ -1,11 +1,17 @@
 """Administrative read pages; authoritative service routes retain all mutations."""
-from flask import Blueprint, g, redirect, render_template, request, url_for
+from pathlib import Path
+
+from flask import Blueprint, current_app, g, redirect, render_template, request, url_for
+from sqlalchemy.exc import SQLAlchemyError
 
 from .admin_dashboard_service import AdminDashboardService
 from .admin_management_service import AdministrationManagement
 from .research_assistant_service import ResearchTaskError
 from .research_delegation_routes import form_number
 from .research_delegation_service import ResearchAssociationService
+from .academic_change_service import AcademicChangeService
+from .engine_gateway import EngineGateway
+from .persistence.repository import PersistenceError
 
 
 def create_administration_blueprint(database_provider):
@@ -57,6 +63,39 @@ def create_administration_blueprint(database_provider):
     @blueprint.get('/academic')
     def academic():
         return management('academic', 'sections', 'kind')
+
+    @blueprint.get('/academic/changes')
+    def academic_changes():
+        page = form_number(request.args, 'page', 1)
+        proposals = AcademicChangeService(database_provider()).list_for(g.principal.user_id, page=page)
+        return render_template('administration/academic_changes.html', proposals=proposals[:25],
+                               page=page, has_next=len(proposals) > 25 and page < 10000)
+
+    @blueprint.route('/academic/changes/<int:key>', methods=['GET', 'POST'])
+    def academic_change(key):
+        gateway = EngineGateway(Path(__file__).resolve().parent.parent, current_app.config['BACKEND_TIMEOUT'],
+                                current_app.logger)
+        service = AcademicChangeService(database_provider(), gateway)
+        actor = g.principal.user_id
+        if request.method == 'POST':
+            revision = form_number(request.form, 'revision')
+            action = request.form.get('action')
+            try:
+                if action in ('approve', 'reject'):
+                    service.decide(actor, key, revision, action == 'approve', request.form.get('reason', ''))
+                elif action == 'run':
+                    service.run_candidate(actor, key, revision)
+                elif action == 'activate':
+                    service.activate(actor, key, revision)
+                else:
+                    raise ValueError('Choose an academic publication action.')
+            except PersistenceError as error:
+                return render_template('administration/error.html', message=str(error)), 409
+            except SQLAlchemyError:
+                return render_template('administration/error.html',
+                    message='The change could not be saved. Reopen the proposal to check its current state.'), 409
+            return redirect(url_for('administration.academic_change', key=key), code=303)
+        return render_template('academic_change.html', administrative=True, **service.detail(actor, key, administrative=True))
 
     @blueprint.get('/runs/<int:run_id>')
     def run(run_id):

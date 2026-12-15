@@ -1,0 +1,29 @@
+{% extends 'service_base.html' %}
+{% block title %}Propose an academic change | Campus Space{% endblock %}
+{% block page_heading %}Propose an academic change{% endblock %}
+{% block service_eyebrow %}Academic requests{% endblock %}
+{% block service_intro %}Request a cancellation or replacement for {{ item.title }}. The original reservation stays effective through submission and review.{% endblock %}
+{% block service_content %}
+<section class="panel">
+  <h2>Published request #{{ item.id }}</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="publication" value="{{ item.effectivePublicationId }}">
+    <input type="hidden" name="revision" value="{{ item.revision }}">
+    <label>Reason <textarea name="reason" required maxlength="2000" rows="4"></textarea></label>
+    <h3>Replacement details</h3>
+    <p>Leave any field blank to keep the current value. Enter both dates to change applicability.</p>
+    <div class="appointment-grid">
+      <label>Weekly slots <input name="timeData" placeholder="1-10:00-11:00" maxlength="2000"><small>Use weekday 1–7 and 24-hour times. Separate recurring slots with semicolons.</small></label>
+      <label>Requested resource <select name="spaceId"><option value="">Keep current resource</option>{% for room in resources %}<option value="{{ room.id }}">{{ room.name }} · {{ room.building }}</option>{% endfor %}</select></label>
+      <label>Participant count <input type="number" name="participantCount" min="1" max="2147483647"></label>
+      <label>From <input type="date" name="first"></label>
+      <label>Through <input type="date" name="last"></label>
+    </div>
+    <div class="service-actions">
+      <button class="button-primary" name="kind" value="replace">Request replacement</button>
+      <button class="button-secondary" name="kind" value="cancel">Request cancellation</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

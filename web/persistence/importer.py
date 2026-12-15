@@ -4,13 +4,14 @@ import csv
 import uuid
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from ..engine_gateway import EngineIntegrationError, PROTOCOL_VERSION
 from ..input_validation import integer, minutes, parse_time_slots
 from .models import Base, BusySlot, OrganizationUnit, RequestHistory, RequestEligibility, Resource, ResourceRequest, Role, ROLES, STRATEGIES, User, UserRole
 from .validation import DataValidationError as ImportValidationError, require, validate_snapshot
 from .repository import PROFILE_FIELDS, PersistenceError, advance_identity, insert_request, state_row, validate_unit_hierarchy
+from .effective_schema import EFFECTIVE_TABLES
 
 
 def csv_bool(value, default=False):
@@ -161,8 +162,10 @@ def populate_empty_database(database, snapshot, unit_definitions=None, event_kin
         raise ImportValidationError(str(error)) from error
     with database.transaction() as session:
         state = state_row(session, lock=True)
+        # The immediate pre-publication schema is also an import target for backfill.
+        pre_publication = session.scalar(text("SELECT version_num FROM alembic_version")) == "0051n"
         for table in Base.metadata.sorted_tables:
-            if table.name != "application_state":
+            if table.name != "application_state" and not (pre_publication and table.name in EFFECTIVE_TABLES):
                 require(session.scalar(select(func.count()).select_from(table)) == 0, "Database already contains application data; import refused.")
         require(state.input_revision == 0 and state.active_run_id is None, "Database is not an empty migration target.")
         names = list(ROLES)

@@ -5,9 +5,10 @@ import hashlib
 import json
 
 from sqlalchemy import or_, select
-from .persistence.models import (Allocation, ApplicationState, EligibilityEvent, LoginAccount,
-    Notification, RequestDecision, RequestEligibility, RequestHistory, ResourceRequest, Role, User,
+from .persistence.models import (EligibilityEvent, LoginAccount,
+    Notification, RequestEligibility, RequestHistory, ResourceRequest, Role, User,
     AcademicRequestSection, Course, CourseSection, ExamDetails, RequestParticipant, RequestSlot, RequestWithdrawal, Resource)
+from .effective_publication import active_items, retirements
 from .persistence.repository import PersistenceError, StaleRun, state_row
 
 
@@ -26,9 +27,7 @@ def administrator(session, actor):
 def outstanding_legacy_query():
     """One legacy publication barrier predicate for enforcement and summaries."""
     return (select(ResourceRequest.id).join(RequestEligibility,
-        RequestEligibility.request_id == ResourceRequest.id).join(RequestDecision,
-        RequestDecision.request_id == ResourceRequest.id).join(ApplicationState,
-        ApplicationState.active_run_id == RequestDecision.run_id).where(RequestEligibility.origin == 'Legacy',
+        RequestEligibility.request_id == ResourceRequest.id).join(active_items, active_items.c.request_id == ResourceRequest.id).where(RequestEligibility.origin == 'Legacy',
         or_(RequestEligibility.status == 'Pending Eligibility Review',
             RequestEligibility.reviewed_revision.is_distinct_from(ResourceRequest.revision)))
         .order_by(ResourceRequest.id))
@@ -87,12 +86,12 @@ class EligibilityService:
     def list_for(self, actor):
         with self.database.transaction(read_only=True) as session:
             administrator(session,actor)
-            active = state_row(session).active_run_id
-            reserved = set(session.scalars(select(Allocation.request_id).where(Allocation.run_id == active)))
+            reserved = set(session.scalars(select(active_items.c.request_id).where(active_items.c.reserved)))
+            retired = set(session.scalars(select(retirements.c.request_id)))
             return dict(outstandingLegacy=outstanding_legacy(session),items=[dict(id=r.id,title=r.title,
                 type=r.type,ownerId=r.requester_id,ownerName=u.name,revision=r.revision,status=e.status,
                 reviewVersion=e.version,origin=e.origin,reason=e.reason,publishedReservation=r.id in reserved,
-                withdrawn=w is not None)
+                withdrawn=w is not None, retired=r.id in retired)
                 for r,e,u,w in session.execute(select(ResourceRequest,RequestEligibility,User,RequestWithdrawal)
                     .join(RequestEligibility,RequestEligibility.request_id == ResourceRequest.id)
                     .join(User,User.id == ResourceRequest.requester_id)
@@ -115,8 +114,9 @@ class EligibilityService:
                 raise PermissionError('Another administrator must review your own academic request.')
             if row.revision != revision or meta.version != version:
                 raise EligibilityError('This request or eligibility decision changed. Refresh before reviewing.')
-            if session.get(RequestWithdrawal, key) is not None:
-                raise EligibilityError('This request was withdrawn and cannot be reviewed.')
+            if session.get(RequestWithdrawal, key) is not None or session.scalar(
+                    select(retirements.c.request_id).where(retirements.c.request_id == key)) is not None:
+                raise EligibilityError('This request was withdrawn or retired and cannot be reviewed.')
             meta.status = 'Eligible' if approve else 'Eligibility Rejected'
             meta.version += 1
             meta.reviewed_revision, meta.reviewer_id = revision, actor
@@ -140,18 +140,18 @@ class EligibilityService:
                 .where(ResourceRequest.id==key)).first()
             if value is None:raise EligibilityError('Academic request not found.')
             r,e,u,resource=value
-            active=state_row(session).active_run_id
             exam=session.get(ExamDetails,key)
             return dict(id=r.id,title=r.title,purpose=r.purpose,type=r.type,ownerId=u.id,ownerName=u.name,
                 facultyDeclaration=r.faculty_declaration,count=r.participant_count,resource=resource.name,
                 feature=r.required_feature,building=r.required_building,revision=r.revision,reviewVersion=e.version,
                 status=e.status,reason=e.reason,origin=e.origin,withdrawn=session.get(RequestWithdrawal,key) is not None,
+                retired=session.scalar(select(retirements.c.request_id).where(retirements.c.request_id == key)) is not None,
                 linkedSections=session.execute(select(Course.code, CourseSection.crn)
                     .select_from(AcademicRequestSection).join(CourseSection,CourseSection.id==AcademicRequestSection.section_id)
                     .join(Course,Course.id==CourseSection.course_id)
                     .where(AcademicRequestSection.request_id==key).order_by(CourseSection.id)).all(),
-                currentAllocationStatus=session.scalar(select(RequestDecision.status).where(RequestDecision.run_id==active,RequestDecision.request_id==key)),
-                publishedReservation=session.scalar(select(Allocation.id).where(Allocation.run_id==active,Allocation.request_id==key).limit(1)) is not None,
+                currentAllocationStatus=session.scalar(select(active_items.c.item['decision']['status'].as_string()).where(active_items.c.request_id == key)),
+                publishedReservation=session.scalar(select(active_items.c.request_id).where(active_items.c.reserved, active_items.c.request_id == key)) is not None,
                 slots=[dict(day=s.day,startMinutes=s.start_minutes,endMinutes=s.end_minutes) for s in session.scalars(select(RequestSlot).where(RequestSlot.request_id==key).order_by(RequestSlot.ordinal))],
                 exam=dict(courseCode=exam.course_code,courseName=exam.course_name,examType=exam.exam_type,canSplitAcrossRooms=exam.can_split) if exam else None,
                 participants=[dict(name=person.name,role=p.role) for p,person in session.execute(select(RequestParticipant,User).join(User,User.id==RequestParticipant.user_id).where(RequestParticipant.request_id==key).order_by(RequestParticipant.ordinal))])

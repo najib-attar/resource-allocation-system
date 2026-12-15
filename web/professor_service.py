@@ -2,17 +2,23 @@
 import re
 from sqlalchemy import case, delete, exists, func, or_, select
 
-from .persistence.models import (AcademicPeriod, Allocation, AllocationRun, ExamDetails,
-    LegacyCalendarBinding, LoginAccount, RequestDecision, RequestHistory,
+from .persistence.models import (AcademicPeriod, AllocationRun, ExamDetails,
+    LegacyCalendarBinding, LoginAccount, RequestHistory,
     RequestParticipant, RequestSlot, Resource, ResourceRequest, Role, User, RequestEligibility,
-    AcademicRequestSection, AllocationEligibility, Course, CourseSection, EligibilityEvent, RequestWithdrawal)
+    AcademicRequestSection, Course, CourseSection, EligibilityEvent, RequestWithdrawal)
 from .persistence.repository import state_row, save_request_in_session
 from .persistence.validation import DataValidationError, validate_request
 from .course_request_scope import assigned_course
+from .effective_publication import active_items, current, retirements
+
+EFFECTIVE_STATUS = case((retirements.c.request_id.is_not(None), 'Retired'),
+    else_=active_items.c.item['decision']['status'].as_string())
+EFFECTIVE_REASON = active_items.c.item['decision']['rejectionReason'].as_string()
+
 
 
 ACADEMIC_TYPES = {'Exam', 'OneTime', 'Recurring', 'CommitteeMeeting'}
-STATUSES = {'Pending', 'Approved', 'Rejected', 'Withdrawn'}
+STATUSES = {'Pending', 'Approved', 'Rejected', 'Withdrawn', 'Retired'}
 
 
 class ProfessorRequestError(ValueError):
@@ -38,13 +44,12 @@ class ProfessorService:
         return (run.id if run else None), bool(run and run.input_revision != state.input_revision)
 
     def _query(self, actor, run_id):
-        current = exists(select(AllocationEligibility.request_id).where(AllocationEligibility.run_id == run_id,
-            AllocationEligibility.request_id == ResourceRequest.id,AllocationEligibility.request_revision == ResourceRequest.revision))
-        legacy = (RequestEligibility.origin == 'Legacy') & (RequestEligibility.legacy_revision == ResourceRequest.revision)
-        return (select(ResourceRequest, Resource, RequestDecision.status, RequestDecision.reason, RequestEligibility,
+        return (select(ResourceRequest, Resource, EFFECTIVE_STATUS, EFFECTIVE_REASON, RequestEligibility,
             RequestWithdrawal.request_revision).join(Resource,
-            Resource.id == ResourceRequest.resource_id).join(RequestEligibility,RequestEligibility.request_id == ResourceRequest.id).outerjoin(RequestDecision,
-            (RequestDecision.request_id == ResourceRequest.id) & (RequestDecision.run_id == run_id) & or_(current,legacy))
+            Resource.id == ResourceRequest.resource_id).join(RequestEligibility,
+            RequestEligibility.request_id == ResourceRequest.id).outerjoin(active_items,
+            active_items.c.request_id == ResourceRequest.id).outerjoin(retirements,
+            retirements.c.request_id == ResourceRequest.id)
             .outerjoin(RequestWithdrawal, RequestWithdrawal.request_id == ResourceRequest.id)
             .where(ResourceRequest.requester_id == actor, ResourceRequest.type.in_(ACADEMIC_TYPES)))
 
@@ -84,7 +89,7 @@ class ProfessorService:
                 query = query.where(ResourceRequest.type == request_type)
             if status:
                 query = query.where(case((RequestWithdrawal.request_id.is_not(None), 'Withdrawn'),
-                    else_=func.coalesce(RequestDecision.status, 'Pending')) == status)
+                    else_=func.coalesce(EFFECTIVE_STATUS, 'Pending')) == status)
             total = session.scalar(select(func.count()).select_from(query.subquery()))
             items = [self._summary(*row) for row in session.execute(query.order_by(
                 ResourceRequest.submission_order.desc()).limit(limit).offset(offset))]
@@ -113,12 +118,12 @@ class ProfessorService:
                 for participant, person in session.execute(select(RequestParticipant, User).join(User,
                     User.id == RequestParticipant.user_id).where(RequestParticipant.request_id == key)
                     .order_by(RequestParticipant.ordinal))]
-            item['allocations'] = [dict(resourceId=allocated.id, resourceName=allocated.name,
-                building=allocated.building, day=a.day, startMinutes=a.start_minutes,
-                endMinutes=a.end_minutes, assignedParticipants=a.assigned_participants)
-                for a, allocated in session.execute(select(Allocation, Resource).join(Resource,
-                    Resource.id == Allocation.resource_id).where(Allocation.run_id == run_id,
-                    Allocation.request_id == key).order_by(Allocation.engine_id))] if status else []
+            published = session.scalar(select(active_items.c.item).where(active_items.c.request_id == key))
+            item['allocations'] = [dict(resourceId=a['spaceId'], resourceName=a['spaceName'],
+                building=a['building'], **a['slot'], assignedParticipants=a['assignedParticipants'])
+                for a in published['fragments']] if published else []
+            item['canPropose'] = bool(item['allocations'])
+            item['effectivePublicationId'] = published_version['id'] if (published_version := current(session)) else None
             item['history'] = [dict(id=h.id, kind=h.kind, message=h.message, createdAt=h.created_at.isoformat())
                 for h in session.scalars(select(RequestHistory).where(RequestHistory.request_id == key)
                                         .order_by(RequestHistory.created_at, RequestHistory.id))]
@@ -129,9 +134,10 @@ class ProfessorService:
                 for binding, period in session.execute(select(LegacyCalendarBinding, AcademicPeriod)
                     .join(AcademicPeriod, AcademicPeriod.id == LegacyCalendarBinding.period_id)
                     .where(LegacyCalendarBinding.request_id == key).order_by(LegacyCalendarBinding.id))]
-            item['calendarPublic'] = row.calendar_public
-            item['canRevise'] = withdrawn is None and session.scalar(select(RequestDecision.request_id)
-                .where(RequestDecision.run_id == run_id, RequestDecision.request_id == key).limit(1)) is None
+            if published:
+                item['academicBindings'] = published['bindings']
+            item['calendarPublic'] = published['public'] if published else row.calendar_public
+            item['canRevise'] = withdrawn is None and published is None and status != 'Retired'
             item['canWithdraw'] = item['canRevise'] and eligibility.status in ('Pending Eligibility Review', 'Eligible')
             item['linkedSections'] = [dict(id=section.id, crn=section.crn, code=course.code, title=course.title)
                 for section, course in session.execute(select(CourseSection, Course)
@@ -173,10 +179,9 @@ class ProfessorService:
                 raise PermissionError('This academic request is unavailable or private.')
             if row.revision != revision or session.get(RequestWithdrawal, key):
                 raise ProfessorRequestError('The request changed or was already withdrawn.')
-            published = session.scalar(select(RequestDecision.request_id).where(RequestDecision.run_id == state.active_run_id,
-                RequestDecision.request_id == key).limit(1))
-            if published is not None:
-                raise ProfessorRequestError('A request in the current publication cannot be withdrawn.')
+            published = session.scalar(select(active_items.c.request_id).where(active_items.c.request_id == key))
+            if published is not None or session.scalar(select(retirements.c.request_id).where(retirements.c.request_id == key)) is not None:
+                raise ProfessorRequestError('Published or retired requests cannot be withdrawn.')
             if session.get(RequestEligibility, key).status not in ('Pending Eligibility Review', 'Eligible'):
                 raise ProfessorRequestError('Only pending or eligible unpublished requests can be withdrawn.')
             session.add(RequestWithdrawal(request_id=key, request_revision=revision))
@@ -206,7 +211,8 @@ class ProfessorService:
                     raise ProfessorRequestError('The request changed. Refresh before revising.')
                 if session.get(RequestWithdrawal, key):
                     raise ProfessorRequestError('Withdrawn requests are preserved as history.')
-                if state.active_run_id is not None and session.get(RequestDecision, (state.active_run_id, key)) is not None:
+                if (session.scalar(select(active_items.c.request_id).where(active_items.c.request_id == key)) is not None
+                        or session.scalar(select(retirements.c.request_id).where(retirements.c.request_id == key)) is not None):
                     raise ProfessorRequestError('Requests included in the active publication are read-only, even after eligibility changes. An authorized replacement publication must occur before revision.')
                 linked = list(session.scalars(select(AcademicRequestSection.section_id)
                     .where(AcademicRequestSection.request_id == key).order_by(AcademicRequestSection.section_id)))

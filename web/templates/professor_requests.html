@@ -10,7 +10,7 @@
 <section class="panel"><h2>Your requests <span class="service-count">{{ data.total }}</span></h2>
   <form method="get"><div class="appointment-grid">
     <label>Request type <select name="type"><option value="">All types</option>{% for kind in ['Exam','OneTime','Recurring','CommitteeMeeting'] %}<option value="{{ kind }}"{% if request.args.get('type')==kind %} selected{% endif %}>{{ academic_type(kind) }}</option>{% endfor %}</select></label>
-    <label>Allocation outcome <select name="status"><option value="">All outcomes</option>{% for state in ['Pending','Approved','Rejected','Withdrawn'] %}<option{% if request.args.get('status')==state %} selected{% endif %}>{{ state }}</option>{% endfor %}</select></label>
+    <label>Allocation outcome <select name="status"><option value="">All outcomes</option>{% for state in ['Pending','Approved','Rejected','Withdrawn','Retired'] %}<option{% if request.args.get('status')==state %} selected{% endif %}>{{ state }}</option>{% endfor %}</select></label>
     <label>Requests per page <select name="limit">{% if data.limit not in [10,25,50,100] %}<option selected>{{ data.limit }}</option>{% endif %}{% for limit in [10,25,50,100] %}<option{% if data.limit==limit %} selected{% endif %}>{{ limit }}</option>{% endfor %}</select></label>
   </div><div class="service-actions"><button class="button-primary">Apply filters</button><a class="service-button" href="{{ url_for('professor.pages') }}">Reset filters</a></div></form>
   <div class="service-list">{% for item in data['items'] %}<article class="service-row"><span class="service-row-icon">{{ icon('room',18) }}</span><div>

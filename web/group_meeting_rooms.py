@@ -125,7 +125,7 @@ def meeting_room_candidates(session, organizer, participant_ids, starts, duratio
         return {}
     span = timedelta(minutes=duration)
     occupied, unresolved = room_usage_intervals(session, [room.id for room, _, _ in rooms],
-        starts[0], starts[-1] + span, state_row(session).active_run_id)
+        starts[0], starts[-1] + span)
     busy = {}
     for row in occupied:
         busy.setdefault(row["resourceId"], []).append((row["start"], row["end"]))
@@ -248,7 +248,7 @@ def require_meeting_room(session, organizer, request_id, start, end, participant
             RoomAccess.resource_id == room.room_id, RoomAccess.user_id.in_(participant_ids))))
         if not set(participant_ids) <= allowed:
             raise MeetingRoomError("The restricted room must permit all selected participants.")
-    busy, unresolved = room_usage_intervals(session, [room.room_id], start, end, state_row(session).active_run_id,
+    busy, unresolved = room_usage_intervals(session, [room.room_id], start, end,
                                             exclude_request=request_id)
     if busy or unresolved:
         raise MeetingRoomError("The approved room conflicts with another protected use or has unresolved availability.")

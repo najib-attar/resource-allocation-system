@@ -8,10 +8,10 @@ from sqlalchemy import and_, or_, select
 from .calendar_service import CalendarError, aware, expand_weekly, local_instant, university_zone
 from .equipment_access import custodian_faculties
 from .personal_schedule_service import group_meeting_entries
-from .persistence.models import (AcademicPeriod, Allocation, Appointment, AppointmentInvitation,
+from .persistence.models import (AcademicPeriod, Appointment, AppointmentInvitation,
     AppointmentProfessor, BorrowItem, BorrowRequest, BusySlot, CalendarBlock, EquipmentReservation,
     EquipmentUnit, LegacyCalendarBinding, LoginAccount, RequestHistory,
-    RequestParticipant, Resource, ResourceRequest, Role, RoomInvitation, StudentRoomRequest, User)
+    Resource, ResourceRequest, Role, RoomInvitation, StudentRoomRequest, User)
 from .persistence.repository import state_row
 from .room_calendar import valid_approvers
 from .recurring_records import dated_occurrences, overlapping_series
@@ -74,11 +74,6 @@ def _identity(session, actor):
     if row is None or row[0].status.casefold() != 'active':
         raise PermissionError('An active university account is required.')
     return row[1].administrator or row[2].name == 'Administrator'
-
-
-def personal_academic_requests(actor):
-    return or_(ResourceRequest.requester_id == actor, ResourceRequest.id.in_(
-        select(RequestParticipant.request_id).where(RequestParticipant.user_id == actor)))
 
 
 class UniversityCalendarService:
@@ -245,45 +240,43 @@ class UniversityCalendarService:
             add(f'course:{item.id}:{int(a.timestamp())}', 'academic', f'{course.code} · {section.published_title}',
                 a, b, 'Confirmed', f'/courses/{course.id}', busy=not published, location=location,
                 note=f'Published teaching · CRN {section.crn}')
-        run_id = state_row(session).active_run_id
-        scope = ResourceRequest.calendar_public.is_(True) if published else personal_academic_requests(actor)
-        rows = list(session.execute(select(Allocation, ResourceRequest, Resource).join(ResourceRequest,
-            ResourceRequest.id == Allocation.request_id).join(Resource, Resource.id == Allocation.resource_id)
-            .where(Allocation.run_id == run_id, scope))) if run_id is not None else []
-        busy = [] if published else list(session.scalars(select(BusySlot).where(BusySlot.user_id == actor)))
-        request_ids, busy_ids = {r.id for _, r, _ in rows}, {b.id for b in busy}
-        bindings = {}
-        query = select(LegacyCalendarBinding, AcademicPeriod).join(AcademicPeriod,
-            AcademicPeriod.id == LegacyCalendarBinding.period_id).where(or_(LegacyCalendarBinding.request_id.in_(request_ids),
-                LegacyCalendarBinding.busy_slot_id.in_(busy_ids)))
-        for binding, period in session.execute(query):
-            key = ('request', binding.request_id) if binding.request_id is not None else ('busy', binding.busy_slot_id)
-            bindings.setdefault(key, []).append((binding, period))
+        from .effective_publication import active_items, applicable, items, personal_scope, title
+        scope = active_items.c.item["public"].as_boolean().is_(True) if published else personal_scope(actor)
+        rows = list(items(session, scope))
         instructors = {u.id: u.name for u in session.scalars(select(User).join(Role, Role.id == User.primary_role_id).where(
-            User.id.in_({r.academic_instructor_id for _, r, _ in rows}), Role.name == 'Instructor', User.status == 'active'))}
-        groups = {}
-        sources = [('request', r.id, allocation, r, room) for allocation, r, room in rows]
-        sources += [('busy', b.id, b, None, None) for b in busy]
-        for kind, key, slot, request, room in sources:
-            choices = bindings.get((kind, key), [])
-            if not choices:
-                warnings.add('Some university commitments have unresolved academic dates. They were not expanded; this calendar is not a complete availability check.')
-            for binding, period in choices:
+            User.id.in_({row["instructor"] for row in rows}), Role.name == 'Instructor', User.status == 'active'))}
+        warning = 'Some university commitments have unresolved academic dates. They were not expanded; this calendar is not a complete availability check.'
+        zone = university_zone()
+        for row in rows:
+            if not row["bindings"]:
+                warnings.add(warning)
+            groups = {}
+            for fragment in row["fragments"]:
+                for a, b in applicable(row, fragment, start, end):
+                    groups.setdefault((a, b), set()).add(fragment["spaceName"] +
+                        (' - ' + fragment["building"] if fragment["building"] else ''))
+            key = row["request"]["id"]
+            note = 'Published schedule' if published else 'Explicitly bound university commitment.'
+            if row["instructor"] in instructors:
+                note += ' Instructor: ' + instructors[row["instructor"]] + '.'
+            for (a, b), rooms in groups.items():
+                add(f'academic:request:{key}:{int(a.timestamp())}', 'academic', title(row), a, b, 'Confirmed',
+                    f'/calendar/academic/{key}?date={a.astimezone(zone).date().isoformat()}',
+                    busy=not published, note=note, location='; '.join(sorted(rooms)))
+
+        if not published:
+            for slot, binding, period in session.execute(select(BusySlot, LegacyCalendarBinding, AcademicPeriod)
+                    .outerjoin(LegacyCalendarBinding, LegacyCalendarBinding.busy_slot_id == BusySlot.id)
+                    .outerjoin(AcademicPeriod, AcademicPeriod.id == LegacyCalendarBinding.period_id)
+                    .where(BusySlot.user_id == actor)):
+                if binding is None:
+                    warnings.add(warning)
+                    continue
                 for a, b in expand_weekly(slot.day, slot.start_minutes, slot.end_minutes, period.start_date,
                         period.end_date, period.timezone, start, end, binding.excluded_dates, binding.week_start):
-                    group = groups.setdefault((kind, key, a, b), {'rooms': set(), 'request': request, 'slot': slot})
-                    if room:
-                        group['rooms'].add(room.name + (' - '+room.building if room.building else ''))
-        for (kind, key, a, b), group in groups.items():
-            request = group['request']
-            title = (request.title or 'University activity '+str(key)) if request else group['slot'].reason or 'University commitment'
-            instructor = instructors.get(request.academic_instructor_id) if request else None
-            note = ('Published schedule; this does not indicate enrollment.' if published else 'Explicitly bound university commitment.')
-            if instructor:
-                note += ' Instructor: '+instructor+'.'
-            add(f'academic:{kind}:{key}:{int(a.timestamp())}', 'academic', title, a, b, 'Confirmed',
-                '/calendar/academic/'+str(key)+'?date='+a.astimezone(university_zone()).date().isoformat() if request else '/appointments/calendar',
-                busy=not published, note=note, location='; '.join(sorted(group['rooms'])))
+                    add(f'academic:busy:{slot.id}:{int(a.timestamp())}', 'academic', slot.reason or 'University commitment',
+                        a, b, 'Confirmed', '/appointments/calendar', busy=True,
+                        note='Explicitly bound university commitment.')
 
     def _equipment(self, session, actor, start, end, scope, now, add, *, deadlines_only=False):
         physical = select(BorrowItem.request_id).join(EquipmentReservation, EquipmentReservation.item_id == BorrowItem.id).where(or_(
@@ -344,13 +337,14 @@ class UniversityCalendarService:
         selected = selection('day', day)
         with self.database.transaction(read_only=True) as session:
             _identity(session, actor)
-            row = session.get(ResourceRequest, key)
-            own = row is not None and (row.requester_id == actor or session.get(RequestParticipant, (key, actor)) is not None)
-            if row is None or not (own or row.calendar_public):
+            from .effective_publication import active_items, personal_scope, title
+            row = session.execute(select(active_items.c.item, personal_scope(actor).label('own')).where(
+                active_items.c.request_id == key, active_items.c.reserved)).one_or_none()
+            if row is None or not (row.own or row.item['public']):
                 raise PermissionError('This academic activity is unavailable or private.')
-            events, warnings = self._read(session, actor, selected, {'academic'}, 'personal' if own else 'published')
+            events, warnings = self._read(session, actor, selected, {'academic'}, 'personal' if row.own else 'published')
             events = [e for e in events if e['id'].startswith('academic:request:'+str(key)+':')]
-            return {'title': row.title or 'University activity '+str(key), 'events': events, 'warnings': sorted(warnings)}
+            return {'title': title(row.item), 'events': events, 'warnings': sorted(warnings)}
 
     def publications(self, actor):
         with self.database.transaction(read_only=True) as session:
@@ -367,6 +361,7 @@ class UniversityCalendarService:
                 or (instructor is not None and (type(instructor) is not int or not 0 < instructor <= 2147483647))):
             raise CalendarError('Select a valid publication state and optional professor.')
         with self.database.transaction() as session:
+            state_row(session, True)
             if not _identity(session, actor):
                 raise PermissionError('University administration access is required.')
             row = session.get(ResourceRequest, key, with_for_update=True)

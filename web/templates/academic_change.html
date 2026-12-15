@@ -1,0 +1,61 @@
+{% extends 'service_base.html' %}
+{% from 'components/services.html' import weekly_slot %}
+{% block title %}Published change #{{ change.id }} | Campus Space{% endblock %}
+{% block page_heading %}Published change #{{ change.id }}{% endblock %}
+{% block service_eyebrow %}Academic publication{% endblock %}
+{% block service_intro %}{{ 'Cancellation' if change.kind == 'cancel' else 'Replacement' }} of {{ title }}{% endblock %}
+{% block service_actions %}
+{% if administrative %}<a class="service-button" href="{{ url_for('administration.academic_changes') }}">Published change proposals</a>
+{% else %}<a class="service-button" href="{{ url_for('professor.page', request_id=change.request_id) }}">Original request</a>{% endif %}
+{% endblock %}
+{% macro token() %}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="revision" value="{{ change.revision }}">
+{% endmacro %}
+{% block service_content %}
+<section class="panel">
+  <h2>{{ 'Stale publication' if stale else change.status }}</h2>
+  <p>Source request #{{ change.request_id }} · Revision {{ change.request_revision }} · Effective version {{ change.publication_id }}</p>
+  <p>{{ change.reason }}</p>
+  {% if stale %}<p class="service-notice">A newer effective publication superseded this proposal. The owner can submit a new proposal against the current reservation.</p>
+  {% elif change.status == 'Effective' and change.replacement_id and not administrative %}<p><a href="{{ url_for('professor.page', request_id=change.replacement_id) }}">Open the effective replacement request</a></p>
+  {% elif change.status != 'Effective' %}<p>The original reservation stays effective until an authorized activation.</p>{% endif %}
+  {% if change.proposed %}
+    <h3>Proposed requirements</h3>
+    <p>Requested resource #{{ change.proposed.spaceId }} · {{ change.proposed.participantCount }} participants</p>
+    {% for slot in change.proposed.slots %}<p>{{ weekly_slot(slot.day, slot.startMinutes, slot.endMinutes) }}</p>{% endfor %}
+    {% for binding in change.bindings %}<p>{{ binding.startDate }} through {{ binding.endDate }} · {{ binding.timezone }}</p>{% endfor %}
+  {% endif %}
+</section>
+{% if outcome %}
+<section class="panel">
+  <h2>Native candidate outcome</h2>
+  <p>{{ outcome.strategy }} · {{ outcome.decision.status if outcome.decision else 'No completed allocation' }}</p>
+  {% if outcome.decision and outcome.decision.rejectionReason %}<p>{{ outcome.decision.rejectionReason }}</p>{% endif %}
+  {% if outcome.error %}<p>{{ outcome.error }}</p>{% endif %}
+  {% if administrative %}<p>Input SHA-256 <code>{{ outcome.digest }}</code></p>{% endif %}
+  {% for room in outcome.fragments %}<p>{{ room.spaceName }} · {{ weekly_slot(room.slot.day, room.slot.startMinutes, room.slot.endMinutes) }} · {{ room.assignedParticipants }} seats</p>{% endfor %}
+</section>
+{% endif %}
+{% if administrative and not stale and change.owner_id != g.principal.user_id %}
+{% if change.status == 'Submitted' %}
+<section class="panel"><h2>Review proposal</h2>
+  <form method="post">{{ token() }}<label>Decision reason <textarea name="reason" required maxlength="2000" rows="4"></textarea></label>
+    <div class="service-actions"><button name="action" value="approve" class="button-primary">Approve for processing</button>
+    <button name="action" value="reject" class="button-secondary">Reject proposal</button></div>
+  </form>
+</section>
+{% elif change.status == 'Approved' and change.kind == 'replace' %}
+<section class="panel"><h2>Run replacement candidate</h2>
+  <form method="post">{{ token() }}<button name="action" value="run" class="button-primary">Run native candidate</button></form>
+</section>
+{% elif change.status == 'Candidate ready' or (change.status == 'Approved' and change.kind == 'cancel') %}
+<section class="panel"><h2>Effective publication</h2>
+  <form method="post">{{ token() }}<button name="action" value="activate" class="button-primary">Activate {{ 'replacement' if change.kind == 'replace' else 'cancellation' }}</button></form>
+</section>
+{% endif %}
+{% endif %}
+<section class="panel"><h2>Proposal history</h2>
+  <ol class="service-history">{% for event in history %}<li><strong>{{ event.status }}</strong> · {{ event.created_at|university_time }}<p>{{ event.reason }}</p></li>{% endfor %}</ol>
+</section>
+{% endblock %}

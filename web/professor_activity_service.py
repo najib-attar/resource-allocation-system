@@ -7,10 +7,10 @@ from sqlalchemy import DateTime, Integer, String, and_, case, cast, false, func,
 from .calendar_service import CalendarError, aware, university_zone
 from .delegation_access import visible_associations
 from .persistence.models import (Appointment, AppointmentInvitation, AppointmentProfessor, DelegatedResearchEvent,
-    DelegatedResearchTask, GroupMeeting, RequestDecision, RequestEligibility, RequestHistory,
+    DelegatedResearchTask, GroupMeeting, RequestEligibility, RequestHistory,
     RequestWithdrawal, ResearchAssociation, ResourceRequest, StudentRoomRequest)
 from .persistence.repository import state_row
-from .professor_service import ProfessorService
+from .professor_service import EFFECTIVE_STATUS, ProfessorService
 from .student_activity_service import (DETAILS, GROUPS, TYPES, StudentActivityService,
     _activity, _equipment, _meeting_bucket, _meetings, _rooms, _waiting)
 
@@ -40,15 +40,15 @@ def _appointments(actor, now):
 
 
 def academic_activity(service, actor, run):
-    request, review, result = ResourceRequest, RequestEligibility, RequestDecision
+    request, review = ResourceRequest, RequestEligibility
     withdrawn = RequestWithdrawal.request_id.is_not(None)
     review_rejected = review.status == 'Eligibility Rejected'
-    has_result = result.status.is_not(None)
+    has_result = EFFECTIVE_STATUS.is_not(None)
     updated = select(func.max(RequestHistory.created_at)).where(
         RequestHistory.request_id == request.id).correlate(request).scalar_subquery()
-    status = case((withdrawn, 'Withdrawn'), else_=func.coalesce(result.status, review.status))
-    bucket = case((withdrawn, 'unsuccessful'), (result.status == 'Approved', 'active'),
-                  (result.status == 'Rejected', 'unsuccessful'), (review_rejected, 'unsuccessful'), else_='pending')
+    status = case((withdrawn, 'Withdrawn'), else_=func.coalesce(EFFECTIVE_STATUS, review.status))
+    bucket = case((withdrawn, 'unsuccessful'), (EFFECTIVE_STATUS == 'Approved', 'active'),
+                  (EFFECTIVE_STATUS.in_(('Rejected', 'Retired')), 'unsuccessful'), (review_rejected, 'unsuccessful'), else_='pending')
     return service._query(actor, run).with_only_columns(
         literal('academic').label('kind'), request.id.label('id'),
         func.coalesce(func.nullif(request.title, ''), func.nullif(request.purpose, ''), 'Academic request').label('title'),
@@ -57,7 +57,7 @@ def academic_activity(service, actor, run):
         case((and_(~withdrawn, ~has_result, review_rejected), 'Revise eligibility-rejected request')).label('action'),
         cast(literal(None), DateTime(timezone=True)).label('deadline'), false().label('upcoming'),
         (literal('Eligibility: ') + review.status + literal(' · Allocation: ') +
-         func.coalesce(result.status, 'No current result')).label('note'), request.revision.label('revision'))
+         func.coalesce(EFFECTIVE_STATUS, 'No current result')).label('note'), request.revision.label('revision'))
 
 
 def research_activity(actor):
