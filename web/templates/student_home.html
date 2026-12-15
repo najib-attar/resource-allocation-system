@@ -13,9 +13,9 @@
       <p class="student-eyebrow"><time datetime="{{ home.today.isoformat() }}">{{ home.now.strftime('%A, %d %B %Y') }}</time></p>
       <h1>Welcome, {{ home.profile.name|person_name }}</h1>
     </div>
-    <a class="button-secondary" href="{{ url_for('appointments.new') }}">Schedule an appointment</a>
   </header>
 
+  {% include "components/_workspace_actions.html" %}
   <nav class="student-dashboard-metrics" aria-label="Activity summary">
     {% for key, label, filter in [('actions', 'Requires attention', 'action'), ('upcoming', 'Upcoming', 'upcoming'), ('pending', 'Pending', 'pending')] %}
     <a href="{{ url_for('student.activity', status=filter) }}"><span>{{ label }}</span><strong>{{ home.summary[key] }}</strong></a>
@@ -63,17 +63,5 @@
     </div>
   </div>
 
-  <section aria-labelledby="services-heading" class="panel student-dashboard-services">
-    <div class="student-section-heading"><h2 id="services-heading">Student services</h2></div>
-    <div class="service-actions">
-      <a class="button-secondary" href="{{ url_for('group_meetings.index' if unified_meetings_enabled else 'appointments.index') }}">{{ 'Meetings' if unified_meetings_enabled else 'Appointments' }}</a>
-      {% if group_meetings_enabled and not unified_meetings_enabled %}<a class="button-secondary" href="{{ url_for('group_meetings.index') }}">Group meetings</a>{% endif %}
-      <a class="button-secondary" href="{{ url_for('rooms.index') }}">Rooms</a>
-      <a class="button-secondary" href="{{ url_for('equipment.index') }}">Equipment</a>
-      <a class="button-secondary" href="{{ url_for('waiting.index') }}">Waiting Lists</a>
-      <a class="button-secondary" href="{{ url_for('courses.mine', date=home.today) }}">My Courses</a>
-      <a class="button-secondary" href="{{ url_for('feedback.index') }}">Report a resource issue</a>
-    </div>
-  </section>
 </div>
 {% endblock %}

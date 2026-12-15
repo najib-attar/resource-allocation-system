@@ -1,0 +1,201 @@
+/* Common layout and interaction surfaces for Campus Space. */
+.campus-shell {
+    --workspace-navy: #173650;
+    --workspace-ink: #182d40;
+    --workspace-muted: #455e71;
+    --workspace-wash: #f4f7fa;
+    --workspace-border: #d5e0e8;
+    --workspace-gap: 1rem;
+    --ui-sidebar-width: 230px;
+    color: var(--workspace-ink);
+    background: var(--workspace-wash);
+    font-family: system-ui, "Segoe UI", sans-serif;
+}
+.campus-shell .app-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: var(--ui-sidebar-width);
+    padding: 18px 13px;
+    background: var(--workspace-navy);
+    color: #fff;
+    border: 0;
+    overflow-y: auto;
+}
+.campus-shell .app-sidebar .sidebar-note { display: none; }
+.campus-shell .app-sidebar .app-brand { display: flex; color: #fff; padding: 2px 8px 22px; }
+.campus-shell .app-sidebar .app-brand-subtitle { color: #c5d7e4; }
+.campus-shell .app-brand-mark { background: #315a78; }
+.campus-shell .app-brand-mark::after { display: none; }
+.campus-shell .app-navigation { display: grid; gap: 2px; }
+.campus-shell .app-sidebar .app-nav-label { display: block; margin: 12px 10px 4px; color: #c5d7e4; font-size: 10px; }
+.campus-shell .app-sidebar .app-nav-link {
+    color: #edf4f9;
+    gap: 9px;
+    min-height: 36px;
+    padding: 7px 9px;
+    border-radius: 5px;
+    flex-direction: row;
+    justify-content: flex-start;
+    font-size: 13px;
+}
+.campus-shell .app-sidebar .app-nav-link:is(:hover, [aria-current="page"]) { background: #315a78; color: #fff; }
+.campus-shell .app-admin-navigation { margin-top: 4px; }
+.campus-shell .app-admin-navigation > summary { color: #edf4f9; padding: 8px 9px; }
+.campus-shell .app-workspace { margin-left: var(--ui-sidebar-width); }
+.campus-shell .app-topbar { min-height: 60px; padding: 9px clamp(16px, 3vw, 36px); gap: 12px; flex-wrap: nowrap; }
+.campus-shell .app-content { padding: 22px clamp(16px, 3vw, 36px) 36px; max-width: 1510px; }
+.campus-shell .app-breadcrumb { margin: 0; }
+.campus-shell .app-heading:has(.student-current-page) .app-breadcrumb { display: none; }
+.campus-shell :is(a, button, input, textarea, select, summary):focus-visible {
+    outline: 3px solid #1374b5;
+    outline-offset: 3px;
+}
+.campus-shell .app-sidebar :is(a, button, summary):focus-visible { outline-color: #9bd5fd; }
+.campus-shell .service-heading { margin-bottom: 15px; gap: 12px; }
+.campus-shell .service-heading h1, .campus-shell .student-dashboard-header h1 {
+    font-size: clamp(1.48rem, 2.25vw, 2rem);
+    line-height: 1.2;
+    margin-bottom: 5px;
+}
+.campus-shell .service-eyebrow { margin: 0 0 3px; }
+.campus-shell .service-eyebrow:empty { display: none; }
+.campus-shell .service-intro { line-height: 1.5; max-width: 76ch; margin-top: 4px; }
+.campus-shell .panel, .campus-shell .booking-section {
+    border-radius: 8px;
+    border-color: var(--workspace-border);
+    box-shadow: none;
+}
+.campus-shell .app-content :is(.panel, .booking-section) { padding: clamp(12px, 1.6vw, 20px); }
+.campus-shell .student-dashboard-header { padding: 0; margin-bottom: 14px; }
+.campus-shell .student-dashboard-metrics { margin-block: 14px; }
+.campus-shell .student-dashboard-metrics > a { padding-block: 10px; }
+.campus-shell .student-dashboard-grid { gap: var(--workspace-gap); }
+.campus-shell .student-dashboard-column { gap: var(--workspace-gap); }
+.campus-shell .student-section-heading { gap: 5px 12px; margin-bottom: 8px; }
+.campus-shell :is(.service-empty, .student-calendar-empty, .notification-empty) { margin: 0; padding-block: 6px; }
+.campus-shell .student-agenda > li:last-child { border-bottom: 0; }
+.campus-shell .admin-queue { margin-top: 12px; }
+.workspace-inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.workspace-inline-form select { width: auto; max-width: 100%; }
+.workspace-operations-filter { align-items: end; }
+.workspace-operations-filter .service-actions { margin: 0; }
+.campus-shell .workspace-allocation-controls { padding: clamp(12px, 2vw, 24px); }
+.campus-shell .workspace-allocation-controls h2 { font-size: clamp(1.1rem, 1.8vw, 1.5rem); }
+.campus-shell .service-row { padding-block: 11px; }
+.campus-shell .service-row > *, .campus-shell .panel { min-width: 0; overflow-wrap: anywhere; }
+.campus-shell .notification-row { padding-block: 9px; }
+.workspace-launchpad { margin-bottom: 17px; }
+.workspace-section-title { display: flex; align-items: baseline; justify-content: space-between; gap: 9px; flex-wrap: wrap; margin-bottom: 8px; }
+.workspace-section-title h2 { margin: 0; font-size: 1rem; }
+.workspace-shortcuts { display: flex; flex-wrap: wrap; gap: 5px 14px; font-size: .84rem; }
+.workspace-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 8px; }
+.workspace-action {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 9px;
+    align-items: start;
+    padding: 10px;
+    background: #fff;
+    border: 1px solid var(--workspace-border);
+    border-radius: 8px;
+    color: var(--workspace-ink);
+    text-decoration: none;
+    line-height: 1.3;
+}
+.workspace-action:hover { background: #edf5fb; border-color: #8ab2ce; color: var(--workspace-navy); }
+.workspace-action-icon { display: grid; place-items: center; aspect-ratio: 1; border-radius: 6px; background: #e5eef5; color: var(--workspace-navy); }
+.workspace-action strong { font-size: .9rem; }
+.workspace-action small { display: block; color: var(--workspace-muted); margin-top: 3px; font-size: .76rem; }
+.workspace-guide { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 14px; margin-top: 9px; padding: 7px 10px; background: #eaf2f8; border-radius: 6px; font-size: .82rem; }
+.workspace-guide p { flex: 1 1 280px; margin: 0; }
+.workspace-guide p strong { margin-right: 5px; }
+.workspace-guide button { font-size: .78rem; padding: 5px 8px; min-height: 32px; }
+.workspace-filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 7px 12px; }
+[data-directory-filtered] { display: none !important; }
+.campus-shell .equipment-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 4px 14px;
+    padding-block: 10px;
+}
+.campus-shell .equipment-card[hidden] { display: none; }
+.campus-shell .equipment-card :is(p, h3) { margin-block: 4px; }
+.campus-shell .workspace-quantity { margin: 0; }
+.campus-shell .workspace-quantity input { width: 5.5rem; margin-block: 3px; }
+.workspace-equipment-details { grid-column: 1 / -1; font-size: .85rem; }
+.workspace-equipment-details summary { cursor: pointer; }
+.workspace-catalogue-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 9px 18px; padding: 12px 0; border-bottom: 1px solid var(--workspace-border); }
+.workspace-catalogue-row h3 { margin: 0 0 4px; font-size: 1rem; }
+.workspace-catalogue-row p { margin: 3px 0; }
+.workspace-catalogue-row > * { min-width: 0; overflow-wrap: anywhere; }
+.workspace-catalogue-actions { align-self: center; display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.workspace-disclosure { margin: 7px 0; }
+.workspace-disclosure > summary, .workspace-filter-details > summary { cursor: pointer; font-weight: 600; }
+.workspace-steps { display: flex; flex-wrap: wrap; gap: 5px 12px; font-size: .82rem; padding: 0 0 8px 24px; margin: 0; }
+.workspace-steps [aria-current="step"] { color: var(--workspace-navy); font-weight: 700; }
+.workspace-step-controls { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-block: 10px; }
+.workspace-step-controls [data-guide-next] { margin-inline-start: auto; }
+[data-guide-message]:empty, [data-directory-status]:empty { display: none; }
+[data-guide-message] { padding: 8px 12px; border-inline-start: 3px solid #986202; background: #fff3da; margin: 0; }
+.workspace-basket ul { padding-inline-start: 20px; margin: 6px 0; }
+[data-guide-review] { display: grid; grid-template-columns: minmax(7rem, 1fr) minmax(0, 2fr); gap: 6px 12px; }
+[data-guide-review] dt { color: var(--workspace-muted); }
+[data-guide-review] dd { margin: 0; overflow-wrap: anywhere; }
+.workspace-live-offer { border-inline-start: 3px solid #b87809; padding-inline-start: 10px; background: #fffaef; }
+.workspace-week-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.workspace-week-controls h2, .workspace-week-controls p { margin: 0; }
+.workspace-week-controls form { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.workspace-course-week { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(148px, 100%), 1fr)); gap: 8px; margin-top: 10px; }
+.workspace-course-day { min-width: 0; padding: 9px 12px; border: 1px solid var(--workspace-border); border-radius: 7px; }
+.workspace-course-day h3 { margin-block: 0 6px; font-size: .95rem; }
+.workspace-course-day .workspace-course-entry { display: block; margin-block: 7px; padding: 6px 8px; background: #edf4fa; border-inline-start: 3px solid #4e7da1; }
+.workspace-course-day .service-person p { margin: 4px 0; }
+.workspace-course-time { color: var(--workspace-navy); font-variant-numeric: tabular-nums; font-weight: 650; }
+.campus-shell .availability-week { gap: 8px; }
+.workspace-week-editor { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr)); gap: 8px; margin-block: 12px; }
+.workspace-week-editor .workspace-week-field { min-width: 0; margin: 0; padding: 6px 9px; }
+.workspace-week-field label { margin: 0; }
+.workspace-time-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.workspace-time-pair input { min-width: 0; width: 100%; padding-inline: 5px; }
+.campus-shell .calendar-event { gap: 2px; padding: 5px 7px; margin-block: 4px; }
+.campus-shell .calendar-event.is-compact > small { display: none; }
+.workspace-notification-details { padding: 0 12px 8px; }
+.workspace-notification-details summary { cursor: pointer; color: var(--workspace-navy); font-size: .82rem; }
+.workspace-notification-details[open] > :is(span, small) { display: block; margin-top: 5px; overflow-wrap: anywhere; }
+.campus-shell .notification-inbox .workspace-notification-link { padding: 7px 12px 3px; gap: 3px; }
+.campus-shell .notification-panel { padding: 10px; border-radius: 8px; }
+.campus-shell .notification-panel .notification-item a { padding: 8px; gap: 4px; }
+.campus-shell .notification-panel .workspace-notification-message {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+}
+@media (max-width: 900px) {
+    .campus-shell .app-sidebar { position: relative; inset: auto; width: 100%; }
+    .campus-shell .app-sidebar[role="dialog"] { position: fixed; inset: 0 auto 0 0; width: min(295px, calc(100vw - 32px)); }
+    .campus-shell .app-sidebar .app-brand { padding-right: 45px; }
+    .campus-shell .sidebar-close { top: 16px; right: 12px; }
+    .campus-shell .app-sidebar .app-navigation { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; }
+    .campus-shell .app-workspace { margin-left: 0; padding-bottom: 0; }
+    .campus-shell .app-topbar .navigation-toggle { display: flex; gap: 5px; width: auto; padding-inline: 8px; font-size: .8rem; }
+    .campus-shell .student-mobile-brand { display: inline-flex; }
+    .campus-shell .student-mobile-brand .app-brand-mark { display: none; }
+    .campus-shell .app-topbar .app-heading { display: none; }
+    .campus-shell .app-topbar:has(.app-heading h1) { flex-wrap: wrap; }
+    .campus-shell .app-topbar .app-heading:has(h1) { display: block; order: 3; flex-basis: 100%; }
+    .campus-shell .app-topbar .notification-panel { top: 62px; max-height: calc(100dvh - 80px); }
+    .campus-shell :is(a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-block: 12px; }
+    .campus-shell .student-calendar-label { display: inline; }
+    .campus-shell .student-calendar-short { display: none; }
+}
+@media (max-width: 520px) {
+    .workspace-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .workspace-action { grid-template-columns: 23px minmax(0,1fr); gap: 6px; padding: 8px; }
+    .workspace-action-icon svg { width: 16px; height: 16px; }
+    .workspace-action strong { font-size: .82rem; }
+    .workspace-action small { font-size: .72rem; }
+    .workspace-catalogue-row { grid-template-columns: minmax(0,1fr); }
+    .workspace-course-week { grid-template-columns: minmax(0, 1fr); }
+}

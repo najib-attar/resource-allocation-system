@@ -15,13 +15,16 @@
     {% if schedule.classes %}
         <a class="service-button" href="{{ url_for('courses.download_week', date=schedule.week.date) }}">Download this week (.ics)</a>
     {% endif %}
-    {% for day in schedule.week.dates %}
-        {% if day in schedule.classes %}
-            <h3><time datetime="{{ day }}">{{ day.strftime('%A, %d %B') }}</time></h3>
-            {{ class_rows(schedule.classes[day]) }}
-        {% endif %}
-    {% endfor %}
-    {% if not schedule.classes %}<p>No published classes in the selected week.</p>{% endif %}
+    {% if schedule.classes %}
+        <div class="workspace-course-week" aria-labelledby="my-course-week">
+        {% for day in schedule.week.dates if day in schedule.classes or day.weekday() < 5 %}
+            <section class="workspace-course-day">
+                <h3><time datetime="{{ day }}">{{ day.strftime('%A, %d %B') }}</time></h3>
+                {{ class_rows(schedule.classes.get(day, ())) }}
+            </section>
+        {% endfor %}
+        </div>
+    {% else %}<p>No published classes in the selected week.</p>{% endif %}
 </section>
 {% if teaching and schedule.teaching %}
     {% for group in schedule.teaching %}

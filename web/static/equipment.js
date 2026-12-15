@@ -27,8 +27,8 @@
     // their real result, including a complete signed recurring preview.
     const result = document.getElementById('equipment-result');
     result?.focus();
-    document.getElementById('equipment-borrow-form')?.addEventListener('input', () => {
-        if (!result) return;
+    form.addEventListener('input', event => {
+        if (!result || !event.target.name) return;
         const preview = document.querySelector('[name=previewToken]');
         if (preview) preview.value = '';
         result.classList.add('is-stale');

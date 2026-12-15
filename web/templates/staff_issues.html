@@ -8,7 +8,7 @@
 {% block service_actions %}<a class="service-button" href="{{ url_for('feedback.index', scope='mine') }}">My submitted reports</a>{% endblock %}
 {% block service_content %}
 <section class="panel" aria-label="Issue filters">
-  <form method="get" class="appointment-grid">
+  <form method="get" class="workspace-filter-grid workspace-operations-filter">
     <label>Search <input name="q" type="search" maxlength="120" value="{{ view.term }}"></label>
     <label>Status <select name="status"><option value="">All statuses</option><option value="open"{% if view.status == 'open' %} selected{% endif %}>Open issues</option>
       {% for value in statuses %}<option value="{{ value }}"{% if view.status == value %} selected{% endif %}>{{ value }}</option>{% endfor %}

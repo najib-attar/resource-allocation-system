@@ -22,6 +22,7 @@
   </div>
 {% endmacro %}
 {% block service_content %}
+{% include "components/_workspace_actions.html" %}
 <nav class="student-dashboard-metrics" aria-label="Staff dashboard totals">
   <a href="{{ url_for('staff.operations', tab='rooms', status='Pending Faculty Approval') }}"><span>Room approvals</span><strong>{{ home.queues.rooms.count }}</strong></a>
   <a href="{{ url_for('staff.operations', tab='equipment') }}"><span>Equipment requests</span><strong>{{ home.queues.equipment.count }}</strong></a>

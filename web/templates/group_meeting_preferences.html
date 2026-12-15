@@ -3,10 +3,10 @@
 {% block title %}{{ 'My Availability' if availability_section else 'Meeting settings' }} | Campus Space{% endblock %}
 {% block page_heading %}{{ 'My Availability' if availability_section else 'Meeting settings' }}{% endblock %}
 {% block service_eyebrow %}{{ 'Availability / General availability' if availability_section == 'general' else 'Availability / Scheduling preferences' if availability_section else 'Meetings / Settings' }}{% endblock %}
-{% block service_intro %}Manage when people may request your time and how feasible meeting options are ranked.{% endblock %}
+{% block service_intro %}Set your available hours and scheduling preferences.{% endblock %}
 
 {% macro weekly_windows(windows, submitted, preferred_days=none) %}
-  <div class="service-list">
+  <div class="workspace-week-editor">
     {% for name in weekdays %}
       {% set weekday = loop.index %}
       {% set start_name = 'start_' ~ weekday %}
@@ -15,13 +15,13 @@
       {% set submitted_ends = submitted.getlist(end_name)[:64] if submitted is not none else [] %}
       {% set entries = windows[weekday] or [('', '')] %}
       {% set count = [submitted_starts|length, submitted_ends|length, 1]|max if submitted is not none else entries|length %}
-      <fieldset>
+      <fieldset class="workspace-week-field">
         <legend>{{ name }}</legend>
         {% if preferred_days is not none %}
           <label><input type="checkbox" name="preferred_weekday" value="{{ weekday }}"{% if (weekday|string) in preferred_days %} checked{% endif %}> Prefer {{ name }}</label>
         {% endif %}
         {% for index in range(count) %}
-          <div class="appointment-grid">
+          <div class="workspace-time-pair">
             {% set default_start = entries[index][0] if index < entries|length else '' %}
             {% set default_end = entries[index][1] if index < entries|length else '' %}
             {% set start = (submitted_starts[index] if index < submitted_starts|length else '') if submitted is not none else default_start %}
@@ -109,7 +109,7 @@
     <section class="panel" aria-labelledby="meeting-availability">
       <h2 id="meeting-availability">Meeting availability</h2>
       {% if seeded_hard %}<p>The demonstration published these weekday hours. Review them before using this account for a meeting.</p>{% endif %}
-      <p>When you are a required participant, new proposals must use these hours. Leave both times blank to withhold availability on that day. Confirmed commitments, teaching and private calendar blocks still take priority.</p>
+      <p>Leave both times blank for unavailable days. Confirmed commitments, teaching and private blocks still take priority.</p>
       {% set submitted = attempted if action == 'availability' else none %}
       <form method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

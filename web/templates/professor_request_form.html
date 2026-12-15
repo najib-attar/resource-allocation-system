@@ -20,7 +20,8 @@
   </section>
   {% endif %}
   {% include 'components/_academic_request_fields.html' %}
-  <section class="panel"><h2>Submit for review</h2><p>Your identity is assigned by your signed-in account. {% if course %}The selected sections come from your teaching assignments.{% else %}Course, faculty and activity details are your declarations.{% endif %}</p><p>Administration reviews eligibility before allocation. Calendar dates require a separate explicit academic-period binding.</p>
+  <section class="panel"><h2>Submit for eligibility review</h2><p>Administration reviews your declaration before it can enter allocation. Academic dates are confirmed separately.</p>
+    <details class="workspace-disclosure"><summary>How declaration details are recorded</summary><p>Your declaration is linked to your signed-in account. {% if course %}The selected sections come from your teaching assignments.{% else %}Course, faculty and activity details come from this form.{% endif %}</p></details>
     {% if not directory.resources %}<p role="status">No campus resources are configured. Contact university administration before submitting.</p>{% endif %}
     <button class="button-primary" type="submit"{% if not directory.resources %} disabled{% endif %}>{{ 'Save revision for review' if item else 'Submit for eligibility review' }}</button>
   </section>

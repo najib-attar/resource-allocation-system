@@ -1,6 +1,6 @@
 {% extends 'service_base.html' %}
 {% from 'components/ui.html' import icon, badge %}
-{% block page_heading %}Schedule an Appointment{% endblock %}
+{% block page_heading %}Meet a professor{% endblock %}
 {% block title %}Schedule an Appointment | University Scheduling{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='prototype.css') }}">{% endblock %}
 {% block service_eyebrow %}{{ 'Meetings / Student–professor appointment' if unified_meetings_enabled else 'Appointments / New' }}{% endblock %}
@@ -10,11 +10,12 @@
 <div class="portal-prototype booking-prototype">
     {% if not directory.faculties %}<div class="ui-alert ui-alert--warning" role="alert">{{ icon('info') }}No faculty hierarchy is configured. Ask an administrator to configure faculty/department membership before scheduling.</div>{% endif %}
     <div class="booking-layout">
-        <form method="post" id="appointment-form" class="booking-form" aria-describedby="booking-rules"{% if unified_meetings_enabled %} data-unified-meetings{% endif %}>
+        <form method="post" id="appointment-form" class="booking-form" data-guide-form aria-describedby="booking-rules"{% if unified_meetings_enabled %} data-unified-meetings{% endif %}>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="ui-alert ui-alert--danger" id="appointment-validation" role="alert" hidden><strong>Please check your request.</strong><ul></ul></div>
-            <fieldset class="ui-card booking-section">
-                <legend><span class="booking-step">1</span>Choose your participants</legend>
+            {% include 'components/_workflow_progress.html' %}
+            <fieldset class="ui-card booking-section" data-guide-step="Professors" data-require-selection="professorIds" data-selection-hint="Choose at least one professor.">
+                <legend>Choose your participants</legend>
                 <p class="ui-note">All selected professors must approve. Additional student invitations are optional.{% if unified_meetings_enabled %} The limit is eight people including you.{% endif %}</p>
                 <label class="ui-field" for="faculty">Faculty <span class="ui-required">Required</span>
                     <select name="facultyId" id="faculty" aria-describedby="faculty-help" required><option value="">Select faculty</option>{% for item in directory.faculties %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}</select>
@@ -35,8 +36,8 @@
                 </div>
             </fieldset>
 
-            <fieldset class="ui-card booking-section">
-                <legend><span class="booking-step">2</span>Tell us about your meeting</legend>
+            <fieldset class="ui-card booking-section" data-guide-step="Details">
+                <legend>Tell us about your meeting</legend>
                 <label class="ui-field" for="appointment-purpose">Purpose <span class="ui-required">Required</span><textarea id="appointment-purpose" name="purpose" maxlength="2000" rows="3" placeholder="For example, discuss my project proposal" aria-describedby="purpose-help" required></textarea></label>
                 <p class="ui-field-help" id="purpose-help">Briefly explain what you would like to discuss. Visible to your appointment participants.</p>
                 <div class="booking-fields-row"><label class="ui-field" for="appointment-duration">Duration (minutes)<input id="appointment-duration" name="duration" type="number" min="1" max="1440" value="30" aria-describedby="duration-help" required></label>
@@ -44,20 +45,32 @@
                 <p class="ui-field-help" id="duration-help">Choose one date. All times use {{ zone }}.</p>
             </fieldset>
 
-            <fieldset class="ui-card booking-section">
-                <legend><span class="booking-step">3</span>Choose an available time</legend>
+            <fieldset class="ui-card booking-section" data-guide-step="Office-hour time" data-require-value="start">
+                <legend>Choose an available time</legend>
                 <div class="ui-section-heading"><h2 id="available-times-heading">Available times</h2><button class="ui-button ui-button--secondary" type="button" id="find-times" data-url="{{ url_for('appointments.times') }}">{{ icon('clock', 16) }}Refresh times</button></div>
                 <div class="booking-times-state"><p id="times-message" role="status" aria-live="polite">Choose a faculty and professors to see available times for this date.</p></div>
                 <div id="times-list" class="time-slot-grid" role="group" aria-label="Available appointment times" aria-busy="false"></div>
                 <input id="appointment-start" name="start" type="hidden"><p id="selected-time" class="booking-selected-time" aria-live="polite">No time selected.</p>
                 <details class="manual-time"><summary>Propose another time on the same date</summary><label class="ui-field" for="manual-time">Proposed time<input id="manual-time" type="time" aria-describedby="manual-time-help"></label><p class="ui-field-help" id="manual-time-help">Must be within published availability and pass the same conflict checks. Used as your preferred time when refreshing suggestions.</p></details>
             </fieldset>
-            <div class="booking-submit"><p>{{ icon('info', 17) }}Availability is rechecked when you submit.</p><button class="ui-button ui-button--primary" id="submit-appointment" type="submit" disabled>Submit for professor approval {{ icon('arrow', 17) }}</button></div>
+            <section class="ui-card booking-section" data-guide-step="Review and submit">
+                <h2>Review appointment</h2>
+                <dl data-guide-review hidden>
+                    <dt>Professors</dt><dd data-review-field="professorIds"></dd>
+                    <dt>Optional invitees</dt><dd data-review-field="invitedIds"></dd>
+                    <dt>Purpose</dt><dd data-review-field="purpose"></dd>
+                    <dt>Start</dt><dd data-review-field="start"></dd>
+                    <dt>Minutes</dt><dd data-review-field="duration"></dd>
+                </dl>
+                <p>Each professor must approve before the appointment can be confirmed.</p>
+                <div class="booking-submit"><p>{{ icon('info', 17) }}Availability is rechecked when you submit.</p><button class="ui-button ui-button--primary" id="submit-appointment" type="submit" disabled>Submit for professor approval {{ icon('arrow', 17) }}</button></div>
+            </section>
+            {% include 'components/_workflow_controls.html' %}
             <noscript><p class="ui-alert ui-alert--warning" role="alert">Enable JavaScript to load available times and select participants. Your request has not been submitted.</p></noscript>
         </form>
         <aside class="booking-guide" aria-labelledby="booking-guide-heading">
-            <div class="ui-card"><span class="ui-icon-tile">{{ icon('meeting', 24) }}</span><h2 id="booking-guide-heading">What happens next?</h2><p>After you submit, your request will be:</p>{{ badge('Pending approval', 'warning') }}
-                <ol><li><strong>Professors review</strong><span>Each required professor accepts or declines the same proposal.</span></li><li><strong>Availability is rechecked</strong><span>Pending requests do not reserve time.</span></li><li><strong>Your meeting is confirmed</strong><span>After everyone approves and the time remains available, it appears in your calendar.</span></li></ol>
+            <div class="ui-card"><h2 id="booking-guide-heading">Approval and confirmation</h2>{{ badge('Pending approval', 'warning') }}
+                <details><summary>How approval works</summary><ol><li><strong>Professors review</strong><span>Each required professor accepts or declines the same proposal.</span></li><li><strong>Availability is rechecked</strong><span>Pending requests do not reserve time.</span></li><li><strong>Your meeting is confirmed</strong><span>After everyone approves and the time remains available, it appears in your calendar.</span></li></ol></details>
                 <p id="booking-rules" class="ui-note">Optional invitees may decline. Their response does not prevent confirmation.</p>
             </div>
             <p class="booking-timezone">{{ icon('clock', 16) }}University time: {{ zone }}</p>

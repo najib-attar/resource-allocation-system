@@ -4,15 +4,10 @@
 {% block page_heading %}Academic Administration{% endblock %}
 
 {% block service_content %}
-<section class="dashboard-hero">
+<section class="dashboard-hero workspace-allocation-controls">
     <div class="hero-copy">
-        <p class="eyebrow">Academic eligibility &amp; allocation</p>
-        <h2>Plan requests first. Run allocation when you are ready.</h2>
-        <p>
-            Requests are saved to the database first. <strong>Run Allocation</strong>
-            processes only current, explicitly eligible requests using the selected
-            strategy, rules, participant availability, and meeting-time suggestions.
-        </p>
+        <h2>Run academic allocation</h2>
+        <p>Review eligibility, choose a strategy and run the allocator for current eligible requests.</p>
         <div class="hero-actions">
             <form method="post" action="{{ url_for('run_allocation') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -27,7 +22,6 @@
     <aside class="strategy-card">
         <p class="eyebrow">Selected Strategy</p>
         <h3>{{ strategy_label }}</h3>
-        <p class="muted">Current config value: <code>{{ strategy }}</code></p>
         <form class="strategy-form" method="post" action="{{ url_for('set_strategy') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <label for="strategy">Change strategy</label>
@@ -40,6 +34,7 @@
             </select>
             <button type="submit">Save Strategy</button>
         </form>
+        <details class="workspace-disclosure"><summary>Strategy configuration</summary><p><code>{{ strategy }}</code></p></details>
     </aside>
 </section>
 

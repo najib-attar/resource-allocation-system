@@ -1,0 +1,77 @@
+{% from 'components/ui.html' import icon %}
+{% set meeting_home = 'group_meetings.index' if group_meetings_enabled else 'appointments.index' %}
+{% set cards = [] %}
+{% if student_shell %}
+  {% set cards = [
+    ('appointments.new','Meet a professor','Find a time in published office hours.','meeting'),
+    ('rooms.catalog','Book a room','Browse rooms and check dated availability.','room'),
+    ('equipment.catalog','Borrow equipment','Check inventory for your pickup and return dates.','equipment'),
+    ('courses.mine','My Courses','See your published classes and timetable.','book'),
+    ('waiting.index','Waiting Lists','Check offers and confirmation deadlines.','clock'),
+    ('feedback.index','Report a problem','Send feedback from an eligible booking or loan.','info')
+  ] %}
+  {% if group_meetings_enabled %}
+    {% set cards = cards[:1] + [('group_meetings.new','Organize a meeting','Find a time with your group.','meeting')] + cards[1:] %}
+  {% endif %}
+  {% set tip = 'Choose a service to check options. A pending request does not reserve a room, meeting time or equipment.' %}
+{% elif professor_shell %}
+  {% set cards = [
+    (meeting_home,'Meetings','Review requests and upcoming appointments.','meeting'),
+    ('professor.availability','My Availability','Review office hours, preferences and blocks.','clock'),
+    ('courses.mine','My Courses','See teaching assignments and class times.','book'),
+    ('professor.pages','Academic Requests','Submit requests or propose changes to published allocations.','book'),
+    ('professor.delegated_tasks','Research Tasks','Assign and track work with associated assistants.','check')
+  ] %}
+  {% set tip = 'Open Meetings for decisions, or select an Academic Request to review its allocation and published-change actions.' %}
+{% elif research_assistant_shell %}
+  {% set cards = [
+    ('research_assistant.tasks','Research Tasks','Manage private tasks and work assigned to you.','check'),
+    (meeting_home,'Meetings','Respond to requests and review commitments.','meeting'),
+    ('research_assistant.availability','My Availability','Review your week and manage personal blocks.','clock'),
+    ('research_assistant.activity','My Activity','Find task deadlines and academic commitments.','book')
+  ] %}
+  {% set tip = 'Personal tasks are private. Open Research Tasks to switch between your own work and assigned tasks.' %}
+{% elif admin_shell %}
+  {% set cards = [
+    ('eligibility.index','Review eligibility','Decide which academic requests can enter allocation.','check'),
+    ('index','Run allocation','Choose a strategy and run the allocator.','settings'),
+    ('administration.academic','Academic Management','Review periods, teaching and effective publication.','book'),
+    ('administration.academic_changes','Published changes','Review and process cancellation or replacement proposals.','calendar'),
+    ('administration.resources','Resources','Find rooms, equipment and service policies.','room'),
+    ('administration.directory','University Directory','Find people, roles and designated assignments.','book'),
+    ('administration.reports','Reports','Review outcomes and allocation history.','book')
+  ] %}
+  {% set tip = 'Eligibility decisions and effective publication are separate steps. Use the matching queue for the action you need.' %}
+{% elif staff_shell %}
+  {% set cards = [
+    ('staff.operations','Room approvals','Review room requests in your assigned faculties.','room'),
+    ('staff.operations','Equipment desk','Review requests, collections and returns.','equipment',{'tab':'equipment'}),
+    ('staff.operations','Waiting Lists','Review queues and check live offers.','clock',{'tab':'waiting'}),
+    ('staff.issues','Issues and Maintenance','Review assigned issues and their history.','info'),
+    ('staff.operations','Inventory','Open inventory in your custody faculties.','book',{'tab':'inventory'})
+  ] %}
+  {% set tip = 'Your faculty and custodian assignments determine which requests and resources appear in your queues.' %}
+{% endif %}
+{% if cards %}
+{% set actions_heading = "services-heading" if student_shell else "workspace-actions-heading" %}
+<section class="workspace-launchpad" aria-labelledby="{{ actions_heading }}">
+  <div class="workspace-section-title"><h2 id="{{ actions_heading }}">{{ 'Services' if student_shell else 'Quick actions' }}</h2>
+  {% if student_shell %}<div class="workspace-shortcuts">
+    <a href="{{ url_for(meeting_home) }}">{{ 'Meetings' if group_meetings_enabled else 'Appointments' }}</a>
+    <a href="{{ url_for('rooms.index') }}">Room requests</a>
+    <a href="{{ url_for('equipment.index') }}">Equipment requests</a>
+  </div>{% endif %}</div>
+  <div class="workspace-actions">
+    {% for item in cards %}
+      <a class="workspace-action" href="{{ url_for(item[0], **(item[4] if item|length > 4 else {})) }}">
+        <span class="workspace-action-icon">{{ icon(item[3], 19) }}</span>
+        <span><strong>{{ item[1] }}</strong><small>{{ item[2] }}</small></span>
+      </a>
+    {% endfor %}
+  </div>
+  <aside class="workspace-guide" data-workspace-guide="{{ workspace_name }}" hidden>
+    <p><strong>Getting started</strong> {{ tip }}</p>
+    <button type="button" data-dismiss-guide>Dismiss guide</button>
+  </aside>
+</section>
+{% endif %}

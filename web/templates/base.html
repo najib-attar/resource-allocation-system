@@ -21,6 +21,7 @@
     {% if admin_shell %}<link rel="stylesheet" href="{{ url_for('static', filename='administration.css') }}">{% endif %}
     {% block styles %}{% endblock %}
     {% if campus_shell and workspace_service %}<link rel="stylesheet" href="{{ url_for('static', filename='campus-services.css') }}">{% endif %}
+    {% if campus_shell %}<link rel="stylesheet" href="{{ url_for('static', filename='workspace.css') }}">{% endif %}
 </head>
 <body{% if g.principal %} class="app-body{% if campus_shell %} campus-shell{% endif %}{% if student_shell %} student-shell{% elif professor_shell %} professor-shell{% elif admin_shell %} admin-shell{% elif research_assistant_shell %} research-assistant-shell{% elif staff_shell %} staff-shell{% endif %}"{% endif %}>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -37,7 +38,7 @@
     {% endif %}
     <div{% if g.principal %} class="app-workspace"{% endif %}>
         <header class="{{ 'app-topbar' if g.principal else 'site-header' }}">
-            {% if g.principal %}<button class="navigation-toggle ui-icon-button" type="button" data-navigation-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="app-sidebar" hidden>{{ icon('menu') }}</button>{% endif %}
+            {% if g.principal %}<button class="navigation-toggle ui-icon-button" type="button" data-navigation-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="app-sidebar" hidden>{{ icon('menu') }}{% if campus_shell %}<span>Menu</span>{% endif %}</button>{% endif %}
             {% if campus_shell %}<a class="student-mobile-brand" href="{{ url_for(workspace_home) }}"><span class="app-brand-mark" aria-hidden="true">U</span><span>Campus Space</span></a>{% endif %}
             <div class="app-heading"><p class="{{ 'app-breadcrumb' if g.principal else 'eyebrow' }}">{{ workspace_name ~ ' workspace' if campus_shell else ('University portal' if g.principal else 'Resource Allocation System') }}</p>{% if campus_shell and (request.endpoint in ['student.home','professor.home'] or workspace_service) %}<p class="student-current-page">{{ self.page_heading() }}</p>{% else %}<h1>{% block page_heading %}Dashboard{% endblock %}</h1>{% endif %}</div>
             {% if g.principal %}{% include 'components/_account_controls.html' %}{% endif %}
@@ -52,6 +53,7 @@
     {% if g.principal %}
     <script src="{{ url_for('static', filename='shell.js') }}" defer></script>
     <script src="{{ url_for('static', filename='notifications.js') }}" defer></script>
+    {% if campus_shell %}<script src="{{ url_for('static', filename='workspace.js') }}" defer></script>{% endif %}
     {% if professor_shell or admin_shell %}<script src="{{ url_for('static',filename='workspace-forms.js') }}" defer></script>{% endif %}
     {% endif %}
 </body>

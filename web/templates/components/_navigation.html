@@ -12,11 +12,10 @@
     {% if g.principal.administrator %}
     <p class="app-nav-label">Administration</p>
     {{ nav_link('administration.home', 'Home', 'home') }}
+    <p class="app-nav-label">Management</p>
     {{ nav_link('administration.resources', 'Resources', 'room') }}
     {{ nav_link('administration.directory', 'Directory', 'book', 'administration.research_associations') }}
     {{ nav_link('administration.academic', 'Academic', 'book') }}
-    {{ nav_link('calendar.index', 'Calendar', 'calendar', 'calendar.') }}
-    {{ nav_link('notifications.index', 'Inbox', 'meeting', 'notifications.') }}
     {{ nav_link('administration.reports', 'Reports', 'book') }}
     <details class="app-admin-navigation"{% if request.endpoint in ['eligibility.index','eligibility.detail','add_request','requests','allocation_summary','schedules','raw_data'] %} open{% endif %}><summary>{{ icon('settings',19) }}<span>Allocation &amp; records</span>{{ icon('chevron',14) }}</summary><div class="app-admin-links">
       {{ nav_link('index','Allocation workspace','book') }}
@@ -27,40 +26,57 @@
       {{ nav_link('schedules','Allocation schedules','clock') }}
       {{ nav_link('raw_data','Technical data','settings') }}
     </div></details>
+    <p class="app-nav-label">Personal workspace</p>
+    {{ nav_link('group_meetings.index' if group_meetings_enabled else 'appointments.index', 'Meetings', 'meeting') }}
+    {{ nav_link('calendar.index', 'Calendar', 'calendar', 'calendar.') }}
+    {{ nav_link('notifications.index', 'Inbox', 'meeting', 'notifications.') }}
     {% elif g.principal.role == 'Student' and not g.principal.administrator %}
     <p class="app-nav-label">Your workspace</p>
     {{ nav_link('student.home', 'Home', 'home') }}
-    {% if unified_meetings_enabled %}{{ nav_link('group_meetings.index', 'Meetings', 'meeting') }}{% endif %}
+    <p class="app-nav-label">Services</p>
+    {{ nav_link('group_meetings.index' if unified_meetings_enabled else 'appointments.index', 'Meetings', 'meeting') }}
+    {{ nav_link('rooms.catalog', 'Book a room', 'room', 'rooms.') }}
+    {{ nav_link('equipment.catalog', 'Borrow equipment', 'equipment', 'equipment.') }}
+    {{ nav_link('courses.mine', 'My Courses', 'book', 'courses.') }}
+    {{ nav_link('waiting.index', 'Waiting Lists', 'clock', 'waiting.') }}
+    {{ nav_link('feedback.index', 'Report a problem', 'info', 'feedback.') }}
+    <p class="app-nav-label">Personal workspace</p>
     {{ nav_link('student.activity', 'My Activity', 'book') }}
     <a class="app-nav-link" href="{{ url_for('calendar.index') }}" aria-label="University Calendar"{% if request.endpoint and request.endpoint.startswith('calendar.') %} aria-current="page"{% endif %}>{{ icon('calendar', 19) }}<span class="student-calendar-label">University Calendar</span><span class="student-calendar-short" aria-hidden="true">Calendar</span></a>
     {{ nav_link('notifications.index', 'Inbox', 'meeting', 'notifications.') }}
     {% elif g.principal.role == 'Instructor' and not g.principal.administrator %}
     <p class="app-nav-label">Your workspace</p>
     {{ nav_link('professor.home', 'Home', 'home') }}
+    <p class="app-nav-label">Teaching and research</p>
     {% if group_meetings_enabled %}{{ nav_link('group_meetings.index', 'Meetings', 'meeting') }}
     {% else %}{{ nav_link('appointments.index', 'Meetings', 'meeting', 'appointments.') }}{% endif %}
     {{ nav_link('professor.availability', 'Availability', 'clock') }}
     {{ nav_link('courses.mine', 'My Courses', 'book') }}
     <a class="app-nav-link" href="{{ url_for('professor.pages') }}"{% if request.endpoint in ['professor.pages','professor.page','professor.form'] %} aria-current="page"{% endif %}>{{ icon('book',19) }}<span>Academic Requests</span></a>
     {{ nav_link('professor.delegated_tasks', 'Research Tasks', 'book', 'professor.delegated_task') }}
+    <p class="app-nav-label">Personal workspace</p>
     {{ nav_link('professor.activity', 'My Activity', 'book') }}
     {{ nav_link('calendar.index', 'Calendar', 'calendar', 'calendar.') }}
     {{ nav_link('notifications.index', 'Inbox', 'meeting', 'notifications.') }}
     {% elif research_assistant_shell %}
     <p class="app-nav-label">Your workspace</p>
     {{ nav_link('research_assistant.home', 'Home', 'home') }}
+    <p class="app-nav-label">Research and meetings</p>
     {{ nav_link('research_assistant.tasks', 'Research Tasks', 'book', 'research_assistant.delegated_task') }}
     {% if group_meetings_enabled %}{{ nav_link('group_meetings.index', 'Meetings', 'meeting') }}
     {% else %}{{ nav_link('appointments.index', 'Meetings', 'meeting', 'appointments.') }}{% endif %}
     {{ nav_link('research_assistant.availability', 'Availability', 'clock') }}
+    <p class="app-nav-label">Personal workspace</p>
     {{ nav_link('research_assistant.activity', 'My Activity', 'book') }}
     {{ nav_link('calendar.index', 'Calendar', 'calendar', 'calendar.') }}
     {{ nav_link('notifications.index', 'Inbox', 'meeting', 'notifications.') }}
     {% elif staff_shell %}
     <p class="app-nav-label">Your workspace</p>
     {{ nav_link('staff.home', 'Home', 'home') }}
+    <p class="app-nav-label">Resource desk</p>
     {{ nav_link('staff.operations', 'Operations', 'room') }}
     {{ nav_link('staff.issues', 'Issues', 'info', 'feedback.') }}
+    <p class="app-nav-label">Personal workspace</p>
     {% if group_meetings_enabled %}{{ nav_link('group_meetings.index', 'Meetings', 'meeting') }}
     {% else %}{{ nav_link('appointments.index', 'Meetings', 'meeting', 'appointments.') }}{% endif %}
     {{ nav_link('calendar.index', 'Calendar', 'calendar', 'calendar.') }}

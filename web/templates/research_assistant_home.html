@@ -19,6 +19,7 @@
     </div>
     <a class="button-secondary" href="{{ url_for('research_assistant.activity') }}">My Activity</a>
   </header>
+  {% include "components/_workspace_actions.html" %}
   <nav class="student-dashboard-metrics" aria-label="Research Assistant summary">
     <a href="{{ url_for('research_assistant.activity', status='action') }}"><span>Requires attention</span><strong>{{ home.actionCount }}</strong></a>
     <a href="#upcoming-heading"><span>Upcoming commitments</span><strong>{{ home.upcomingCount }}</strong></a>

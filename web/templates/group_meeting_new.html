@@ -2,13 +2,13 @@
 {% from 'components/_meeting_participant_picker.html' import participant_picker with context %}
 {% block title %}{{ 'Plan a meeting' if unified_meetings_enabled else 'Find group meeting times' }} | Campus Space{% endblock %}
 {% block page_heading %}{{ 'Plan a meeting' if unified_meetings_enabled else 'Find group meeting times' }}{% endblock %}
-{% block service_intro %}{{ 'Plan an academic, research or project meeting and request participant approval.' if unified_meetings_enabled else 'Search the fictional İTÜ calendars, then request an arrangement for approval.' }}{% endblock %}
+{% block service_intro %}{{ 'Find a time and send it for participant approval.' if unified_meetings_enabled else 'Search the fictional İTÜ calendars, then request an arrangement for approval.' }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='prototype.css') }}">{% endblock %}
 
 {% macro options(rows, heading, section_id, conditional, room, find_room=false) %}
 <section class="ui-card booking-section" aria-labelledby="{{ section_id }}">
     <h2 id="{{ section_id }}">{{ heading }}</h2>
-    {% if conditional %}<p>These times overlap an eligible flexible meeting. The current meeting stays in place until every required participant approves the new meeting, everyone affected consents to the move, and the application rechecks conflicts.</p>{% endif %}
+    {% if conditional %}<p>A move requires approval for the new meeting, consent from everyone affected and a fresh conflict check.</p>{% endif %}
     {% if find_room %}<p>Request faculty approval for your room and time. Once approved, attach the booking to send the meeting for participant approval.</p>{% endif %}
     {% if rows %}
     <form method="post" action="{{ url_for('group_meetings.create') }}" class="booking-form">
@@ -19,7 +19,7 @@
             <input type="radio" name="ticket" value="{{ item.ticket }}" required>
             <span class="meeting-choice-text">
                 <strong>{{ item.display }}</strong>
-                <span>Required calendars fit. {{ item.coverage }}% preferred-time coverage across this group meeting, {{ item.wait }} min after the first candidate, {{ '%+d'|format(item.gaps) }} same-day gaps, modeled cost {{ item.cost }} units.</span>
+                <span>Required calendars fit. {{ item.coverage }}% preferred hours · {{ item.wait }} min after first option · {{ '%+d'|format(item.gaps) }} gaps · modeled cost {{ item.cost }} units.</span>
                 {% if item.candidate_room %}<span>{{ item.candidate_room.name }} · {{ item.candidate_room.building }} · {{ item.candidate_room.capacity }} seats</span>{% endif %}
                 {% if item.replacement %}<span>Current flexible meeting {{ item.original }}. Proposed replacement {{ item.replacement }}.</span>{% endif %}
             </span>
@@ -43,9 +43,10 @@
 <div class="portal-prototype booking-prototype">
     <div class="booking-layout">
         <div>
-            <form method="post" class="booking-form">
+            <form method="post" class="booking-form" data-guide-form data-room-context{% if result %} data-guide-open-review{% endif %}>
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <fieldset class="ui-card booking-section">
+                {% include 'components/_workflow_progress.html' %}
+                <fieldset class="ui-card booking-section" data-guide-step="People" data-require-selection="requiredIds" data-selection-hint="Choose at least one required guest.">
                     <legend>Participants</legend>
                     <p>Choose at least one required guest. You, your co-hosts and required guests are included in the calendar search. Optional invitees respond separately. The limit is eight people including you.</p>
                     <div data-participant-controls hidden>
@@ -66,7 +67,7 @@
                         {{ participant_picker('optionalIds', 'Optional invitees', people, form.optionalIds, false) }}
                     </div>
                 </fieldset>
-                <fieldset class="ui-card booking-section">
+                <fieldset class="ui-card booking-section" data-guide-step="Time" data-date-range{% if max_dates %} data-max-dates="{{ max_dates }}"{% endif %}>
                     <legend>When</legend>
                     <div class="booking-fields-row">
                         <label class="ui-field">First date <input name="fromDate" type="date" required min="{{ first }}" max="{{ last }}" value="{{ form.fromDate }}"{% if max_dates %} aria-describedby="meeting-date-limit"{% endif %}></label>
@@ -76,10 +77,10 @@
                         <label class="ui-field">Duration (minutes) <input name="duration" type="number" min="15" max="120" step="15" required value="{{ form.duration }}"></label>
                         <label class="ui-field">Preferred start (optional) <input name="preferredStart" type="datetime-local" value="{{ form.preferredStart }}"></label>
                     </div>
-                    <p>Times use {{ zone }}. Preferred start breaks ties among equal-cost, equal-burden options.</p>
+                    <p>Times use {{ zone }}. Enter a preferred start to break ties between equally ranked times.</p>
                     {% if max_dates %}<p id="meeting-date-limit">Choose up to {{ max_dates }} consecutive dates within the meeting period.</p>{% endif %}
                 </fieldset>
-                <fieldset class="ui-card booking-section">
+                <fieldset class="ui-card booking-section" data-guide-step="Location">
                     <legend>Where</legend>
                     <label class="ui-field">Location
                         <select name="roomId">
@@ -91,14 +92,27 @@
                         </select>
                     </label>
                     <p>Faculty reviews new room requests. Approved bookings use their exact date and duration.</p>
-                    <fieldset><legend>Required room facilities</legend>
+                    <fieldset data-room-features><legend>Required room facilities</legend>
                     {% for feature in ['projector', 'whiteboard', 'computers'] %}
                     <label><input type="checkbox" name="features" value="{{ feature }}"{% if feature in form.features %} checked{% endif %}> {{ feature|capitalize }}</label>
                     {% endfor %}
                     </fieldset>
                 </fieldset>
+                <section class="ui-card booking-section" data-guide-step="Review and search">
+                <h2>Review meeting search</h2>
+                <dl data-guide-review hidden>
+                    <dt>Required guests</dt><dd data-review-field="requiredIds"></dd>
+                    <dt>Co-hosts</dt><dd data-review-field="cohostIds"></dd>
+                    <dt>Optional invitees</dt><dd data-review-field="optionalIds"></dd>
+                    <dt>First date</dt><dd data-review-field="fromDate"></dd>
+                    <dt>Last date</dt><dd data-review-field="untilDate"></dd>
+                    <dt>Minutes</dt><dd data-review-field="duration"></dd>
+                    <dt>Location</dt><dd data-review-field="roomId"></dd>
+                    <dt>Required facilities</dt><dd data-review-field="features"></dd>
+                    <dt>Preferred start</dt><dd data-review-field="preferredStart"></dd>
+                </dl>
                 {% if unified_meetings_enabled %}
-                <div class="ui-card booking-section">
+                <div>
                     <label><input type="checkbox" name="considerMoves" value="yes"{% if form.considerMoves %} checked{% endif %}> Also consider moving one flexible online meeting</label>
                     <p>A move requires separate consent from everyone affected. Room bookings use direct times.</p>
                 </div>
@@ -115,11 +129,15 @@
                     <button class="ui-button ui-button--secondary" type="submit" name="action" value="manual">Request this time</button>
                 </details>
                 {% endif %}
+                </section>
+                {% include 'components/_workflow_controls.html' %}
             </form>
             {% if result %}
-            <p>Meeting shape {{ result.relationship }}</p>
+            <h2>Suggestions and proposal</h2>
+            <p>Choose a suggestion to request approval. Availability is checked again before confirmation.</p>
             {% if result.direct or result.moves %}
-            <details><summary>How to read the recommendations</summary>
+            <details class="workspace-disclosure"><summary>Ranking details</summary>
+                <p>Meeting shape {{ result.relationship }}</p>
                 <p>Waiting time is measured from the first candidate. Preferred-time coverage is the share of required participants' meeting minutes in the preferred tier. A positive gap change adds gaps between same-day commitments. Modeled cost is a ranking score measured in units.</p>
             </details>
             {% endif %}
@@ -129,8 +147,7 @@
             {% endif %}
         </div>
         <aside class="booking-guide">
-            <div class="ui-card"><h2>Plan your availability</h2>
-                <p>Published availability determines which times are possible. Preferred hours and gaps affect the order of suggestions. Confirmed appointments and teaching remain protected.</p>
+            <div class="ui-card"><h2>Check your availability</h2>
                 <p><a href="{{ url_for('professor.availability', section='preferences') if professor_shell else url_for('group_meeting_preferences.index') }}">Scheduling preferences</a></p>
                 <p><a href="{{ url_for('group_meetings.index') }}">{{ 'Your meetings' if unified_meetings_enabled else 'Your group meetings' }}</a></p>
             </div>

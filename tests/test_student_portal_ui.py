@@ -96,11 +96,17 @@ class StudentPortalTemplateTests(TestCase):
                 'start': start, 'end': start + timedelta(hours=1), 'action': None,
                 'endpoint': 'appointments.detail', 'params': {'appointment_id': key}}
 
-    def test_primary_navigation_has_four_cross_service_destinations(self):
+    def test_primary_navigation_has_services_and_personal_destinations(self):
         _, page = self.render()
         links = page.find('nav', **{'aria-label': 'Main navigation'})[0].find('a')
-        self.assertEqual([a.attrs['href'] for a in links], ['/student/', '/student/activity', '/calendar/', '/notifications/'])
-        self.assertEqual([a.attrs.get('aria-label', a.text) for a in links], ['Home', 'My Activity', 'University Calendar', 'Inbox'])
+        self.assertEqual(
+            [(a.attrs['href'], a.attrs.get('aria-label', a.text)) for a in links],
+            [('/student/', 'Home'), ('/appointments/', 'Meetings'), ('/rooms/directory', 'Book a room'),
+             ('/equipment/catalog', 'Borrow equipment'), ('/courses/mine', 'My Courses'),
+             ('/waiting-lists/', 'Waiting Lists'), ('/feedback/', 'Report a problem'),
+             ('/student/activity', 'My Activity'), ('/calendar/', 'University Calendar'),
+             ('/notifications/', 'Inbox')],
+        )
         self.assertEqual(links[0].attrs.get('aria-current'), 'page')
 
     def test_five_service_hubs_link_to_existing_routes(self):

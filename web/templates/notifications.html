@@ -30,7 +30,7 @@
         </form>
     </div>
     {% set notification_empty = 'No matching updates on this page.' if filtered or inbox.before else 'No updates yet. Decisions and invitations will appear here.' %}
-    {% include 'components/_notification_items.html' %}
+    {% with notification_details = true %}{% include 'components/_notification_items.html' %}{% endwith %}
     {% if inbox.before or inbox.nextBefore %}
     <nav class="service-actions" aria-label="Inbox pages">
         {% if inbox.before %}<a class="button-secondary" href="{{ url_for('notifications.index', kind=inbox.kind, state=inbox.readState) }}">Newest updates</a>{% endif %}

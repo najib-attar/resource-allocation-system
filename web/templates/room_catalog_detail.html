@@ -19,7 +19,7 @@
     <li>{{ label }} · {{ 'Available' if room.facilities[value] else 'Not confirmed' }}</li>
   {% endfor %}</ul>
 </section>
-<section class="panel" aria-label="Dated availability">
+<section id="room-availability" class="panel" aria-label="Dated availability">
   <h2>Availability · {{ room.calendar.zone }}</h2>
   <form method="get"><label>Date <input type="date" name="date" value="{{ room.date.isoformat() }}" required></label><button>Show date</button></form>
   {% if room.calendar.unresolved %}<p role="status">Availability is unknown because academic occupancy is unresolved.</p>{% endif %}

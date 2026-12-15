@@ -6,11 +6,14 @@
 {% block service_intro %}See published teaching and dated occupancy for classrooms visible to your account.{% endblock %}
 {% block service_actions %}<a class="service-button" href="{{ url_for('courses.catalog') }}">Course catalogue</a>{% endblock %}
 {% block service_content %}
-<section class="panel">
-    <h2>Classrooms</h2>
+<section class="panel" data-directory>
+    <div class="workspace-section-title"><h2>Classrooms</h2>
+        <label data-directory-search-control hidden>Search classrooms <input type="search" data-directory-search></label>
+    </div>
+    <p data-directory-status role="status"></p>
     <div class="service-list">
         {% for entry in entries %}
-            <article class="service-row">
+            <article class="service-row" data-directory-entry>
                 <span class="service-row-icon service-icon-room">{{ icon('room', 18) }}</span>
                 <div>
                     <h3><a href="{{ url_for('courses.room', room_id=entry.id) }}">{{ entry.name }}</a></h3>

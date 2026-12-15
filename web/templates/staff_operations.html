@@ -16,7 +16,7 @@
   <nav class="service-tabs" aria-label="Operations views">
     {% for key,label in tabs.items() %}<a href="{{ url_for('staff.operations', tab=key) }}"{% if view.tab == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
   </nav>
-  <form method="get" class="appointment-grid">
+  <form method="get" class="workspace-filter-grid workspace-operations-filter">
     <input type="hidden" name="tab" value="{{ view.tab }}">
     <label>Search <input name="q" type="search" maxlength="120" value="{{ view.term }}"></label>
     {% if view.statuses %}<label>Status <select name="status"><option value="">All statuses</option>
