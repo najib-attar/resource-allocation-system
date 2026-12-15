@@ -11,11 +11,9 @@ from .persistence.models import GroupMeetingAvailability, ProfessorAvailability
 from .scheduling_preference_service import SchedulingPreferenceService
 
 
-def read_availability(session, actor, week=None, *, meeting_settings=False):
+def availability_windows(session, actor, start, end, *, meeting_settings=False):
+    """Expand explicit publications and soft windows for a dated interval."""
     zone = university_zone()
-    selection = select_calendar(week=week)
-    start, end = selection["start"], selection["end"]
-    schedule = read_schedule(session, actor, selection)
     windows = []
 
     def add(intervals, kind):
@@ -24,8 +22,8 @@ def read_availability(session, actor, week=None, *, meeting_settings=False):
 
     hours = session.scalars(select(ProfessorAvailability).where(
         ProfessorAvailability.user_id == actor,
-        ProfessorAvailability.valid_from <= selection["weekEnd"] + timedelta(days=1),
-        ProfessorAvailability.valid_until >= selection["weekStart"] - timedelta(days=1)))
+        ProfessorAvailability.valid_from <= end.astimezone(zone).date() + timedelta(days=1),
+        ProfessorAvailability.valid_until >= start.astimezone(zone).date() - timedelta(days=1)))
     for row in hours:
         add(expand_weekly(row.day, row.start_minutes, row.end_minutes, row.valid_from,
                           row.valid_until, row.timezone, start, end, row.excluded_dates), "Office hours")
@@ -43,6 +41,17 @@ def read_availability(session, actor, week=None, *, meeting_settings=False):
             for weekday, left, right in preferences.windows:
                 add(expand_weekly(weekday, left, right, preferences.first, preferences.last,
                                   zone.key, start, end), "Preferred time")
+    return windows, hard_windows, preferences
+
+
+def read_availability(session, actor, week=None, *, meeting_settings=False):
+    zone = university_zone()
+    selection = select_calendar(week=week)
+    start, end = selection["start"], selection["end"]
+    schedule = read_schedule(session, actor, selection)
+    meeting_settings = meeting_settings and session.info.get("group_meeting_pilot", False)
+    windows, hard_windows, preferences = availability_windows(
+        session, actor, start, end, meeting_settings=meeting_settings)
 
     days = []
     for offset in range(7):

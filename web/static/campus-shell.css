@@ -63,7 +63,8 @@
     }
     .campus-shell .app-sidebar > .app-brand, .campus-shell .sidebar-note, .campus-shell .app-nav-label { display: none; }
     .campus-shell .app-navigation { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
-    .campus-shell:is(.student-shell, .professor-shell, .research-assistant-shell) .app-navigation { grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+    .campus-shell:is(.student-shell, .research-assistant-shell) .app-navigation { grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+    .campus-shell.professor-shell .app-navigation { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     :is(.professor-shell, .research-assistant-shell) .app-nav-link span { overflow-wrap: anywhere; }
     .campus-shell .app-nav-link { flex-direction: column; justify-content: center; gap: 5px; min-height: 48px; padding: 5px 2px; font-size: 10px; }
     .campus-shell .app-nav-link[aria-current="page"] { background: #f1f6f9; }
@@ -72,6 +73,8 @@
     .campus-shell .app-workspace { margin-left: 0; padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
     /* Keep keyboard focus above the fixed navigation when the browser scrolls it into view. */
     .campus-shell :is(a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-block: calc(90px + env(safe-area-inset-bottom)); }
+    .professor-shell .app-workspace { padding-bottom: calc(132px + env(safe-area-inset-bottom)); }
+    .campus-shell.professor-shell :is(a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-block: calc(140px + env(safe-area-inset-bottom)); }
     .campus-shell .app-topbar { min-height: 72px; padding: 14px 21px; gap: 10px; flex-wrap: wrap; }
     .campus-shell .student-mobile-brand { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--ui-ink); font-size: 14px; font-weight: 700; text-decoration: none; }
     .campus-shell .app-heading { flex-basis: 100%; order: 3; }

@@ -50,10 +50,10 @@ class ProfessorPortalTests(ProfessorFixture):
             with mock.patch('web.engine_gateway.EngineGateway._execute',side_effect=AssertionError('Home must never run C++')):
                 home=self.home()
         finally:event.remove(self.database.engine,'before_cursor_execute',record)
-        self.assertEqual(home['counts']['pending'],0)
-        self.assertEqual(home['counts']['confirmed'],0)
-        self.assertEqual(home['counts']['review'],0)
-        self.assertEqual(home['academic'],[])
+        self.assertEqual(home['actionCount'],0)
+        self.assertEqual(home['upcomingCount'],0)
+        self.assertEqual(home['academicCounts']['review'],0)
+        self.assertEqual(home['actions'],[])
         self.assertFalse(set(statements)&{'INSERT','UPDATE','DELETE','TRUNCATE'})
 
     def test_dashboard_pending_decisions_confirmed_meetings_and_owner_requests_are_distinct(self):
@@ -64,23 +64,21 @@ class ProfessorPortalTests(ProfessorFixture):
         own=self.academic_request(title='Own pending declaration')
         self.academic_request(actor=3,title='PRIVATE peer academic declaration')
         home=self.home()
-        self.assertEqual([r['id'] for r in home['confirmed']],[confirmed])
-        self.assertEqual([r['id'] for r in home['pending']],[pending])
-        self.assertEqual([r['id'] for r in home['academic']],[own])
-        self.assertEqual(home['counts']['review'],1)
+        self.assertEqual([r['id'] for r in home['upcoming']],[f'appointment:{confirmed}'])
+        self.assertEqual([r['id'] for r in home['actions']],[pending])
+        self.assertEqual(home['academicCounts']['review'],1)
         self.assertNotIn('PRIVATE',str(home))
         self.service.decide(pending,2,1,True)
-        self.assertEqual(self.home()['counts']['pending'],0)
-        self.assertEqual(self.home()['counts']['confirmed'],1)
+        self.assertEqual(self.home()['actionCount'],0)
+        self.assertEqual(self.home()['upcomingCount'],1)
 
     def test_home_uses_current_academic_outcomes_and_no_inferred_dates(self):
         own=self.academic_request()
         self.publish()
         item=self.home()
-        self.assertEqual(item['academic'][0]['status'],'Approved')
-        self.assertEqual(item['results'][0]['id'],own)
-        self.assertTrue(item['schedule']['unresolved'])
-        self.assertFalse(any(e['kind']=='University' for d in item['schedule']['days'] for e in d['entries']))
+        self.assertEqual(item['academicCounts']['allocated'],1)
+        self.assertTrue(item['warnings'])
+        self.assertFalse(any(e['id'].startswith(f'academic:request:{own}:') for e in item['todayEvents'] if 'id' in e))
 
     def test_professor_home_role_identity_csrf_and_primary_destinations(self):
         with self.database.transaction() as session:
@@ -97,9 +95,11 @@ class ProfessorPortalTests(ProfessorFixture):
         from test_student_portal_ui import Document
         tree=Document(page.get_data(as_text=True)).root
         links=tree.find('nav',**{'aria-label':'Main navigation'})[0].find('a')
-        self.assertEqual([r.attrs['href'] for r in links],['/professor/','/professor/requests','/calendar/','/notifications/'])
+        self.assertEqual([r.attrs['href'] for r in links],[
+            '/professor/','/appointments/','/professor/availability','/courses/mine','/professor/requests',
+            '/professor/delegated-tasks','/professor/activity','/calendar/','/notifications/'])
         self.assertEqual(len(tree.find('h1')),1)
-        for path in ('/appointments/','/appointments/availability','/appointments/calendar','/rooms/'):
+        for path in ('/appointments/','/professor/availability','/appointments/calendar','/rooms/'):
             self.assertTrue(tree.find('a',href=path),path)
         self.assertEqual(self.client.client.post('/logout').status_code,400)
         with self.database.transaction() as session:session.get(LoginAccount,2).enabled=False
@@ -206,5 +206,5 @@ class ProfessorPortalTests(ProfessorFixture):
         self.assertIn('Declared courses',page.text)
         self.assertFalse(page.find('a',href='/calendar/publications'))
         inbox=Document(self.client.get('/notifications/').get_data(as_text=True)).root
-        self.assertIn('Your eligibility notices link to the recorded decisions',inbox.text)
+        self.assertIn('Academic notices link to recorded eligibility decisions or published allocation outcomes',inbox.text)
         self.assertTrue(inbox.find('form',action='/notifications/read'))

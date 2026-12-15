@@ -87,6 +87,43 @@ manage association metadata. Assistants manage private personal tasks
 separately. Deadlines stay on task pages and any meeting uses the existing
 Meetings service.
 
+## R13 — Professor Home and My Activity
+
+Professor Home uses one repeatable-read snapshot for decisions, dated
+occupancy, academic counts, delegated tasks and the Inbox. The action list
+includes outstanding appointment approvals, current group meeting responses
+and rescheduling votes, room invitations, and eligible owner corrections
+after an eligibility rejection. Administrative review and allocation remain
+administrative work. Delegated deadlines and Inbox changes appear as reminders
+and updates. Task deadlines stay off the calendar.
+
+Today's schedule uses the university timezone, authorized teaching and
+academic bindings, confirmed meetings and room use, private blocks, office
+hours, and configured preferred time windows. Availability and soft
+preferences have separate labels. Optional and completed entries are marked.
+Upcoming counts cover the next seven local calendar dates including today.
+The weekly count includes only remaining blocking commitments. Missing dated
+bindings still produce a warning.
+
+My Activity filters authorized appointments, general meetings, academic
+requests, delegated tasks, room activity and own equipment or waiting-list
+records in the database before pagination. The service keeps current domain
+states and available revision numbers. One recurring reservation series has
+one activity record. Calendar occurrences and the complete history remain on
+their source routes. A physical booking is collapsed only when a visible
+confirmed meeting represents the same dated arrangement. Independent bookings
+stay visible when referenced by cancelled or inaccessible meetings.
+
+### Professor Portal coverage
+
+| Requirement | Disposition |
+|---|---|
+| R09 | Unified Availability covers current commitments, office hours, group settings and personal blocks. |
+| R10 | Eligibility and publication notices and unpublished withdrawal are implemented. Published cancellation and replacement are deferred to the Administration Portal effective-publication package. |
+| R11 | My Courses uses explicit teaching-assignment and section links. |
+| R12 | Research task delegation uses explicit active administrative associations. |
+| R13 | Professor Home and My Activity use authorized read projections and existing action routes. |
+
 ## Three independent state axes
 
 | Axis | Authoritative state | Meaning |

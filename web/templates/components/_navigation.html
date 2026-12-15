@@ -34,10 +34,13 @@
     {% elif g.principal.role == 'Instructor' and not g.principal.administrator %}
     <p class="app-nav-label">Your workspace</p>
     {{ nav_link('professor.home', 'Home', 'home') }}
+    {% if group_meetings_enabled %}{{ nav_link('group_meetings.index', 'Meetings', 'meeting') }}
+    {% else %}{{ nav_link('appointments.index', 'Meetings', 'meeting', 'appointments.') }}{% endif %}
     {{ nav_link('professor.availability', 'Availability', 'clock') }}
+    {{ nav_link('courses.mine', 'My Courses', 'book') }}
+    <a class="app-nav-link" href="{{ url_for('professor.pages') }}"{% if request.endpoint in ['professor.pages','professor.page','professor.form'] %} aria-current="page"{% endif %}>{{ icon('book',19) }}<span>Academic Requests</span></a>
     {{ nav_link('professor.delegated_tasks', 'Research Tasks', 'book', 'professor.delegated_task') }}
-    {% if unified_meetings_enabled %}{{ nav_link('group_meetings.index', 'Meetings', 'meeting') }}{% endif %}
-    <a class="app-nav-link" href="{{ url_for('professor.pages') }}" aria-label="My academic requests"{% if request.endpoint in ['professor.pages','professor.page','professor.form'] %} aria-current="page"{% endif %}>{{ icon('book',19) }}<span>My requests</span></a>
+    {{ nav_link('professor.activity', 'My Activity', 'book') }}
     {{ nav_link('calendar.index', 'Calendar', 'calendar', 'calendar.') }}
     {{ nav_link('notifications.index', 'Inbox', 'meeting', 'notifications.') }}
     {% elif research_assistant_shell %}

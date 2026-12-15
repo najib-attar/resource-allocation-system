@@ -10,6 +10,7 @@ from .professor_service import ProfessorRequestError, ProfessorService
 from .input_validation import integer, parse_time_slots
 from .engine_gateway import EngineIntegrationError
 from .professor_dashboard_service import ProfessorDashboardService
+from .professor_activity_service import ProfessorActivityService
 from .notification_routes import add_notification_urls
 from .calendar_service import CalendarError, university_zone
 from .professor_availability import read_availability
@@ -59,6 +60,7 @@ def create_professor_blueprint(database_provider):
         recovery = {
             'professor.home': ('professor.home', 'Professor Home'),
             'professor.availability': ('professor.availability', 'My Availability'),
+            'professor.activity': ('professor.activity', 'My Activity'),
         }.get(request.endpoint, ('professor.pages', 'academic requests'))
         return render_template('workspace_error.html',message=message,status=status,
             recovery=recovery),status
@@ -78,7 +80,14 @@ def create_professor_blueprint(database_provider):
         dashboard = ProfessorDashboardService(database_provider()).load(
             g.principal.user_id, week=request.args.get('week'), month=request.args.get('month'))
         add_notification_urls(dashboard['inbox'])
+        add_notification_urls(dashboard['researchUpdates'])
         return render_template('professor_home.html', home=dashboard)
+
+    @blueprint.get('/activity')
+    def activity():
+        view = ProfessorActivityService(database_provider()).load(g.principal.user_id,
+            kind=request.args.get('kind', ''), group=request.args.get('status', ''), page=number('page', 1))
+        return render_template('professor_activity.html', view=view, activity_endpoint='professor.activity')
 
     @blueprint.get('/availability')
     def availability():

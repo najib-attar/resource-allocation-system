@@ -63,7 +63,7 @@ def _appointments(actor, now):
         AppointmentInvitation.user_id == actor)).where(or_(own, AppointmentInvitation.user_id == actor))
 
 
-def _meetings(actor, now):
+def _meetings(actor, now, *, combine_decisions=False):
     member, meeting, consent, proposal, vote = (GroupMeetingParticipant, GroupMeeting, GroupMeetingConsent,
                                               GroupMeetingReschedule, GroupMeetingRescheduleDecision)
     reschedule = select(func.least(proposal.start_at, meeting.start_at)).join_from(
@@ -74,18 +74,24 @@ def _meetings(actor, now):
     relocation = select(consent.meeting_id).where(consent.meeting_id == meeting.id, consent.user_id == actor,
         consent.revision == meeting.revision, consent.decision == 'Pending').exists()
     pending, future, optional = (meeting.status == 'Pending Approval', meeting.start_at > now, member.side == 'optional')
-    action = case(
+    member_response = and_(member.side != 'optional', member.decision == 'Pending')
+    combined = ((and_(future, pending, relocation, member_response), 'Review meeting approval and relocation consent'),) if combine_decisions else ()
+    action = case(*combined,
         (and_(future, meeting.status == 'Confirmed', reschedule.is_not(None)), 'Respond to reschedule proposal'),
         (and_(future, pending, relocation), 'Review relocation consent'),
         (and_(future, pending, member.decision == 'Pending'), 'Respond to meeting request'),
         (and_(future, meeting.status.in_(('Pending Approval', 'Confirmed')), optional, member.decision == 'Invited'),
          'Respond to optional invitation'))
+    note = case((member.decision == 'Declined', 'You declined'), (optional, 'Optional attendance'),
+                (meeting.room_request_id.is_not(None), 'Physical meeting'))
+    if combine_decisions:
+        note = (case((optional, 'Optional invitation'), (meeting.room_request_id.is_not(None), 'Physical meeting'),
+                     else_='Required participant') + literal(' · Your decision: ') + member.decision)
     return _activity('meeting', meeting, meeting.end_at, _meeting_bucket(meeting.status, meeting.end_at, now,
         and_(optional, member.decision == 'Declined')), action=action,
         deadline=case((action.is_not(None), func.coalesce(reschedule, meeting.start_at))),
         upcoming=and_(meeting.status == 'Confirmed', meeting.end_at > now, or_(~optional, member.decision == 'Accepted')),
-        note=case((member.decision == 'Declined', 'You declined'), (optional, 'Optional attendance'),
-                  (meeting.room_request_id.is_not(None), 'Physical meeting'))
+        note=note
     ).join(member, and_(member.meeting_id == meeting.id, member.user_id == actor, member.revision == meeting.revision))
 
 
@@ -95,7 +101,7 @@ def _dates(parent, kind, now):
         ).where(series == parent.id, ReservationOccurrence.end_at > now)
 
 
-def _rooms(actor, now, pilot):
+def _rooms(actor, now, pilot, *, professor=False):
     room = StudentRoomRequest
     open_dates = _dates(room, 'room', now)
     upcoming_dates = open_dates.where(ReservationOccurrence.status == 'Reserved')
@@ -109,12 +115,25 @@ def _rooms(actor, now, pilot):
         commitment.meeting_id == member.meeting_id, commitment.user_id == member.user_id)).where(
         GroupMeeting.room_request_id == room.id, GroupMeeting.status == 'Confirmed', member.side != 'optional',
         commitment.start_at == room.start_at, commitment.end_at == room.end_at).exists() if pilot else false()
+    if pilot and professor:
+        duplicate_invitation = select(GroupMeeting.id).join(member, and_(member.meeting_id == GroupMeeting.id,
+            member.user_id == actor, member.revision == GroupMeeting.revision)).where(
+            GroupMeeting.room_request_id == room.id, GroupMeeting.status == 'Confirmed',
+            GroupMeeting.start_at == room.start_at, GroupMeeting.end_at == room.end_at,
+            member.side == 'optional', member.decision == 'Accepted').exists()
+        linked = or_(linked, and_(room.organizer_id != actor, RoomInvitation.status == 'Accepted', duplicate_invitation))
     waiting = select(WaitingListEntry.id).where(WaitingListEntry.room_request_id == room.id,
         WaitingListEntry.status != 'Assigned').exists()
     upcoming = and_(room.status == 'Confirmed', or_(upcoming_dates.exists(), and_(~series, room.end_at > now)),
         or_(room.organizer_id == actor, RoomInvitation.status == 'Accepted'))
-    action = case((and_(room.status == 'Needs Revision', room.organizer_id == actor,
+    invitation = ((and_(RoomInvitation.status == 'Invited',
+        room.status.in_(('Pending Faculty Approval', 'Confirmed')),
+        or_(upcoming_dates.exists(), awaiting_dates.exists(), and_(~series, room.end_at > now))),
+        'Respond to room invitation'),) if professor else ()
+    action = case(*invitation, (and_(room.status == 'Needs Revision', room.organizer_id == actor,
                        or_(room.end_at > now, awaiting_dates.exists())), 'Review room request'))
+    attendance = ((RoomInvitation.status.is_not(None),
+                   literal('Optional invitation: ') + RoomInvitation.status),) if professor else ()
     return _activity('room', room, room.end_at, case(
         (or_(room.status.in_(('Cancelled', 'Rejected')), RoomInvitation.status == 'Declined'), 'unsuccessful'),
         (upcoming, 'active'),
@@ -123,7 +142,7 @@ def _rooms(actor, now, pilot):
         else_='completed'), action=action, upcoming=upcoming, start=func.coalesce(
             open_dates.where(ReservationOccurrence.status.in_(('Reserved', 'Proposed', 'Unavailable')))
             .with_only_columns(func.min(ReservationOccurrence.start_at)).scalar_subquery(), room.start_at),
-        note=case((room.replacement_meeting_id.is_not(None), 'Replacement meeting room'),
+        note=case(*attendance, (room.replacement_meeting_id.is_not(None), 'Replacement meeting room'),
                   (room.group_participant_ids.is_not(None), 'Meeting room request'),
                   (RoomInvitation.status == 'Declined', 'Invitation declined'))
     ).outerjoin(RoomInvitation, and_(RoomInvitation.request_id == room.id, RoomInvitation.user_id == actor,
@@ -187,7 +206,7 @@ class StudentActivityService:
         return union_all(*sources).subquery()
 
     @staticmethod
-    def cards(session, rows, now):
+    def cards(session, rows, now, details=DETAILS):
         items = [dict(row) for row in rows]
         for kind in ('room', 'equipment'):
             dates = dated_occurrences(session, kind, [row['id'] for row in items if row['kind'] == kind])
@@ -199,7 +218,7 @@ class StudentActivityService:
                         date.status in {'Reserved', 'Proposed', 'Unavailable'}), occurrences[0])
                     row['start'], row['end'] = date.start_at, date.end_at
         for row in items:
-            endpoint, parameter = DETAILS[row['kind']]
+            endpoint, parameter = details[row['kind']]
             if row['action'] == 'Respond to reschedule proposal':
                 endpoint = 'group_meeting_reschedule.detail'
             row['endpoint'], row['params'] = endpoint, {parameter: row['id']}

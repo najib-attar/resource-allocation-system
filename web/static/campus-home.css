@@ -132,6 +132,11 @@
 .student-agenda p { margin: 0; color: var(--student-muted); font-size: 12px; }
 .student-agenda a { color: var(--student-blue); font-weight: 650; }
 .student-agenda-time { font-variant-numeric: tabular-nums; }
+.professor-counts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.professor-counts div { background: #f3f7fa; border-radius: 8px; padding: 10px; }
+.professor-counts dt { color: var(--student-muted); font-size: 12px; }
+.professor-counts dd { margin: 4px 0 0; color: var(--student-blue); font-size: 21px; font-weight: 700; }
+.professor-dashboard .student-week-event { overflow-wrap: anywhere; }
 @media (max-width: 900px) {
     .student-dashboard-grid { grid-template-columns: minmax(0, 1fr); }
 }

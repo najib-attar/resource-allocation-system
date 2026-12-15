@@ -1,18 +1,22 @@
-"""Bounded, read-only Instructor Home; existing services retain every mutation."""
-from datetime import datetime, timezone
+"""Current Instructor Home summaries from one authorized read snapshot."""
+
+from datetime import datetime, time, timedelta, timezone
 
 from sqlalchemy import func, select
 
-from .calendar_service import aware, university_zone
-from .personal_schedule_service import read_schedule, select_calendar
-from .persistence.models import (Appointment, AppointmentProfessor, ProfessorAvailability, User,
-    RequestEligibility, RequestDecision, RequestWithdrawal, ResourceRequest)
-from .professor_service import ProfessorService
+from .calendar_service import aware, local_instant, university_zone
 from .notification_service import NotificationService
+from .personal_schedule_service import select_calendar
+from .persistence.models import User
+from .professor_activity_service import ProfessorActivityService, academic_activity, research_activity
+from .professor_availability import availability_windows
+from .professor_service import ProfessorService
+from .university_calendar import UniversityCalendarService, selection
 
 
 class ProfessorDashboardService:
     LIMIT = 4
+    TODAY_LIMIT = 12
 
     def __init__(self, database):
         self.database = database
@@ -20,45 +24,83 @@ class ProfessorDashboardService:
     def load(self, actor, now=None, week=None, month=None):
         now = aware(now or datetime.now(timezone.utc))
         zone = university_zone()
-        selection = select_calendar(month, week, now)
+        if week is not None or month is not None:
+            select_calendar(month, week, now)  # Validate existing dashboard links.
+        day = selection('day', now=now)
+        today = day['date']
         academic = ProfessorService(self.database)
+        activity = ProfessorActivityService(self.database)
         with self.database.transaction(read_only=True) as session:
             academic._instructor(session, actor)
-            person = session.get(User, actor)
-            query = select(Appointment, AppointmentProfessor.decision, User.name).join(
-                AppointmentProfessor, AppointmentProfessor.appointment_id == Appointment.id).join(
-                User, User.id == Appointment.organizer_id).where(
-                AppointmentProfessor.user_id == actor, Appointment.end_at > now)
-            confirmed = query.where(Appointment.status == 'Confirmed')
-            pending = query.where(Appointment.status == 'Pending Approval', AppointmentProfessor.decision == 'Pending')
-
-            def count(statement):
-                return session.scalar(select(func.count()).select_from(statement.subquery()))
-
-            def meetings(statement):
-                return [dict(id=r.id, purpose=r.purpose, start=r.start_at, end=r.end_at,
-                    status=r.status, decision=decision, organizer=name) for r, decision, name in session.execute(
-                    statement.order_by(Appointment.start_at, Appointment.id).limit(self.LIMIT))]
-
-            hours_query = select(ProfessorAvailability).where(ProfessorAvailability.user_id == actor,
-                ProfessorAvailability.valid_until >= now.astimezone(zone).date())
-            hours = [dict(id=r.id,day=r.day,start=r.start_minutes,end=r.end_minutes,
-                validFrom=r.valid_from,validUntil=r.valid_until,excluded=r.excluded_dates)
-                for r in session.scalars(hours_query.order_by(ProfessorAvailability.day,
-                    ProfessorAvailability.start_minutes,ProfessorAvailability.id).limit(self.LIMIT))]
             run, changed = academic._publication(session)
-            requests = academic._query(actor, run)
-            cards = [academic._summary(*row) for row in session.execute(requests.order_by(
-                ResourceRequest.submission_order.desc()).limit(self.LIMIT))]
-            review_query = requests.where(RequestEligibility.status == 'Pending Eligibility Review',
-                                          RequestWithdrawal.request_id.is_(None))
-            results = [academic._summary(*row) for row in session.execute(requests.where(
-                RequestDecision.status.is_not(None)).order_by(ResourceRequest.submission_order.desc()).limit(self.LIMIT))]
-            home = dict(name=person.name, now=now.astimezone(zone), zone=zone.key,
-                pending=meetings(pending), confirmed=meetings(confirmed), hours=hours,
-                academic=cards, results=results, inputsChanged=changed,
-                counts=dict(pending=count(pending),confirmed=count(confirmed),hours=count(hours_query),
-                    review=count(review_query)), schedule=read_schedule(session,actor,selection))
-        # NotificationService owns source visibility and recipient scoping.
-        home['inbox'] = NotificationService(self.database).inbox(actor,limit=3)
-        return home
+            academic_query = academic_activity(academic, actor, run)
+            research_query = research_activity(actor)
+            source = activity.projection(session, actor, now, run, academic=academic_query, research=research_query)
+
+            def preview(rows, *filters, order, limit=self.LIMIT):
+                selected = session.execute(select(rows).where(*filters).order_by(*order).limit(limit)).mappings()
+                return activity.cards(session, selected, now)
+
+            actions = source.c.action.is_not(None)
+            action_count = session.scalar(select(func.count()).select_from(source).where(actions))
+            action_cards = preview(source, actions, order=(source.c.deadline.asc().nulls_last(),
+                source.c.start.desc().nulls_last(), source.c.kind, source.c.id))
+
+            requests = academic_query.subquery()
+            outcomes = requests.c.status
+            academic_counts = session.execute(select(
+                func.count().filter(outcomes == 'Pending Eligibility Review').label('review'),
+                func.count().filter(outcomes == 'Eligible').label('eligible'),
+                func.count().filter(outcomes == 'Approved').label('allocated'),
+                func.count().filter(outcomes.in_(('Rejected', 'Eligibility Rejected'))).label('unsuccessful')
+            ).select_from(requests)).one()._mapping
+
+            tasks = research_query.subquery()
+            task_status = tasks.c.status
+            open_task = task_status.in_(('Pending', 'In Progress'))
+            due_date = func.date(func.timezone(zone.key, tasks.c.deadline))
+            approaching = due_date.between(today, today + timedelta(days=7))
+            overdue = due_date < today
+            research_counts = session.execute(select(
+                func.count().filter(task_status == 'Pending').label('pending'),
+                func.count().filter(task_status == 'In Progress').label('progress'),
+                func.count().filter(task_status == 'Completed').label('completed'),
+                func.count().filter(open_task, approaching).label('approaching'),
+                func.count().filter(open_task, overdue).label('overdue')
+            ).select_from(tasks)).one()._mapping
+            task_preview = {state: preview(tasks, task_status == state,
+                order=(tasks.c.start.desc(), tasks.c.id.desc()), limit=2)
+                for state in ('Pending', 'In Progress', 'Completed')}
+            deadlines = preview(tasks, open_task, approaching | overdue, order=(tasks.c.deadline, tasks.c.id))
+            notifications = NotificationService(self.database)
+            inbox = notifications.read_snapshot(session, actor, limit=3)
+            research_updates = notifications.read_snapshot(session, actor, limit=2, kind='delegation')
+
+            span = {**day, 'end': local_instant(datetime.combine(today + timedelta(days=7), time()), zone,
+                                                 check_range=False)}
+            events, warnings = UniversityCalendarService(self.database)._read(
+                session, actor, span, {'academic', 'appointment', 'room', 'personal'}, 'personal',
+                accepted_rooms_only=True)
+            events = [row for row in events if row['state'] in ('confirmed', 'completed')]
+            events.sort(key=lambda row: (row['start'], row['category'], row['id']))
+            upcoming = [row for row in events if row['busy'] and row['end'] > now]
+            today_events = [row for row in events if row['start'] < day['end']]
+            windows, _, _ = availability_windows(session, actor, day['start'], day['end'], meeting_settings=True)
+            today_events.extend({**window, 'title': window['kind'], 'url': '/professor/availability',
+                                 'label': 'Soft preference' if window['kind'] == 'Preferred time' else 'Availability',
+                                 'location': ''} for window in windows if window['kind'] != 'Meeting availability')
+            for row in events:
+                prefix = row['id'].split(':', 1)[0]
+                kind = {'course': 'Teaching', 'academic': 'Published academic' if row['id'].startswith('academic:request:')
+                        else 'Academic commitment', 'group-meeting': 'Group meeting',
+                        'appointment': 'Appointment', 'room': 'Room booking', 'block': 'Personal block'}[prefix]
+                context = ('Optional attendance' if row['optional'] else 'Completed' if row['state'] == 'completed'
+                           or row['status'] == 'Completed' else 'Unavailable' if prefix == 'block' else 'Commitment')
+                row['label'] = f'{kind} · {context}'
+            today_events.sort(key=lambda row: (row['start'], row['label']))
+            return dict(name=session.get(User, actor).name, now=now.astimezone(zone), zone=zone.key,
+                today=today, actions=action_cards, actionCount=action_count, todayEvents=today_events[:self.TODAY_LIMIT],
+                todayCount=len(today_events), warnings=sorted(warnings), upcoming=upcoming[:self.LIMIT],
+                upcomingCount=len(upcoming), academicCounts=academic_counts, inputsChanged=changed,
+                researchCounts=research_counts, taskPreview=task_preview, deadlines=deadlines,
+                researchUpdates=research_updates, inbox=inbox)

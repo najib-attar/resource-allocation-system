@@ -28,6 +28,24 @@ class RecurringRoomViewsTests(RoomFixture):
     def series(self,**changes):
         return self.rooms.submit(1,self.values(recurrence=pattern(),**changes),[],302,submission_key=uuid.uuid4().hex)
 
+    def test_professor_activity_preserves_series_history_and_next_occurrence(self):
+        from web.professor_activity_service import ProfessorActivityService
+        self.configure_web()
+        key = self.rooms.submit(1, self.values(recurrence=pattern()), [2], 302, submission_key=uuid.uuid4().hex)
+        self.rooms.decide(key, 7, 1, True)
+        self.rooms.respond(key, 2, 1, True)
+        first = self.rooms.detail(key, 1)['recurrence']['occurrences'][0]['id']
+        self.rooms.cancel_occurrence(key, 1, 1, first)
+        service = ProfessorActivityService(self.database)
+        [entry] = service.load(2, kind='room', now=START - timedelta(minutes=15))['items']
+        self.assertEqual((entry['id'], entry['start'], entry['status']), (key, START + timedelta(days=7), 'Confirmed'))
+        self.assertEqual(entry['series'], 'Confirmed')
+        browser = authorized_client(web_app.app, 2)
+        self.assertIn(b'Recurring series', browser.get('/professor/activity?kind=room').data)
+        detail = browser.get(f'/rooms/{key}').data
+        self.assertIn(b'Complete recurring series', detail)
+        self.assertIn(b'Cancelled', detail)
+
     def test_flask_preview_submission_review_and_scoped_cancellation(self):
         client=self.configure_web()
         data=dict(category='study',purpose='Weekly project',count='5',duration='60',roomId='302',

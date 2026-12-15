@@ -352,6 +352,8 @@ class ScopedMeetingRoomIntegrationTests(RoomFixture):
             self.assertEqual(session.get(StudentRoomRequest, request).group_participant_ids, [1, 2])
 
     def test_confirmed_group_and_its_scoped_room_project_one_calendar_commitment(self):
+        from web.professor_activity_service import ProfessorActivityService
+        from web.professor_dashboard_service import ProfessorDashboardService
         request = self.propose()
         self.assertEqual(self.rooms.decide(request, 6, 1, True), "Confirmed")
         end = START + timedelta(hours=1)
@@ -378,3 +380,10 @@ class ScopedMeetingRoomIntegrationTests(RoomFixture):
             events = calendar.load(actor, "day", day, categories=["room"])["events"]
             self.assertEqual([event["id"] for event in events], [f"room:{request}"])
         self.assertEqual(self.totals(), (1, 1))
+        now = START - timedelta(minutes=15)
+        activity = ProfessorActivityService(self.database)
+        self.assertEqual([row['kind'] for row in activity.load(2, now=now)['items']], ['meeting'])
+        self.assertEqual([row['id'] for row in ProfessorDashboardService(self.database).load(2, now=now)['upcoming']],
+                         [f'group-meeting:{meeting.id}'])
+        self.database.sessions.configure(info={})
+        self.assertEqual([row['id'] for row in activity.load(2, kind='room', now=now)['items']], [request])

@@ -4,6 +4,8 @@
 
 **R12 research task delegation.** The Professor and Research Assistant task pages use explicit administrative associations, the shared delegation service, and the existing Inbox. An association authorizes access only to tasks assigned under that relationship. The R12 contracts define revision history, revocation and account deactivation behavior. [Professor workflow requirements](../srs/professor-workflows.md#r12--research-tasks)
 
+**R09–R13 closure.** R09 uses the existing availability write paths and dated projection. R10 retains the published-change deferral above. R11 authorizes course links through teaching assignments. R12 preserves association and personal-task scope. R13 reuses current meeting decisions, authorized calendar projections, academic request revisions, B3 visibility and the private Inbox in Professor Home and My Activity. Links return to the responsible service for each action. [Screen coverage](screen-coverage.md)
+
 Inherited Student base: `747c925`; Student PR #24 merged normally as `1969335` after evidence cleanup at `8f17dec`; professor frontend base: `5a7f0b0`, not current main. PROF-UI-08 reviews the complete branch from Student base, starting at `6545a4a`. The backend provides revision-bound eligibility, professor intake/revisions and owner tracking; the frontend reuses those contracts. All mutations below use the existing signed session identity and CSRF guard; all service writes commit or roll back atomically. The [approved contracts](../srs/professor-workflows.md) control the scope. Exact executed results are in [acceptance](acceptance-report.md).
 
 | UC / control or input | Actor and Flask endpoint | Service → PostgreSQL / C++ → response and visible result | Verification / disposition |

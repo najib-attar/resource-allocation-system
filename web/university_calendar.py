@@ -127,9 +127,10 @@ class UniversityCalendarService:
             result.append({'label': f'{hour:02d}:00', 'cells': cells})
         return result
 
-    def _read(self, session, actor, selected, categories, scope, *, dashboard=False):
+    def _read(self, session, actor, selected, categories, scope, *, dashboard=False, accepted_rooms_only=False):
         events, warnings = [], set()
         scoped_rooms = set()
+        optional_meeting_rooms = set()
         start, end, now = selected['start'], selected['end'], selected['now']
         zone = university_zone()
 
@@ -174,6 +175,9 @@ class UniversityCalendarService:
                 status, decision = entry['status'], entry['decision']
                 if entry['busy'] and entry['roomRequestId']:
                     scoped_rooms.add((entry['roomRequestId'], entry['start'], entry['end']))
+                if (accepted_rooms_only and not entry['required'] and status == 'Confirmed'
+                        and decision == 'Accepted' and entry['roomRequestId']):
+                    optional_meeting_rooms.add((entry['roomRequestId'], entry['start'], entry['end']))
                 if entry['required']:
                     note, state = f'Required participant. Your decision for revision {entry["revision"]} is {decision.lower()}.', None
                 else:
@@ -195,14 +199,21 @@ class UniversityCalendarService:
                     StudentRoomRequest.id.in_(overlapping_series('room',start,end))))
             room_rows=list(session.execute(query))
             series=dated_occurrences(session,'room',[r.id for r,_ in room_rows])
-            invitations = dict(session.execute(select(RoomInvitation.request_id, RoomInvitation.status)
-                .where(RoomInvitation.user_id == actor)).all())
+            invitation_query = select(RoomInvitation.request_id, RoomInvitation.status).where(
+                RoomInvitation.user_id == actor)
+            if accepted_rooms_only:
+                invitation_query = invitation_query.join(StudentRoomRequest, and_(
+                    StudentRoomRequest.id == RoomInvitation.request_id,
+                    StudentRoomRequest.revision == RoomInvitation.revision))
+            invitations = dict(session.execute(invitation_query).all())
             for row, room in room_rows:
                 own = row.organizer_id == actor
+                if accepted_rooms_only and not own and invitations.get(row.id) != 'Accepted':
+                    continue
                 periods=series.get(row.id,[None])
                 for occurrence in periods:
                     a, b = (occurrence.start_at, occurrence.end_at) if occurrence else (row.start_at, row.end_at)
-                    if (row.id, a, b) in scoped_rooms:
+                    if (row.id, a, b) in scoped_rooms or (not own and (row.id, a, b) in optional_meeting_rooms):
                         continue
                     status=({'Reserved':'Confirmed','Completed':'Completed','Cancelled':'Cancelled','Rejected':'Rejected',
                              'Unavailable':'Needs Revision','Proposed':'Pending Faculty Approval'}[occurrence.status] if occurrence else row.status)

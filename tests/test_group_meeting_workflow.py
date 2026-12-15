@@ -104,6 +104,27 @@ class GroupMeetingWorkflowTests(AppointmentFixture):
         self.respond(meeting, 6, "accept-invitation")
         return meeting
 
+    def test_professor_attention_tracks_relocation_and_reschedule_decisions(self):
+        from web.group_meeting_reschedule import propose
+        from web.professor_activity_service import ProfessorActivityService
+
+        original = self.confirmed_flexible()
+        activity = ProfessorActivityService(self.database)
+
+        def actions():
+            return activity.load(2, group='action', now=START - timedelta(minutes=15))['items']
+
+        moving = self.moving_request(original)
+        self.assertEqual([row['action'] for row in actions()], ['Review meeting approval and relocation consent'])
+        self.respond(moving, 2, 'consent')
+        self.assertEqual([row['action'] for row in actions()], ['Respond to meeting request'])
+        with self.database.transaction() as session:
+            cancel(session, 1, moving, 1)
+            propose(session, self.fixture, 1, self.roster, original, 1,
+                    START + timedelta(hours=3), submission_key='9' * 64)
+        self.assertEqual([(row['id'], row['endpoint']) for row in actions()],
+                         [(original, 'group_meeting_reschedule.detail')])
+
     def test_professor_overview_and_hard_windows_do_not_depend_on_office_hours(self):
         tuesday = START + timedelta(days=1)
         with self.assertRaises(AppointmentError):

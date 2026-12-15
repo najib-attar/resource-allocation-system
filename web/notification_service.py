@@ -237,11 +237,15 @@ class NotificationService:
         if type(limit) is not int or not 1 <= limit <= 100:
             raise ValueError('Use a bounded notification count.')
         with self.database.transaction(read_only=True) as session:
-            self._identity(session, actor)
-            visible = _visible(actor, session.info.get('group_meeting_pilot'))
-            unread = session.scalar(select(func.count()).select_from(visible).where(visible.c.read_at.is_(None)))
-            through = session.scalar(select(func.max(visible.c.id))) or 0
-            return {'items': self._items(session, visible, (), limit), 'unreadCount': unread, 'throughId': through}
+            return self.read_snapshot(session, actor, limit)
+
+    def read_snapshot(self, session, actor, limit, *, kind=None):
+        self._identity(session, actor)
+        visible = _visible(actor, session.info.get('group_meeting_pilot'))
+        clauses = (visible.c.kind == kind,) if kind else ()
+        unread = session.scalar(select(func.count()).select_from(visible).where(*clauses, visible.c.read_at.is_(None)))
+        through = session.scalar(select(func.max(visible.c.id)).where(*clauses)) or 0
+        return {'items': self._items(session, visible, clauses, limit), 'unreadCount': unread, 'throughId': through}
 
     @staticmethod
     def _items(session, visible, clauses, limit):
