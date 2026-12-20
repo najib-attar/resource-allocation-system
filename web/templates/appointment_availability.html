@@ -1,4 +1,5 @@
 {% extends 'service_base.html' %}
+{% from 'components/services.html' import empty_state %}
 {% from 'components/services.html' import weekly_slot %}
 {% block title %}{{ 'My Availability | Campus Space' if availability_section else 'Office hours | Campus Space' }}{% endblock %}
 {% block page_heading %}{{ 'My Availability' if availability_section else 'Office hours' }}{% endblock %}
@@ -20,7 +21,7 @@
   <section class="panel"><h2>Published patterns <span class="service-count">{{ values.hours|length }}</span></h2><p>Office hours determine when students can request ordinary appointments.</p>
     <div class="service-list">{% for row in values.hours %}<article class="service-person"><div><h3>{{ weekly_slot(row.day,row.start_minutes,row.end_minutes) }}</h3><p>{{ row.valid_from }} through {{ row.valid_until }}</p><p class="student-card-note">Excluded dates: {{ row.excluded_dates|join(', ') or 'None' }}</p></div>
       <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="remove-hours"><input type="hidden" name="id" value="{{ row.id }}"><button type="submit" class="service-danger" aria-label="Remove pattern {{ row.id }}: {{ row.valid_from }} through {{ row.valid_until }}">Remove pattern</button></form>
-    </article>{% else %}<div class="service-empty"><h3>No hours published yet.</h3><p>Publish a pattern so students can request a meeting during your available hours.</p></div>{% endfor %}</div>
+    </article>{% else %}{{ empty_state('No hours published yet.', 'Publish a pattern so students can request a meeting during your available hours.') }}{% endfor %}</div>
     <p class="service-notice">Hours cannot be removed while you have future confirmed appointments. Publishing hours never overrides a confirmed meeting.</p>
   </section>
 </div>

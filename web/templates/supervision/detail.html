@@ -1,0 +1,110 @@
+{% extends 'service_base.html' %}
+{% from 'components/services.html' import status %}
+{% from 'components/_pagination.html' import pages %}
+{% block title %}{{ record.title }} | Campus Space{% endblock %}
+{% block page_heading %}{{ record.title }}{% endblock %}
+{% from 'components/ui.html' import icon %}
+{% block content %}
+<section class="workspace-surface supervision-list supervision-workspace">
+  <a class="supervision-back" href="{{ url_for(index_endpoint, status=record.status) }}">← All supervisions</a>
+  <div class="supervision-workspace-meta">
+    <span>{{ ('Group graduation project' if students|length > 1 else 'Individual graduation project') if record.kind == 'Graduation project' else record.kind }}</span>
+    {{ status(record.status) }}
+  </div>
+  <header class="service-heading">
+    <div><h1>{{ self.page_heading() }}</h1></div>
+    {% if side == 'supervisor' and record.status == 'Active' %}
+    <div class="service-heading-actions"><a class="service-button" href="{{ url_for(detail_endpoint, key=record.id, section='overview', edit=1) }}#edit-supervision">Edit Supervision</a></div>
+    {% endif %}
+  </header>
+  <dl class="supervision-workspace-people">
+    <div><dt>{{ 'Advisor' if supervisors|length == 1 else 'Advisors' }}</dt><dd>{{ icon('users', 16) }} {{ supervisors|map(attribute='name')|map('person_name')|join(', ') or 'None yet' }}</dd></div>
+    <div><dt>{{ 'Supervised participant' if students|length == 1 else 'Supervised participants' }}</dt><dd>{{ icon('users', 16) }} {{ students|map(attribute='name')|map('person_name')|join(', ') or 'None yet' }}</dd></div>
+    <div><dt>Registered</dt><dd>{{ record.created_at.strftime('%d %b %Y') }}</dd></div>
+    {% if record.completed_at %}<div><dt>Completed</dt><dd>{{ record.completed_at.strftime('%d %b %Y') }}</dd></div>{% endif %}
+    {% if record.archived_at %}<div><dt>Archived</dt><dd>{{ record.archived_at.strftime('%d %b %Y') }}</dd></div>{% endif %}
+  </dl>
+  <nav class="service-tabs" aria-label="Supervision workspace">
+    {% for tab in sections %}<a href="{{ url_for(detail_endpoint, key=record.id, section=tab) }}"{% if tab == section %} aria-current="page"{% endif %}>{{ tab|capitalize }}{% if tab == 'tasks' %} ({{ counts.total if counts else 0 }}){% endif %}</a>{% endfor %}
+  </nav>
+{% if section == 'overview' %}
+<section class="panel" id="edit-supervision">
+  {% if side == 'supervisor' and record.status == 'Active' and request.args.get('edit') %}
+  <h2>Edit Supervision</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="revision" value="{{ record.revision }}">
+    {% if record.collaboration %}<label>Title <input name="title" maxlength="160" value="{{ record.title }}" required></label>{% endif %}
+    <label>Primary advisor <select name="primary_advisor_id">
+      {% if not primary_advisor %}<option value="0">Choose an advisor</option>{% endif %}
+      {% for member in supervisors %}<option value="{{ member.user_id }}"{% if primary_advisor and member.user_id == primary_advisor.user_id %} selected{% endif %}>{{ member.name|person_name }}</option>{% endfor %}
+    </select></label>
+    <label>Description and objectives <textarea name="description" rows="4" maxlength="4000">{{ record.description }}</textarea></label>
+    <label>Shared notes <textarea name="notes" rows="5" maxlength="4000">{{ record.notes }}</textarea></label>
+    <button class="button-primary" name="action" value="edit">Save changes</button>
+    <a class="service-button" href="{{ url_for(detail_endpoint, key=record.id, section='overview') }}">Cancel</a>
+  </form>
+  {% else %}
+  <h2>Supervision details</h2>
+  <h3>Description and objectives</h3>
+  <p class="supervision-text">{{ record.description or 'No description has been entered.' }}</p>
+  <hr>
+  <h3>Shared supervision notes</h3>
+  <p class="supervision-text">{{ record.notes or 'No shared notes have been entered.' }}</p>
+  {% endif %}
+  {% if record.collaboration %}<p>Workspace status applies only to collaboration. It carries no academic certification.</p>{% endif %}
+</section>
+{% if side != 'administration' and not request.args.get('edit') %}
+<section class="panel">
+  <h2>Task summary</h2>
+  <dl class="supervision-task-summary">
+    <div><dt>Current</dt><dd>{{ counts.current if counts else 0 }}</dd></div>
+    {% if side == 'supervisor' %}<div><dt>Awaiting review</dt><dd>{{ counts.review if counts else 0 }}</dd></div>{% endif %}
+    <div><dt>Completed</dt><dd>{{ counts.completed if counts else 0 }}</dd></div>
+  </dl>
+</section>
+{% endif %}
+{% if side == 'administration' and history %}
+<section class="panel"><h2>Official history</h2>
+  {% for event, name in history %}
+    <p>{{ event.action }} · {{ name|person_name }} · {{ event.created_at|university_time }}
+      {% if event.proposal_id %}<a href="{{ url_for('administration.supervision_proposal', key=event.proposal_id) }}">Proposal</a>{% endif %}
+    </p>
+  {% endfor %}
+</section>
+{% endif %}
+{% if side == 'administration' and not record.collaboration and record.status != 'Archived' %}
+<section class="panel">
+  <h2>Update official status</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="revision" value="{{ record.revision }}">
+    {% if record.status == 'Completed' %}<button class="button-secondary" name="action" value="archive">Archive record</button>{% else %}<p>Completion requires a supervisor proposal and administrative approval.</p>{% endif %}
+  </form>
+</section>
+{% endif %}
+{% if side == 'supervisor' and record.collaboration and record.status != 'Archived' %}
+<section class="panel"><h2>Workspace status</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="revision" value="{{ record.revision }}">
+    {% if record.status == 'Active' %}<button class="button-secondary" name="action" value="close">Close workspace</button>{% endif %}
+    <button class="button-secondary" name="action" value="archive">Archive workspace</button>
+  </form>
+</section>
+{% endif %}
+{% elif section == 'participants' %}
+{% include 'supervision/_participants.html' %}
+{% elif section == 'tasks' %}
+{% if record.notes %}<section class="panel"><details><summary>Shared supervision notes</summary><p>{{ record.notes }}</p></details></section>{% endif %}
+{% include 'supervision/tasks.html' %}
+{% elif section == 'files' %}
+{% include 'supervision/_files.html' %}
+{% elif section == 'meetings' %}
+{% include 'supervision/_meetings.html' %}
+{% endif %}
+{% if section == 'tasks' and side == 'student' and record.status == 'Active' %}
+<p><a href="{{ url_for('appointments.schedule', supervision=record.id) }}">Schedule a supervision meeting</a></p>
+{% endif %}
+</section>
+{% endblock %}

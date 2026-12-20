@@ -5,7 +5,7 @@
 {% block title %}Delegated task | Campus Space{% endblock %}
 {% block page_heading %}Delegated task{% endblock %}
 {% block service_eyebrow %}Research delegation{% endblock %}
-{% block service_actions %}<a class="service-button" href="{{ url_for(list_endpoint) }}">Research Tasks</a>{% endblock %}
+{% block service_actions %}<a class="service-button" href="{{ url_for(list_endpoint) }}">Back to Delegated Tasks</a>{% endblock %}
 {% macro revision_key() %}
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="revision" value="{{ task.revision }}">

@@ -1,0 +1,26 @@
+.exam-desk {
+  background: #f1f5f7;
+  border-radius: .5rem;
+  padding: .55rem;
+  text-align: center;
+  font-weight: 600;
+}
+.exam-room-chart { overflow-x: auto; padding: .25rem; }
+.exam-seat-row { display: flex; align-items: center; gap: .4rem; margin-block: .45rem; width: max-content; }
+.exam-seat-row > strong { width: 3rem; overflow-wrap: anywhere; }
+.exam-seat {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  width: 7.5rem;
+  min-height: 3.5rem;
+  border: 1px dashed #8795a3;
+  border-radius: .55rem;
+  background: #f4f6f7;
+  overflow-wrap: anywhere;
+}
+.exam-seat-assigned { border: 1px solid #007c72; background: #e0f3f0; }
+.exam-seat-unavailable { border-style: solid; background: #eceff1; }
+.exam-aisle { width: 2.8rem; text-align: center; font-size: .8rem; }
+.exam-seat-totals { display: flex; flex-wrap: wrap; gap: 1.5rem; border-top: 1px solid #d5dee5; padding-top: .75rem; }
+.exam-seat-totals dd { margin: 0; font-weight: 600; }

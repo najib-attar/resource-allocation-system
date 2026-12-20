@@ -46,7 +46,7 @@ def create_waiting_blueprint(database_provider, gateway_provider, strategy_provi
     @blueprint.post('/<int:entry_id>/cancel')
     def cancel(entry_id):
         service().cancel(entry_id, g.principal.user_id)
-        return redirect(url_for('waiting.detail', entry_id=entry_id))
+        return redirect(url_for('waiting.index') if request.form.get('return_to_list') == 'yes' else url_for('waiting.detail', entry_id=entry_id))
 
     @blueprint.post('/<int:entry_id>/offer')
     def offer(entry_id):

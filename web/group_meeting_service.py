@@ -53,6 +53,33 @@ def hard_windows(session, people, start, end):
     return {uid: availability_intervals(records.get(uid), start, end, zone) for uid in people}, records
 
 
+STUDENT_MEETING_KEY = "student:"
+
+
+def professor_office_windows(session, professors, start, end):
+    if not professors:
+        return {}
+    facts, _ = calendar_snapshot(session, professors[0], professors, [], 15, start, end)
+    windows = {uid: [] for uid in professors}
+    for row in sorted(facts["published"], key=lambda item: item["start"]):
+        intervals = windows[row["userId"]]
+        left, right = (datetime.fromtimestamp(row[key], timezone.utc) for key in ("start", "end"))
+        if intervals and left <= intervals[-1][1]:
+            intervals[-1] = (intervals[-1][0], max(intervals[-1][1], right))
+        else:
+            intervals.append((left, right))
+    return windows
+
+
+def assert_student_office_hours(session, roster, required, start, end, submission_key):
+    if not (submission_key or "").startswith(STUDENT_MEETING_KEY):
+        return
+    professors = sorted(uid for uid in required if roster.get(uid, {}).get("role") == "Instructor")
+    windows = professor_office_windows(session, professors, start, end)
+    if any(not any(a <= start and end <= b for a, b in values) for values in windows.values()):
+        raise MeetingError("Choose a time within every required professor's published office hours.")
+
+
 def assert_slot(session, fixture, organizer, required, start, end, *, exclude=(), room_request=None):
     if (not fixture.start <= start < end <= fixture.end or start <= datetime.now(timezone.utc)
             or (end - start) not in {timedelta(minutes=n) for n in range(15, 121, 15)}):
@@ -125,7 +152,10 @@ def _event(session, meeting, actor, message, *, notify_actor=False):
 
 
 def submit(session, fixture, actor, roster, *, sides, purpose, start, duration, room_id=None,
-           features=(), flexible=False, move=None, submission_key=None, join_url=""):
+           features=(), flexible=False, move=None, submission_key=None, join_url="", supervision_id=None,
+           supervision_side=None):
+    from .supervision_service import meeting_link
+
     state_row(session, True)
     if (not isinstance(purpose, str) or not purpose.strip() or len(purpose) > 2000
             or type(duration) is not int or not 15 <= duration <= 120 or duration % 15):
@@ -134,6 +164,7 @@ def submit(session, fixture, actor, roster, *, sides, purpose, start, duration, 
     if (sides.get(actor) != "host" or "guest" not in sides.values() or len(sides) > 8
             or not sides.keys() <= roster.keys() or set(sides.values()) - {"host", "guest", "optional"}):
         raise MeetingError("Choose distinct active participants and one or more required guests.")
+    meeting_link(session, actor, supervision_side, supervision_id, sides)
     features = list(meeting_room_features(features))
     if room_id is None and features or room_id is not None and flexible:
         raise MeetingError("Room facilities belong to a physical meeting, and physical meetings stay fixed.")
@@ -148,9 +179,11 @@ def submit(session, fixture, actor, roster, *, sides, purpose, start, duration, 
         except ValueError:
             raise MeetingError("Use an HTTPS join link for an online meeting.") from None
     end = start + timedelta(minutes=duration)
+    assert_student_office_hours(session, roster, required, start, end, submission_key)
     relocation = _check_arrangement(session, fixture, actor, roster, required, set(sides), start, end,
                                     room_id=room_id, features=features, move=move)
     meeting = GroupMeeting(organizer_id=actor, purpose=purpose.strip(), start_at=start, end_at=end,
+        supervision_id=supervision_id,
         revision=1, status=PENDING, location_mode="physical" if room_id else "online",
         room_request_id=room_id, join_url=join_url or None,
         required_features=list(features), flexible=flexible, submission_key=submission_key, **(
@@ -221,6 +254,7 @@ def decide(session, fixture, actor, roster, meeting_id, revision, action):
         return
     required = required_members(members)
     if meeting.move_target_id is None:
+        assert_student_office_hours(session, roster, required, meeting.start_at, meeting.end_at, meeting.submission_key)
         _check_arrangement(session, fixture, meeting.organizer_id, roster, required,
             {p.user_id for p in members}, meeting.start_at, meeting.end_at,
             room_id=meeting.room_request_id, features=meeting.required_features)
@@ -258,6 +292,7 @@ def revise(session, fixture, actor, roster, meeting_id, revision, start):
     end = start + (meeting.end_at - meeting.start_at)
     if start == meeting.start_at:
         raise MeetingError("Choose a different time for this revision.")
+    assert_student_office_hours(session, roster, required_members(members), start, end, meeting.submission_key)
     _check_arrangement(session, fixture, actor, roster, required_members(members),
                        {p.user_id for p in members}, start, end)
     meeting.start_at, meeting.end_at = start, end

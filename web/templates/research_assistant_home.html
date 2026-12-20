@@ -1,80 +1,72 @@
-{% extends 'base.html' %}
+{% extends 'dashboard_base.html' %}
+{% from 'components/_workspace_metrics.html' import metric %}
 {% from 'components/_student_activity_cards.html' import activity_cards %}
 {% from 'components/_dashboard_lists.html' import agenda, updates %}
 {% from 'components/services.html' import status %}
 {% block title %}Research Assistant Home | Campus Space{% endblock %}
-{% block styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='campus-home.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='campus-services.css') }}">
-{% endblock %}
+{% block page_heading %}Research Assistant Home{% endblock %}
 {% macro task_link(task) -%}
-<a href="{{ url_for('research_assistant.tasks', task=task.id) if task.source == 'personal' else url_for('research_assistant.delegated_task', task_id=task.id) }}">{{ task.title }}</a>
+<a href="{{ url_for('research_assistant.tasks', source='personal', task=task.id) if task.source == 'personal' else url_for('research_assistant.delegated_task', task_id=task.id) }}">{{ task.title }}</a>
 {%- endmacro %}
-{% block content %}
-<div class="student-home student-dashboard">
-  <header class="student-welcome student-dashboard-header">
-    <div>
-      <p class="student-eyebrow"><time datetime="{{ home.today }}">{{ home.now.strftime('%A, %d %B %Y') }}</time></p>
-      <h1>Welcome, {{ home.name|person_name }}</h1>
-    </div>
-    <a class="button-secondary" href="{{ url_for('research_assistant.activity') }}">My Activity</a>
-  </header>
-  {% include "components/_workspace_actions.html" %}
-  <nav class="student-dashboard-metrics" aria-label="Research Assistant summary">
-    <a href="{{ url_for('research_assistant.activity', status='action') }}"><span>Requires attention</span><strong>{{ home.actionCount }}</strong></a>
-    <a href="#upcoming-heading"><span>Upcoming commitments</span><strong>{{ home.upcomingCount }}</strong></a>
-    <a href="{{ url_for('notifications.index') }}"><span>Unread Inbox updates</span><strong>{{ home.inbox.unreadCount }}</strong></a>
+{% block dashboard_metrics %}
+  <nav class="home-dashboard-metrics" aria-label="Research Assistant summary">
+    {{ metric(url_for('research_assistant.activity', status='action'), 'Requires attention', home.actionCount, 'check') }}
+    {{ metric('#upcoming-heading', 'Upcoming commitments', home.upcomingCount, 'calendar') }}
+    {{ metric(url_for('notifications.index'), 'Unread Inbox updates', home.inbox.unreadCount, 'clock') }}
   </nav>
-  <div class="student-dashboard-grid">
-    <div class="student-dashboard-column">
+{% endblock %}
+{% block dashboard_content %}
+  <div class="home-dashboard-grid">
+    <div class="home-dashboard-column">
       <section class="panel" aria-labelledby="attention-heading">
-        <div class="student-section-heading"><h2 id="attention-heading">Requires your attention</h2>
+        <div class="home-section-heading"><h2 id="attention-heading">Requires your attention</h2>
           {% if home.actionCount > home.actions|length %}<a class="student-inline-link" href="{{ url_for('research_assistant.activity', status='action') }}">View all actions</a>{% endif %}
         </div>
         {{ activity_cards(home.actions, 'Nothing needs your attention right now.') }}
       </section>
       <section class="panel" aria-labelledby="tasks-heading">
-        <div class="student-section-heading"><h2 id="tasks-heading">Research tasks</h2>
-          <a class="student-inline-link" href="{{ url_for('research_assistant.tasks') }}">Open Research Tasks</a>
+        <div class="home-section-heading"><h2 id="tasks-heading">Research tasks</h2>
+          <a class="student-inline-link" href="{{ url_for('research_assistant.delegated_tasks') }}">Open Delegated Tasks</a>
         </div>
         {% for source, label in [('personal', 'Private tasks'), ('assigned', 'Assigned tasks')] %}
-        <h3>{{ label }} · {{ home.counts[source] }} active</h3>
+        <div class="home-section-heading"><h3>{{ label }} · {{ home.counts[source] }} active</h3>
+          {% if source == 'personal' %}<a href="{{ url_for('research_assistant.tasks', source='personal') }}">Open private tasks</a>{% endif %}
+        </div>
         {% for task in home.taskPreview[source] %}
         <p class="student-caption">{{ task_link(task) }} · {{ status(task.status) }}</p>
-        {% else %}<p class="service-empty">No active tasks.</p>{% endfor %}
         {% endfor %}
-        <h3>Task deadlines</h3>
+        {% endfor %}
+        {% if home.counts.overdue or home.counts.approaching %}<h3>Task deadlines</h3>
         {% for group, label in [('overdue', 'Overdue'), ('approaching', 'Due today or in the next 7 days')] %}
         <p>{{ label }} · {{ home.counts[group] }}</p>
         {% for task in home.deadlines[group] %}
         <p class="student-caption">{{ task_link(task) }} · <time datetime="{{ task.due }}">{{ task.due.strftime('%d %b %Y') }}</time></p>
         {% endfor %}
-        {% endfor %}
+        {% endfor %}{% endif %}
       </section>
     </div>
-    <div class="student-dashboard-column">
+    <div class="home-dashboard-column">
       <section class="panel" aria-labelledby="today-heading">
-        <div class="student-section-heading"><h2 id="today-heading">Today's schedule</h2>
+        <div class="home-section-heading"><h2 id="today-heading">Today's schedule</h2>
           <a class="student-inline-link" href="{{ url_for('calendar.index', view='day', date=home.today, scope='personal') }}">Open Calendar</a>
         </div>
-        <p class="student-caption">{{ home.todayCount }} dated {{ 'entry' if home.todayCount == 1 else 'entries' }}</p>
+        {% if home.todayCount > home.todayEvents|length %}<p class="student-caption">Showing {{ home.todayEvents|length }} of {{ home.todayCount }} entries.</p>{% endif %}
         {{ agenda(home.todayEvents, 'No dated entries today.', home.today) }}
         {% for warning in home.warnings %}<p class="student-calendar-warning">{{ warning }}</p>{% endfor %}
       </section>
       <section class="panel" aria-labelledby="upcoming-heading">
-        <div class="student-section-heading"><h2 id="upcoming-heading">Upcoming commitments</h2>
+        <div class="home-section-heading"><h2 id="upcoming-heading">Upcoming commitments</h2>
           <a class="student-inline-link" href="{{ url_for('research_assistant.availability') }}">Weekly overview</a>
         </div>
-        <p class="student-caption">{{ home.upcomingCount }} in the next 7 days</p>
+        {% if home.upcomingCount > home.upcoming|length %}<p class="student-caption">Showing {{ home.upcoming|length }} of {{ home.upcomingCount }} commitments.</p>{% endif %}
         {{ agenda(home.upcoming, 'No upcoming commitments in this period.') }}
       </section>
       <section class="panel" aria-labelledby="inbox-heading">
-        <div class="student-section-heading"><h2 id="inbox-heading">Inbox</h2>
+        <div class="home-section-heading"><h2 id="inbox-heading">Inbox</h2>
           <a class="student-inline-link" href="{{ url_for('notifications.index') }}">Open Inbox</a>
         </div>
         {{ updates(home.inbox['items'], 'No notifications yet.') }}
       </section>
     </div>
   </div>
-</div>
 {% endblock %}

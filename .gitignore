@@ -14,6 +14,7 @@ __pycache__/
 # Local ITU roster and public course schedule inputs
 data/itu_demo/*.json
 !data/itu_demo/resources.json
+!data/itu_demo/academic_foundation.json
 # Local CDMCS rehearsal clusters and generated sign-ins.
 cdmcs-rehearsal-*/
 fictional-logins.json

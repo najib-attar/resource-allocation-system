@@ -2,7 +2,7 @@
 (() => {
     const form = document.getElementById('feedback-form');
     if (!form) return;
-    const resource = form.elements.resourceId;
+    const resource = form.elements.resourceId || form.elements.selection;
     const category = form.elements.category;
     const urgent = form.elements.urgent;
     const help = document.getElementById('feedback-eligibility');

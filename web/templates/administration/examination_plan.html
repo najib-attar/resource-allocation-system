@@ -1,0 +1,42 @@
+{% extends 'service_base.html' %}
+{% block page_heading %}{{ plan.title }}{% endblock %}
+{% block service_eyebrow %}Academic Management / Examination timetable{% endblock %}
+{% block service_intro %}{{ plan.settings.first }} through {{ plan.settings.last }} · {{ 'Shared-room best fit' if plan.settings.shared else 'Multi-room best fit' }} · {{ 'Published' if plan.published else 'Draft' }}{% endblock %}
+{% block service_actions %}<a class="service-button" href="{{ url_for('administration.examinations') }}">All examinations</a>{% endblock %}
+{% block service_content %}
+{% if not plan.published %}
+<section class="panel">
+  <form class="service-actions" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="button-secondary" name="action" value="generate">Generate or regenerate unlocked exams</button>
+    <button class="button-primary" name="action" value="publish">Publish final timetable</button>
+  </form>
+  <p>Locked assignments are preserved. Resolve every unscheduled exam before publishing.</p>
+</section>
+{% endif %}
+<section class="panel"><h2>Examination timetable</h2>
+  {% for exam, course in sittings %}
+  <article class="service-row">
+    <div><h3><a href="{{ url_for('administration.exam_detail', identity=exam.id) }}">{{ course.code }} · {{ course.title }}</a></h3>
+    <p>{{ exam.exam_type }} · {{ exam.duration }} min · {{ exam.section_ids|length }} sections{% if exam.status == 'Cancelled' %} · Cancelled{% elif exam.locked %} · Locked{% endif %}</p>
+    {% if exam.start_at %}<p>{{ exam.start_at|university_range(exam.end_at) }} · {% for room in exam.rooms %}{{ room.name }} ({{ room.seats }} seats){{ ', ' if not loop.last }}{% endfor %}</p>{% else %}<p>Unscheduled</p>{% endif %}</div>
+    {% if not plan.published %}
+    <div>
+    {% if exam.start_at %}
+    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="sitting" value="{{ exam.id }}">
+    <button class="button-secondary" name="action" value="{{ 'unlock' if exam.locked else 'lock' }}">{{ 'Unlock' if exam.locked else 'Lock assignment' }}</button></form>
+    {% endif %}
+    {% if not exam.locked %}
+    <details><summary>Adjust time and classrooms</summary><form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="sitting" value="{{ exam.id }}">
+      <label>Start (university local time) <input type="datetime-local" name="start" required></label>
+      <label>Classroom IDs (comma-separated)<input name="rooms" required value="{{ exam.rooms|map(attribute='id')|join(', ') }}"></label>
+      <button class="button-secondary" name="action" value="adjust">Save adjustment</button>
+    </form></details>
+    {% endif %}
+    </div>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+{% endblock %}

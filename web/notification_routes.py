@@ -13,11 +13,18 @@ def add_notification_urls(inbox):
         'eligibility': ('professor.page', 'request_id'),
         'academic': ('professor.page', 'request_id'),
         'group_meeting': ('group_meetings.detail', 'meeting_id'),
+        'exam': ('student.examination', 'identity'),
     }
     for item in inbox['items']:
         if item['kind'] == 'delegation':
             workspace = 'professor' if g.principal.role == 'Instructor' else 'research_assistant'
             endpoint, parameter = f'{workspace}.delegated_task', 'task_id'
+        elif item['kind'] in {'supervision_task', 'supervision', 'supervision_proposal'}:
+            workspace = ('professor' if g.principal.role == 'Instructor' else
+                         'student' if g.principal.student else 'research_assistant')
+            view, parameter = {'supervision_task': ('task', 'task_id'), 'supervision': ('detail', 'key'),
+                               'supervision_proposal': ('proposal', 'key')}[item['kind']]
+            endpoint = f'{workspace}.supervision_{view}'
         else:
             endpoint, parameter = destinations[item['kind']]
         arguments = {parameter: item['subject_id']}
@@ -27,7 +34,7 @@ def add_notification_urls(inbox):
             arguments['_anchor'] = f"eligibility-review-{item['review_version']}"
         elif item['kind'] == 'academic':
             arguments['_anchor'] = f"academic-history-{item['review_version']}"
-        elif item['kind'] == 'delegation':
+        elif item['kind'] in {'delegation', 'supervision_task'}:
             arguments['_anchor'] = f"task-revision-{item['review_version']}"
         item['url'] = url_for(endpoint, **arguments)
     return inbox

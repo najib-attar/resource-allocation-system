@@ -1,4 +1,5 @@
 {% extends "service_base.html" %}
+{% from 'components/services.html' import table_region %}
 
 {% block title %}Users | Resource Allocation System{% endblock %}
 {% block page_heading %}Users{% endblock %}
@@ -45,7 +46,7 @@
         <div class="table-summary">
             <p>{{ users|length }} user(s) shown{% if selected_role != "All" %} for {{ selected_role }}{% endif %}.</p>
         </div>
-        <div class="table-wrap">
+        {% call table_region('University users') %}
             <table>
                 <thead>
                     <tr>
@@ -74,7 +75,7 @@
                     {% endfor %}
                 </tbody>
             </table>
-        </div>
+        {% endcall %}
     {% endif %}
 </section>
 {% endblock %}

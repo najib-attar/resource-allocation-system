@@ -1,0 +1,28 @@
+{% macro options(rows, recommended=false) %}
+  {% for row in rows %}
+    <label class="workspace-meeting-option">
+      <input type="radio" name="start" required value="{{ row.value }}">
+      <span><strong>{{ row.start|university_range(row.end) }}</strong>{% if recommended and loop.first %} <span class="service-status service-status-success">Recommended</span>{% endif %}
+      <small>All required participants are available.{% if optional %} {{ row.optional_free|length }} of {{ optional|length }} optional guests available.{% endif %}{% if row.outside_period %} Outside your preferred time of day.{% endif %}</small></span>
+    </label>
+  {% endfor %}
+{% endmacro %}
+{% if error %}<p class="service-notice" role="alert">{{ error }}</p>{% endif %}
+{% if ticket %}
+<section class="panel" aria-labelledby="meeting-options">
+  <h2 id="meeting-options" tabindex="-1">Available times</h2>
+  {% if found and found|string != request.form.get('date') %}<p>No common availability on the preferred date. These are the closest alternatives.</p>{% endif %}
+  {% if candidates and candidates[0].outside_period %}<p>No common availability in your preferred time period on this date. Here are feasible times outside it.</p>{% endif %}
+  {% if candidates %}
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ticket" value="{{ ticket }}">
+    <fieldset><legend>Select a time</legend>
+      {{ options(featured, true) }}
+      {% if alternatives %}<details class="workspace-disclosure"><summary>More available times ({{ alternatives|length }})</summary>{{ options(alternatives) }}</details>{% endif %}
+    </fieldset>
+    <p>Requests stay pending until all required guests approve.</p>
+    <button class="button-primary" name="action" value="submit">Request meeting</button>
+  </form>
+  {% else %}<p>No common availability within the search range. Try a shorter meeting or extend the range.</p>{% endif %}
+</section>
+{% endif %}

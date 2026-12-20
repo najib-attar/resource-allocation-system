@@ -78,11 +78,11 @@ namespace {
                 continue;
             }
 
-            if (space->getCapacity() <= 0) {
+            if (space->getExamCapacity() <= 0) {
                 continue;
             }
 
-            candidates.push_back({space, space->getCapacity()});
+            candidates.push_back({space, space->getExamCapacity()});
         }
 
         return candidates;
@@ -186,7 +186,7 @@ bool MultiRoomExamBestFitStrategy::processSplittableExamRequest(ExamRequest& req
 
     int selectedCapacity = 0;
     for (const Space* room : selectedRooms) {
-        selectedCapacity += room->getCapacity();
+        selectedCapacity += room->getExamCapacity();
     }
 
     request.addHistoryEvent("Multi-room exam best-fit approved request across "
@@ -199,7 +199,7 @@ bool MultiRoomExamBestFitStrategy::processSplittableExamRequest(ExamRequest& req
     const TimeSlot examTimeSlot = request.getExamTimeSlot();
     for (const Space* room : selectedRooms) {
         const int remainingParticipants = request.getParticipantCount() - assignedTotal;
-        const int assignedParticipants = std::min(room->getCapacity(), remainingParticipants);
+        const int assignedParticipants = std::min(room->getExamCapacity(), remainingParticipants);
 
         Allocation allocation(nextAllocationId(allocations),
                               request.getId(),

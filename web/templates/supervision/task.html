@@ -1,0 +1,163 @@
+{% extends 'service_base.html' %}
+{% from 'components/ui.html' import icon %}
+{% from 'supervision/_task_status.html' import task_status %}
+{% block title %}{{ task.title }} | Campus Space{% endblock %}
+{% block page_heading %}{{ task.title }}{% endblock %}
+{% macro attachment_link(event) %}
+  <a class="supervision-task-file" href="{{ url_for(request.blueprint ~ '.supervision_attachment', task_id=task.id, event_id=event.id) }}">
+    {{ icon('book', 17) }} {{ event.snapshot.attachment }} {{ icon('arrow', 16) }}
+  </a>
+{% endmacro %}
+{% macro event_content(event, actor) %}
+  <article id="task-revision-{{ event.revision }}">
+    <h3>{{ event.kind }}</h3>
+    <p>{{ actor|person_name }} · {{ event.created_at|university_time }}</p>
+    {% if event.snapshot.reply_to %}<p><a href="#task-revision-{{ event.snapshot.reply_to }}">Reply to #{{ event.snapshot.reply_to }}</a></p>{% endif %}
+    {% if event.snapshot.attachment %}{{ attachment_link(event) }}{% endif %}
+    {% if event.snapshot.text %}<p>{{ event.snapshot.text }}</p>{% endif %}
+    {% if event.snapshot.links %}<ul>
+      {% for link in event.snapshot.links %}<li><a href="{{ link }}" rel="noreferrer">{{ link }}</a></li>{% endfor %}
+    </ul>{% endif %}
+  </article>
+{% endmacro %}
+{% set assignment = events|first %}
+{% set open_task = record.status == 'Active' and task.status not in ['Completed', 'Cancelled'] %}
+{% set submissions = events|selectattr('0.kind', 'equalto', 'Submitted')|list %}
+{% set latest = submissions|last %}
+{% block content %}
+<section class="workspace-surface supervision-list supervision-workspace supervision-task">
+<a class="supervision-back" href="{{ url_for(detail_endpoint, key=record.id, section='tasks') }}">← {{ record.title }} / Tasks</a>
+<div class="supervision-task-top">
+  <div class="task-status-group">{{ task_status(task, today, record.status == 'Active') }}</div>
+  {% if open_task and side == 'supervisor' %}
+  <a class="service-button" href="{{ url_for(request.endpoint, task_id=task.id, edit=1) }}#edit-task">Edit task</a>
+  {% endif %}
+</div>
+<header class="service-heading"><h1>{{ self.page_heading() }}</h1></header>
+<dl class="supervision-workspace-people">
+  <div><dt>Assigned to</dt><dd>{{ people|map('person_name')|join(', ') }}</dd></div>
+  {% if assignment %}<div><dt>Assigned by</dt><dd>{{ assignment[1]|person_name }}</dd></div>{% endif %}
+  {% if task.due_date %}<div><dt>Deadline</dt><dd>{{ task.due_date.strftime('%d %b %Y') }}</dd></div>{% endif %}
+</dl>
+<section class="panel" id="edit-task">
+  {% if open_task and side == 'supervisor' and request.args.get('edit') %}
+  <h2>Edit task</h2>
+  <form method="post" action="{{ url_for(request.endpoint, task_id=task.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="revision" value="{{ task.revision }}">
+    <label>Title <input name="title" value="{{ task.title }}" maxlength="160" required></label>
+    <label>Instructions <textarea name="description" maxlength="4000" rows="4" required>{{ task.description }}</textarea></label>
+    <label>Deadline <input type="date" name="due_date" value="{{ task.due_date }}" required></label>
+    <button class="button-primary" name="action" value="edit">Save changes</button>
+    <a class="service-button" href="{{ url_for(request.endpoint, task_id=task.id) }}">Cancel</a>
+  </form>
+  {% else %}
+  <h2>Task instructions</h2>
+  <p class="supervision-text">{{ task.description }}</p>
+  {% endif %}
+  {% if assignment and assignment[0].snapshot.attachment %}
+  <p>Supporting attachments</p>
+  {{ attachment_link(assignment[0]) }}
+  {% endif %}
+  {% if assignment %}<span id="task-revision-{{ assignment[0].revision }}"></span>{% endif %}
+</section>
+<section class="panel">
+  <div class="supervision-task-top">
+    <h2>Latest submission</h2>
+    {% if latest %}<span>Version {{ submissions|length }}</span>{% endif %}
+  </div>
+  {% if latest %}
+  {% set event, actor = latest %}
+  <div id="task-revision-{{ event.revision }}">
+    <p>Submitted by {{ actor|person_name }} · {{ event.created_at|university_time }}</p>
+    {% if event.snapshot.attachment %}{{ attachment_link(event) }}{% endif %}
+    {% if event.snapshot.text %}<p class="supervision-text">{{ event.snapshot.text }}</p>{% endif %}
+    {% if event.snapshot.links %}<ul>{% for link in event.snapshot.links %}<li><a href="{{ link }}" rel="noreferrer">{{ link }}</a></li>{% endfor %}</ul>{% endif %}
+  </div>
+  {% else %}<p>No submissions yet.</p>{% endif %}
+{% if open_task %}
+  {% if side in ('student', 'researcher') and task.status in ['Pending', 'In Progress', 'Revision Requested'] %}
+  <h2>Submit work</h2>
+  {% if task.status == 'Pending' %}
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="revision" value="{{ task.revision }}">
+    <button class="button-secondary" name="action" value="start">Mark in progress</button>
+  </form>
+  {% endif %}
+  <form method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="revision" value="{{ task.revision }}">
+    <label>Submission notes <textarea name="text" maxlength="4000" rows="4"></textarea></label>
+    <label>Deliverable links, one per line <textarea name="links" maxlength="5200" rows="3"></textarea></label>
+    <label>Report (PDF or TXT, up to 2 MiB) <input type="file" name="attachment" accept=".pdf,.txt"></label>
+    <button class="button-primary" name="action" value="submit">Submit for Review</button>
+  </form>
+  {% elif side == 'supervisor' %}
+    {% if task.status == 'Submitted' or record.collaboration %}
+    <h3>{{ 'Advisor feedback' if task.status == 'Submitted' else 'Review progress' }}</h3>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="revision" value="{{ task.revision }}">
+      <textarea aria-label="Advisor feedback" name="text" maxlength="4000" rows="4" placeholder="Write feedback on the submitted work…"></textarea>
+      <div class="supervision-task-actions">
+      <button class="button-secondary" name="action" value="feedback">Save feedback</button>
+      <button class="button-secondary" name="action" value="revision">Request Revision</button>
+      {% if task.status == 'Submitted' %}
+      <button class="button-primary" name="action" value="approve">Approve Submission</button>
+      {% else %}
+      <button class="button-primary" name="action" value="complete">Complete task</button>
+      {% endif %}
+      </div>
+    </form>
+    {% endif %}
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="revision" value="{{ task.revision }}">
+      <button class="service-danger" name="action" value="cancel">Cancel task</button>
+    </form>
+  {% endif %}
+{% endif %}
+</section>
+<section class="panel"><h2>Discussion</h2>
+{% for event, actor in events if event.kind in ('Progress update', 'Reply') %}
+  {{ event_content(event, actor) }}
+{% else %}<p>No comments yet.</p>{% endfor %}
+{% if open_task %}
+  <form method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="revision" value="{{ task.revision }}">
+    <textarea aria-label="Comment" name="text" maxlength="4000" rows="3" placeholder="Write a comment…"></textarea>
+    <details><summary>Attachments, links and replies</summary>
+    <label>Links, one per line <textarea name="links" maxlength="5200" rows="2"></textarea></label>
+    <label>Attachment (PDF or TXT, up to 2 MiB) <input type="file" name="attachment" accept=".pdf,.txt"></label>
+    <label>Reply to <select name="reply_to"><option value="0">Choose a history entry</option>
+    {% for event, actor in events %}<option value="{{ event.revision }}">#{{ event.revision }} · {{ event.kind }} · {{ actor|person_name }}</option>{% endfor %}
+    </select></label>
+    <button class="button-secondary" name="action" value="reply">Post reply</button>
+    </details>
+    <div class="supervision-task-actions"><button class="button-secondary" name="action" value="progress">Post comment</button></div>
+  </form>
+{% endif %}
+</section>
+{% if submissions|length > 1 %}
+<section class="panel"><h2>Submission history</h2>
+{% for event, actor in submissions[:-1]|reverse %}
+  {{ event_content(event, actor) }}
+{% endfor %}
+</section>
+{% endif %}
+<section class="panel"><h2>Feedback history</h2>
+{% for event, actor in events if event.kind in ('Feedback', 'Revision Requested', 'Completed') %}
+  {{ event_content(event, actor) }}
+{% else %}<p>No advisor feedback yet.</p>{% endfor %}
+</section>
+{% if events|selectattr('0.kind', 'in', ('Started', 'Cancelled', 'Revised'))|list %}
+<section class="panel"><h2>Task activity</h2>
+{% for event, actor in events if event.kind in ('Started', 'Cancelled', 'Revised') %}
+  {{ event_content(event, actor) }}
+{% endfor %}
+</section>
+{% endif %}
+</section>
+{% endblock %}

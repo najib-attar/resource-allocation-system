@@ -1,8 +1,9 @@
 {% from 'components/ui.html' import icon %}
-{% set student_shell = g.principal and g.principal.role == 'Student' and not g.principal.administrator %}
+{% set portal_role = g.portal_role|default(g.principal.role if g.principal else '') %}
+{% set student_shell = g.principal and portal_role == 'Student' and not g.principal.administrator %}
 {% set professor_shell = g.principal and g.principal.role == 'Instructor' and not g.principal.administrator %}
 {% set admin_shell = g.principal and g.principal.administrator %}
-{% set research_assistant_shell = g.principal and g.principal.role == 'TeachingAssistant' and (g.principal.research_assistant|default(false)) and not g.principal.administrator %}
+{% set research_assistant_shell = g.principal and portal_role == 'TeachingAssistant' and (g.principal.research_assistant|default(false)) and not g.principal.administrator %}
 {% set staff_shell = g.principal and g.principal.role == 'Staff' and not g.principal.administrator %}
 {% set campus_shell = student_shell or professor_shell or admin_shell or research_assistant_shell or staff_shell %}
 {% set workspace_home = 'administration.home' if admin_shell else 'student.home' if student_shell else 'professor.home' if professor_shell else 'research_assistant.home' if research_assistant_shell else 'staff.home' if staff_shell else 'index' %}
@@ -20,8 +21,10 @@
     {% if campus_shell %}<link rel="stylesheet" href="{{ url_for('static', filename='campus-shell.css') }}">{% endif %}
     {% if admin_shell %}<link rel="stylesheet" href="{{ url_for('static', filename='administration.css') }}">{% endif %}
     {% block styles %}{% endblock %}
-    {% if campus_shell and workspace_service %}<link rel="stylesheet" href="{{ url_for('static', filename='campus-services.css') }}">{% endif %}
+    {% if campus_shell and (workspace_service or workspace_dashboard) %}<link rel="stylesheet" href="{{ url_for('static', filename='campus-services.css') }}">{% endif %}
     {% if campus_shell %}<link rel="stylesheet" href="{{ url_for('static', filename='workspace.css') }}">{% endif %}
+    {% if g.principal %}<link rel="stylesheet" href="{{ url_for('static', filename='workspace-theme.css') }}">{% endif %}
+    {% if workspace_dashboard %}<link rel="stylesheet" href="{{ url_for('static', filename='campus-home.css') }}">{% endif %}
 </head>
 <body{% if g.principal %} class="app-body{% if campus_shell %} campus-shell{% endif %}{% if student_shell %} student-shell{% elif professor_shell %} professor-shell{% elif admin_shell %} admin-shell{% elif research_assistant_shell %} research-assistant-shell{% elif staff_shell %} staff-shell{% endif %}"{% endif %}>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -32,7 +35,7 @@
         </a>
         <button class="sidebar-close ui-icon-button" type="button" data-navigation-close aria-label="Close navigation" hidden>{{ icon('close') }}</button>
         {% include 'components/_navigation.html' %}
-        <div class="sidebar-note">{% if campus_shell %}<strong>A simpler campus day.</strong><span>Your services and plans, together.</span>{% else %}One campus. Connected services.<span>Your academic day, organized.</span>{% endif %}</div>
+        {% if not campus_shell %}<div class="sidebar-note">One campus. Connected services.<span>Your academic day, organized.</span></div>{% endif %}
     </aside>
     <div class="sidebar-backdrop" data-navigation-backdrop hidden></div>
     {% endif %}
@@ -40,7 +43,7 @@
         <header class="{{ 'app-topbar' if g.principal else 'site-header' }}">
             {% if g.principal %}<button class="navigation-toggle ui-icon-button" type="button" data-navigation-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="app-sidebar" hidden>{{ icon('menu') }}{% if campus_shell %}<span>Menu</span>{% endif %}</button>{% endif %}
             {% if campus_shell %}<a class="student-mobile-brand" href="{{ url_for(workspace_home) }}"><span class="app-brand-mark" aria-hidden="true">U</span><span>Campus Space</span></a>{% endif %}
-            <div class="app-heading"><p class="{{ 'app-breadcrumb' if g.principal else 'eyebrow' }}">{{ workspace_name ~ ' workspace' if campus_shell else ('University portal' if g.principal else 'Resource Allocation System') }}</p>{% if campus_shell and (request.endpoint in ['student.home','professor.home'] or workspace_service) %}<p class="student-current-page">{{ self.page_heading() }}</p>{% else %}<h1>{% block page_heading %}Dashboard{% endblock %}</h1>{% endif %}</div>
+            <div class="app-heading"><p class="{{ 'app-breadcrumb' if g.principal else 'eyebrow' }}">{{ workspace_name ~ ' workspace' if campus_shell else ('University portal' if g.principal else 'Resource Allocation System') }}</p>{% if campus_shell and (workspace_dashboard or workspace_service) %}<p class="student-current-page">{{ self.page_heading() }}</p>{% else %}<h1>{% block page_heading %}Dashboard{% endblock %}</h1>{% endif %}</div>
             {% if g.principal %}{% include 'components/_account_controls.html' %}{% endif %}
         </header>
         <main id="main-content" class="{{ 'app-content' if g.principal else 'page-shell' }}{% if campus_shell and workspace_service %} campus-service{% if student_shell %} student-service{% endif %}{% endif %}" tabindex="-1">
@@ -54,7 +57,9 @@
     <script src="{{ url_for('static', filename='shell.js') }}" defer></script>
     <script src="{{ url_for('static', filename='notifications.js') }}" defer></script>
     {% if campus_shell %}<script src="{{ url_for('static', filename='workspace.js') }}" defer></script>{% endif %}
+    {% if student_shell %}<script src="{{ url_for('static', filename='student-drafts.js') }}" data-student-draft-completed="{{ student_draft_completed() }}" data-student-draft-scope="{{ student_draft_scope() }}" defer></script>{% endif %}
     {% if professor_shell or admin_shell %}<script src="{{ url_for('static',filename='workspace-forms.js') }}" defer></script>{% endif %}
+    <script src="{{ url_for('static', filename='workspace-navigation.js') }}" defer></script>
     {% endif %}
 </body>
 </html>

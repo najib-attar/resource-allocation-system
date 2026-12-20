@@ -5,8 +5,8 @@
 {% block service_eyebrow %}Courses / {{ 'Teaching' if teaching else 'Weekly schedule' }}{% endblock %}
 {% block service_intro %}{{ 'See the published teaching assignments linked to your account.' if teaching else 'See the sections in your demo enrolment and their weekly meeting times.' }}{% endblock %}
 {% block service_actions %}
-    <a class="service-button" href="{{ url_for('courses.catalog') }}">Course catalogue</a>
-    <a class="service-button" href="{{ url_for('courses.rooms') }}">Classroom timetables</a>
+
+
 {% endblock %}
 {% block service_content %}
 {{ week_controls(schedule.week, 'courses.mine') }}
@@ -27,10 +27,11 @@
     {% else %}<p>No published classes in the selected week.</p>{% endif %}
 </section>
 {% if teaching and schedule.teaching %}
+    <h2 id="teaching-assignments">Teaching assignments</h2>
     {% for group in schedule.teaching %}
     {% set group_index = loop.index %}
     <section class="panel">
-        <h2>{{ group.code }} · {{ group.title }}</h2>
+        <h3><a href="{{ url_for('courses.detail', course_id=group.id) }}">{{ group.code }} · {{ group.title }}</a></h3>
         <p>{{ group.term }}</p>
         <form action="{{ url_for('professor.form') }}" method="get">
             <fieldset><legend>Choose one or more sections</legend>
@@ -39,13 +40,14 @@
                     CRN {{ section.crn }} · {{ 'Enrollment records unavailable' if section.enrollment is none else section.enrollment ~ ' enrolled participants recorded' }}
                     {% if section.quota is not none %} · Published quota {{ section.quota }}{% endif %}
                 </label>
+                <a href="{{ url_for('professor.section_roster', section_id=section.id) }}">View roster for CRN {{ section.crn }}</a>
                 {% for meeting in section.meetings %}
                     <p>{{ meeting.day }} · {{ meeting.start }}–{{ meeting.end }} · {{ meeting.location }}</p>
                 {% else %}<p>No published weekly teaching time.</p>{% endfor %}
                 {% endfor %}
             </fieldset>
             <div class="service-actions">
-                <button class="button-secondary" name="courseAction" value="exam">Request exam</button>
+                <button class="button-secondary" formaction="{{ url_for('professor.examinations') }}">Schedule exam</button>
                 <button class="button-secondary" name="courseAction" value="lecture">Request additional lecture</button>
                 <button class="button-secondary" name="courseAction" value="lab">Request laboratory session</button>
                 <a href="#related-{{ group_index }}">View related academic requests</a>

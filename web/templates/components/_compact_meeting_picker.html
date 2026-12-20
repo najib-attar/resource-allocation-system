@@ -1,0 +1,31 @@
+{% from "components/ui.html" import icon %}
+<fieldset><legend>Participants</legend>
+    <div class="workspace-meeting-filters">
+      <label>Student ID or university email
+        <input type="search" data-meeting-student autocomplete="off" maxlength="254" aria-describedby="meeting-student-help">
+        <small id="meeting-student-help">Enter the full ID or email, then confirm the name before adding.</small>
+      </label>
+      <label>{{ 'Other participant name or email' if unified_meetings_enabled and request.blueprint == 'group_meetings' else 'Professor name or email' }}
+        <input type="search" data-meeting-person autocomplete="off" maxlength="254">
+      </label>
+    </div>
+    <div class="workspace-meeting-filters">
+      {% for kind in ['Faculty','Department'] %}
+      <label>{{ kind }} <select name="{{ kind|lower }}"><option value="">{{ 'Choose a faculty' if kind == 'Faculty' else 'All departments' }}</option>
+      {% for unit in units if unit.unit_type == kind and (kind == 'Faculty' or scopes[unit.id][0]) %}
+      <option value="{{ unit.id }}"{% if kind == 'Department' %} data-faculty="{{ scopes[unit.id][0] }}" hidden disabled{% endif %}>{{ unit.name }}</option>
+      {% endfor %}
+      </select></label>
+      {% endfor %}
+      {% if picker_roles|rejectattr('0','equalto','Student')|list|length > 1 %}
+      <label>Role <select name="role"><option value="">All other roles</option>{% for key, label, symbol in picker_roles if key != 'Student' %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+      {% endif %}
+    </div>
+    <h3>Selected participants</h3>
+    <p data-meeting-empty>No participants selected.</p>
+    <div data-meeting-selected></div>
+    <p data-meeting-search-status role="status">Enter a student’s exact ID or email, or search for other participants.</p>
+    <div class="workspace-meeting-people" data-meeting-matches aria-label="Participant search results"></div>
+    <nav class="service-actions" data-meeting-pages aria-label="Participant results pages" hidden></nav>
+    {% for key, label, symbol in picker_roles %}<template data-meeting-role="{{ key }}">{{ icon(symbol, 16) }} {{ label }}</template>{% endfor %}
+  </fieldset>

@@ -74,14 +74,18 @@ def _snapshot(task):
                 due_date=task.due_date.isoformat() if task.due_date else "")
 
 
-def _record(session, task, actor, association, kind):
+def _record(session, task, actor, association, kind, *, recipients=None, details=None):
     event = DelegatedResearchEvent(task_id=task.id, revision=task.revision, actor_id=actor,
-                                   kind=kind, snapshot=_snapshot(task))
+                                   kind=kind, snapshot={**_snapshot(task), **(details or {})})
     session.add(event)
-    if kind != "Started":
+    if recipients is None:
+        recipients = [] if kind == "Started" else [
+            association.professor_id if kind == "Completed" else association.assistant_id]
+    if recipients:
         session.flush()
-        recipient = association.professor_id if kind == "Completed" else association.assistant_id
-        session.add(Notification(recipient_id=recipient, delegated_research_event_id=event.id))
+        session.add_all(Notification(recipient_id=recipient, delegated_research_event_id=event.id)
+                        for recipient in set(recipients) - {actor})
+    return event
 
 
 class ResearchDelegationService:

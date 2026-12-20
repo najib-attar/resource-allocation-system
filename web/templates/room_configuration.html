@@ -17,6 +17,13 @@
 <p>Choose independent activities for independent booking. Leave them unchecked and allow physical meetings to make a room available only through Meetings. To allow both uses, select activities and allow physical meetings.</p>
 <label class="check-label"><input type="checkbox" name="restricted" value="yes">Restrict to an explicit whitelist</label><label>Allowed university identifiers (comma-separated)<input name="allowedUsers" placeholder="No whitelist entries"></label><button>Save room policy</button></form>
 {% for row in directory.policies %}<p>Room {{ row.room }} / faculty {{ row.faculty }}: {{ 'Enabled' if row.enabled else 'Disabled' }}, independent activities {{ row.categories|join(', ') or 'none' }}, {{ 'restricted' if row.restricted else 'unrestricted' }}, physical meetings {{ 'allowed' if row.physical else ('denied' if row.physical is sameas false else 'use legacy policy') }}</p>{% endfor %}</section>
+<section class="panel" id="classroom-seating">
+  <h2>Classroom seating</h2>
+  <form action="{{ url_for('rooms.seating') }}" method="get">
+    <label>Classroom <select name="roomId" required><option value="">Choose a classroom</option>{% for row in directory.rooms if row.type == 'Classroom' %}<option value="{{ row.id }}">{{ row.name }}</option>{% endfor %}</select></label>
+    <button class="button-secondary">Manage seating</button>
+  </form>
+</section>
 {% endif %}
 <section class="panel" id="room-closures"><h2>Dated room closures</h2><p>Only authorized rooms are listed. Closures cannot overwrite confirmed bookings or applicable academic allocations. No booking is silently cancelled.</p>
 <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="close">

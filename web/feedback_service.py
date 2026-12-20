@@ -4,7 +4,7 @@ import hashlib
 import json
 import re
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from .calendar_service import CalendarError
 from .equipment_access import custodian_faculties, valid_custodians
@@ -87,6 +87,28 @@ class FeedbackService:
                     'resources':[{'id':r.id, 'name':t.name+' / '+u.asset_tag, 'completed':r.returned_at is not None} for r,u,t in rows],
                     'room':None, 'title':'Equipment loan'}
         raise FeedbackError('Select room or equipment feedback.')
+
+    def eligible_bookings(self, actor):
+        with self.database.transaction(read_only=True) as session:
+            self._identity(session, actor)
+            invitations = select(RoomInvitation.request_id).where(
+                RoomInvitation.user_id == actor, RoomInvitation.status == 'Accepted',
+                RoomInvitation.revision == StudentRoomRequest.revision).exists()
+            rooms = select(StudentRoomRequest.id).where(StudentRoomRequest.status == 'Confirmed',
+                or_(StudentRoomRequest.organizer_id == actor, invitations)).order_by(StudentRoomRequest.start_at.desc())
+            handed_over = select(EquipmentReservation.id).join(
+                BorrowItem, BorrowItem.id == EquipmentReservation.item_id).where(
+                BorrowItem.request_id == BorrowRequest.id, EquipmentReservation.handed_at.is_not(None)).exists()
+            loans = select(BorrowRequest.id).where(BorrowRequest.borrower_id == actor, handed_over).order_by(BorrowRequest.id.desc())
+            result = []
+            for kind, query in (('room', rooms), ('equipment', loans)):
+                for key in session.scalars(query):
+                    try:
+                        context = self._context(session, kind, key, actor)
+                    except FeedbackError:
+                        continue
+                    result.append({field: context[field] for field in ('kind', 'bookingId', 'resources', 'title')})
+            return result
 
     def context(self, kind, booking_id, actor):
         with self.database.transaction(read_only=True) as session:
@@ -258,4 +280,6 @@ class FeedbackService:
 
     @staticmethod
     def _receipt_fields(report):
-        return {field: report[field] for field in ('id', 'kind', 'resource', 'bookingId', 'category', 'description', 'created')}
+        fields = {field: report[field] for field in ('id', 'kind', 'resource', 'bookingId', 'category', 'description', 'created')}
+        fields['status'] = report['status'] if report['status'] in {'Submitted', 'Resolved'} else 'In progress'
+        return fields

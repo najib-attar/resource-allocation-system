@@ -69,12 +69,12 @@ namespace {
             }
 
             usedExamCapacity += allocation.getAssignedParticipants();
-            if (usedExamCapacity >= space->getCapacity()) {
+            if (usedExamCapacity >= space->getExamCapacity()) {
                 return 0;
             }
         }
 
-        return space->getCapacity() - usedExamCapacity;
+        return space->getExamCapacity() - usedExamCapacity;
     }
 
     std::vector<CapacityChunk> findCapacityChunks(

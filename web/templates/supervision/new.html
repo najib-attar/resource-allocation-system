@@ -1,0 +1,24 @@
+{% extends 'service_base.html' %}
+{% block title %}Register supervision | Campus Space{% endblock %}
+{% block page_heading %}Register supervision{% endblock %}
+{% block service_actions %}<a class="service-button" href="{{ url_for(index_endpoint) }}">Back to supervision</a>{% endblock %}
+{% block service_content %}
+{% if error %}<p class="service-notice" role="alert">{{ error }}</p>{% endif %}
+<section class="panel">
+  <p>Register an authorized relationship using university user IDs from the <a href="{{ url_for('administration.directory') }}">Directory</a>.</p>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="workspace-filter-grid">
+      <label>Supervision type <select name="kind" required><option value="">Choose a type</option>
+        {% for kind in kinds %}<option{% if request.form.get('kind') == kind %} selected{% endif %}>{{ kind }}</option>{% endfor %}
+      </select></label>
+      <label>Title <input name="title" maxlength="160" value="{{ request.form.get('title', '') }}" required></label>
+      <label>Student IDs <input name="student_ids" maxlength="1200" value="{{ request.form.get('student_ids', '') }}" required></label>
+      <label>Supervisor IDs <input name="supervisor_ids" maxlength="1200" value="{{ request.form.get('supervisor_ids', '') }}" required></label>
+    </div>
+    <p>Separate IDs with commas or spaces. Graduation projects can include more than one student.</p>
+    <label>Notes visible to participants <textarea name="notes" rows="4" maxlength="4000">{{ request.form.get('notes', '') }}</textarea></label>
+    <button class="button-primary" type="submit">Register supervision</button>
+  </form>
+</section>
+{% endblock %}

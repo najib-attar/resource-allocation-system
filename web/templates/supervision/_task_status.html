@@ -1,0 +1,11 @@
+{% macro task_status(task, today, active) -%}
+{% set labels = {
+  'Pending': ('pending', 'Pending'), 'In Progress': ('working', 'In progress'),
+  'Submitted': ('review', 'Awaiting review'), 'Revision Requested': ('revision', 'Revision required'),
+  'Completed': ('done', 'Completed'), 'Cancelled': ('pending', 'Cancelled')
+} %}
+{% set tone, label = labels[task.status] %}
+{% set overdue = active and task.due_date and task.due_date < today and task.status in ('Pending', 'In Progress', 'Revision Requested') %}
+<span class="task-status task-status--{{ tone }}">{{ label }}</span>
+{% if overdue %}<span class="task-status task-status--overdue">Overdue</span>{% endif %}
+{%- endmacro %}

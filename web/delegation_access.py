@@ -2,7 +2,7 @@
 
 from sqlalchemy import func, select
 
-from .account_service import RESEARCH_ASSISTANT_TYPES
+from .role_access import research_assistant_role
 from .persistence.models import LoginAccount, ResearchAssociation, Role, User
 
 
@@ -12,8 +12,7 @@ def eligible_people(side):
         LoginAccount.enabled.is_(True), func.lower(User.status) == "active")
     if side == "professor":
         return query.where(Role.name == "Instructor")
-    subtype = func.btrim(func.regexp_replace(func.lower(User.assistant_type), r"[[:space:]]+", " ", "g"))
-    return query.where(Role.name == "TeachingAssistant", subtype.in_(RESEARCH_ASSISTANT_TYPES))
+    return query.where(research_assistant_role())
 
 
 def visible_associations():

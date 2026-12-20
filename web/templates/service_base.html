@@ -1,6 +1,8 @@
 {% extends 'base.html' %}
 {% set workspace_service = true %}
 {% block content %}
+{% set themed_service = campus_shell and '.supervision' not in (request.endpoint or '') %}
+{% if themed_service %}<div class="workspace-surface workspace-service-page">{% endif %}
 {% if campus_shell %}
 <header class="service-heading">
     <div><p class="service-eyebrow">{% block service_eyebrow %}{% endblock %}</p>
@@ -12,4 +14,5 @@
 {% endif %}
 {% if availability_section|default(none) %}{% include 'components/_availability_navigation.html' %}{% endif %}
 {% block service_content %}{% endblock %}
+{% if themed_service %}</div>{% endif %}
 {% endblock %}

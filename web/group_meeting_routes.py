@@ -5,7 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 from secrets import token_urlsafe
 
-from flask import Blueprint, current_app, g, redirect, render_template, request, session as login_session, url_for
+from flask import Blueprint, abort, current_app, g, redirect, render_template, request, session as login_session, url_for
 from itsdangerous import BadData, URLSafeTimedSerializer
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
@@ -28,6 +28,7 @@ from .persistence.models import (GroupMeeting, GroupMeetingConsent, GroupMeeting
     GroupMeetingReschedule, GroupMeetingRescheduleDecision, OrganizationUnit, Resource, StudentRoomRequest, User)
 from .persistence.repository import state_row
 from .room_request_service import RoomRequestService
+from .supervision_service import SupervisionService
 
 
 def _ticket(salt="group-meeting-plan-v1"):
@@ -123,10 +124,25 @@ def _register_group_meeting_routes(app, fixture):
                 if proposal and current_proposal(meeting, proposal):
                     actions.append((meeting, "Review replacement proposal",
                         url_for("group_meeting_reschedule.detail", meeting_id=meeting.id)))
+            if unified and g.portal_role == "Student":
+                from .appointment_service import AppointmentService
+                appointments = AppointmentService(fixture.database, None).list_for(actor)
+                return render_template("student_meetings.html", meetings=meetings, upcoming=confirmed,
+                                       actions=actions, appointments=appointments, now=now)
             return render_template("group_meeting_list.html", meetings=meetings, actions=actions, confirmed=confirmed)
+
+    @blueprint.post("/new/lookup")
+    def lookup_people():
+        if not unified:
+            abort(404)
+        from .student_meeting_routes import lookup
+        return lookup(fixture, group=True)
 
     @blueprint.route("/new", methods=["GET", "POST"])
     def new():
+        if unified and g.portal_role == "Student" and request.method in {"GET", "HEAD"}:
+            if not (request.args.get("booking") or request.args.get("retry")):
+                return redirect(url_for("appointments.schedule", supervision=request.args.get("supervision")))
         zone = university_zone()
         first = fixture.start.astimezone(zone).date()
         last = (fixture.end - timedelta(minutes=1)).astimezone(zone).date()
@@ -137,11 +153,31 @@ def _register_group_meeting_routes(app, fixture):
                 "findRoom": False, "features": []}
         result = None
         manual = unified and request.method == "POST" and request.form.get("action") == "manual"
+        supervision = _identifier((request.form if request.method == "POST" else request.args).get("supervision"), optional=True)
+        supervision_side = ("supervisor" if g.principal.role == "Instructor" else
+                            "student" if g.portal_role == "Student" else "researcher")
+        units, scopes, picker_roles, people = [], {}, [], []
         with group_session(fixture, write=manual) as (db, actor, roster):
-            units = dict(db.execute(select(User.id, OrganizationUnit.name).join(
-                OrganizationUnit, OrganizationUnit.id == User.primary_unit_id).where(User.id.in_(roster))).all())
-            people = sorted(({**person, "unit": units.get(uid, "")} for uid, person in roster.items() if uid != actor),
-                            key=lambda value: value["name"].casefold())
+            if unified:
+                from .student_meeting_routes import organization_directory, organization_scopes
+                directory = organization_directory(db)
+                units, scopes = directory.values(), organization_scopes(directory)
+                picker_roles = [(role, "Professor" if role == "Instructor" else role, "users")
+                                for role in sorted({row["role"] for row in roster.values()})]
+            if request.method == "GET" and supervision is not None:
+                try:
+                    context = SupervisionService(fixture.database).meeting_context(actor, supervision_side, supervision)
+                except LookupError as error:
+                    abort(404, description=str(error))
+                members = [member.user_id for member in context["supervisors"] + context["students"]
+                           if member.user_id != actor]
+                if len(members) <= 7 and set(members) <= roster.keys():
+                    data["requiredIds"] = members
+            if not unified:
+                names = dict(db.execute(select(User.id, OrganizationUnit.name).join(
+                    OrganizationUnit, OrganizationUnit.id == User.primary_unit_id).where(User.id.in_(roster))).all())
+                people = sorted(({**person, "unit": names.get(uid, "")} for uid, person in roster.items() if uid != actor),
+                                key=lambda value: value["name"].casefold())
             attached = set(db.scalars(select(GroupMeeting.room_request_id).where(GroupMeeting.organizer_id == actor,
                 GroupMeeting.room_request_id.is_not(None), GroupMeeting.status.in_(ACTIVE))))
             rooms = [item for item in meeting_room_choices(db, actor) if item.request_id not in attached]
@@ -169,6 +205,8 @@ def _register_group_meeting_routes(app, fixture):
                 for key in ("fromDate", "untilDate", "duration", "preferredStart", "roomId"):
                     data[key] = request.form.get(key, "")
                 data["findRoom"] = data["roomId"] == "find"
+                if supervision is not None and data["findRoom"]:
+                    raise MeetingError("Choose an existing room booking or schedule an online supervision meeting.")
                 room = None if data["findRoom"] else _identifier(data["roomId"], optional=True)
                 data["features"] = list(meeting_room_features(request.form.getlist("features")))
                 if room is None and not data["findRoom"] and data["features"]:
@@ -191,17 +229,19 @@ def _register_group_meeting_routes(app, fixture):
                     duration = selection[2]
                     if start < selection[3] or start + timedelta(minutes=duration) > selection[4]:
                         raise MeetingError("Propose a time wholly within the dates you selected.")
-                    digest = sha256(nonce.encode()).hexdigest()
+                    identity = nonce if supervision is None else f"{nonce}|{supervision}"
+                    digest = sha256(identity.encode()).hexdigest()
                     existing = db.scalar(select(GroupMeeting.id).where(
                         GroupMeeting.organizer_id == actor, GroupMeeting.submission_key == digest))
                     meeting_id = existing or submit(db, fixture, actor, roster, sides=sides,
                         purpose=request.form.get("manualPurpose"), start=start, duration=duration,
                         room_id=room, features=data["features"], flexible=request.form.get("manualFlexible") == "yes",
-                        submission_key=digest, join_url=request.form.get("manualJoin"))
+                        submission_key=digest, join_url=request.form.get("manualJoin"),
+                        supervision_id=supervision, supervision_side=supervision_side)
                     return redirect(url_for("group_meetings.detail", meeting_id=meeting_id), code=303)
                 if room in attached:
                     raise MeetingError("That room booking already belongs to an active group meeting.")
-                student_direct = g.principal.role == "Student"
+                student_direct = g.portal_role == "Student"
                 data["considerMoves"] = not student_direct and request.form.get("considerMoves") == "yes"
                 revision = state_row(db).calendar_revision
                 with search_admission(fixture):
@@ -211,7 +251,7 @@ def _register_group_meeting_routes(app, fixture):
                 ensure_search_current(fixture, revision, selection[0] + selection[1])
                 context = {"actor": actor, "login": _login_key(), "sides": list(sides.items()),
                     "duration": selection[2], "room": room, "features": data["features"],
-                    "calendar": revision}
+                    "calendar": revision, "supervision": supervision}
                 for option in direct + moves:
                     candidate = option.get("candidate_room")
                     option["ticket"] = _ticket().dumps({**context, "start": option["start"].isoformat(),
@@ -220,8 +260,9 @@ def _register_group_meeting_routes(app, fixture):
                           "relationship": f"{1 + len(data['cohostIds'])} to {len(data['requiredIds'])}"}
         manual_token = _ticket("meeting-manual-v1").dumps((actor, _login_key(), token_urlsafe(24))) if unified else None
         return render_template("group_meeting_new.html", form=data, people=people, max_dates=max_dates,
+                               units=units, scopes=scopes, picker_roles=picker_roles,
                                rooms=rooms, result=result, first=first, last=last, zone=zone.key,
-                               manual_token=manual_token)
+                               manual_token=manual_token, supervision_id=supervision)
 
     @blueprint.post("/submit")
     def create():
@@ -235,7 +276,7 @@ def _register_group_meeting_routes(app, fixture):
         with group_session(fixture, write=True) as (db, actor, roster):
             if value["actor"] != actor or value["login"] != _login_key():
                 raise PermissionError("The recommendation belongs to another session.")
-            if value.get("move") and g.principal.role == "Student":
+            if value.get("move") and g.portal_role == "Student":
                 raise PermissionError("Students can request directly available meeting times only.")
             digest = sha256(raw.encode("utf-8")).hexdigest()
             candidate = value.get("candidate_room")
@@ -264,7 +305,9 @@ def _register_group_meeting_routes(app, fixture):
                 start=datetime.fromisoformat(value["start"]), duration=value["duration"],
                 room_id=value["room"], features=value["features"], flexible=request.form.get("flexible") == "yes",
                 move=(move[0], move[1], datetime.fromisoformat(move[2])) if move else None, submission_key=digest,
-                join_url=request.form.get("join_url"))
+                join_url=request.form.get("join_url"), supervision_id=value.get("supervision"),
+                supervision_side=("supervisor" if g.principal.role == "Instructor" else
+                                  "student" if g.portal_role == "Student" else "researcher"))
         return redirect(url_for("group_meetings.detail", meeting_id=meeting_id))
 
     @blueprint.get("/<int:meeting_id>")

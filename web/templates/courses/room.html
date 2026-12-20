@@ -3,9 +3,9 @@
 {% block title %}{{ schedule.room.name }} | Campus Space{% endblock %}
 {% block page_heading %}{{ schedule.room.name }}{% endblock %}
 {% block service_eyebrow %}Courses / Classroom timetable{% endblock %}
-{% block service_intro %}{{ schedule.room.capacity }} seats. Published classes and room occupancy update with the selected week.{% endblock %}
+{% block service_intro %}Normal capacity {{ schedule.room.capacity }}{% if schedule.room.exam_capacity is not none %} · Exam capacity {{ schedule.room.exam_capacity }}{% endif %}{% endblock %}
 {% block service_actions %}
-    <a class="service-button" href="{{ url_for('courses.rooms') }}">Classroom timetables</a>
+
     <a class="service-button" href="{{ url_for('rooms.availability', room_id=schedule.room.id, date=schedule.week.date) }}">Day availability</a>
 {% endblock %}
 {% block service_content %}

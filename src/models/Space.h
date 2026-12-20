@@ -8,6 +8,7 @@ protected:
     int id;
     std::string name;
     int capacity;
+    int examCapacity;
     bool hasProjector;
     bool hasWhiteboard;
     bool hasComputers;
@@ -25,6 +26,8 @@ public:
     int getId() const;
     std::string getName() const;
     int getCapacity() const;
+    int getExamCapacity() const;
+    void setExamCapacity(int seats);
 
     bool getHasProjector() const;
     bool getHasWhiteboard() const;

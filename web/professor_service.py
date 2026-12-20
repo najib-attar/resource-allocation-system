@@ -2,13 +2,14 @@
 import re
 from sqlalchemy import case, delete, exists, func, or_, select
 
-from .persistence.models import (AcademicPeriod, AllocationRun, ExamDetails,
+from .persistence.models import (AcademicPeriod, AllocationRun, ClassroomSeating, ExamDetails,
     LegacyCalendarBinding, LoginAccount, RequestHistory,
     RequestParticipant, RequestSlot, Resource, ResourceRequest, Role, User, RequestEligibility,
     AcademicRequestSection, Course, CourseSection, EligibilityEvent, RequestWithdrawal)
 from .persistence.repository import state_row, save_request_in_session
 from .persistence.validation import DataValidationError, validate_request
 from .course_request_scope import assigned_course
+from .classroom_seating import exam_capacity
 from .effective_publication import active_items, current, retirements
 
 EFFECTIVE_STATUS = case((retirements.c.request_id.is_not(None), 'Retired'),
@@ -156,9 +157,11 @@ class ProfessorService:
         with self.database.transaction(read_only=True) as session:
             self._instructor(session,actor)
             return dict(resources=[dict(id=r.id,name=r.name,type=r.type,capacity=r.capacity,building=r.building,
+                examCapacity=exam_capacity(r.capacity, layout),
                 available=r.available,features=[label for key,label in [('projector','Projector'),
                     ('whiteboard','Whiteboard'),('computers','Computers')] if getattr(r,key)])
-                for r in session.scalars(select(Resource).order_by(Resource.source_order))],
+                for r, layout in session.execute(select(Resource, ClassroomSeating).outerjoin(
+                    ClassroomSeating, ClassroomSeating.resource_id == Resource.id).order_by(Resource.source_order))],
                 participants=[dict(id=u.id,name=u.name) for u in session.scalars(select(User).where(
                     func.lower(User.status)=='active').order_by(User.source_order))])
 
@@ -230,6 +233,9 @@ class ProfessorService:
                     if not isinstance(item.get('exam'), dict):
                         raise ProfessorRequestError('Enter the examination declaration.')
                     item['exam'] = dict(item.get('exam', {}), courseCode=course['code'], courseName=course['title'])
+                    if not course['recordedParticipants']:
+                        raise ProfessorRequestError('The selected sections have no recorded enrollments for an examination.')
+                    item['participantCount'] = course['recordedParticipants']
             for field,maximum in (('title',500),('purpose',2000),('facultyDeclaration',500)):
                 value=item.get(field,'')
                 if not isinstance(value,str) or len(value.strip())>maximum or (field!='facultyDeclaration' and not value.strip()):

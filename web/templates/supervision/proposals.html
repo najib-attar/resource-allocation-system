@@ -1,0 +1,16 @@
+{% extends 'service_base.html' %}
+{% from 'components/services.html' import status %}
+{% from 'components/_pagination.html' import pages %}
+{% block page_heading %}Supervision proposals{% endblock %}
+{% block service_actions %}<a class="service-button" href="{{ url_for(index_endpoint) }}">Supervision</a>{% endblock %}
+{% block service_content %}
+<section class="panel">
+  {% for row in rows %}
+  <article class="service-person">
+    <a href="{{ url_for(proposal_endpoint, key=row.id) }}">{{ row.payload.title }} · {{ row.action|capitalize }}</a>
+    {{ status(row.status) }}
+  </article>
+  {% else %}<p>No supervision proposals are available.</p>{% endfor %}
+  {{ pages(page, has_next, proposals_endpoint, {}) }}
+</section>
+{% endblock %}

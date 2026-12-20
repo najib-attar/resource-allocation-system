@@ -1,19 +1,5 @@
 "use strict";
 (() => {
-    for (const guide of document.querySelectorAll("[data-workspace-guide]")) {
-        const key = "campus-space-guide-v1:" + guide.dataset.workspaceGuide;
-        try {
-            guide.hidden = localStorage.getItem(key) === "dismissed";
-        } catch {
-            guide.hidden = false;
-        }
-        guide.querySelector("[data-dismiss-guide]").addEventListener("click", () => {
-            guide.hidden = true;
-            try { localStorage.setItem(key, "dismissed"); } catch { /* Storage may be disabled. */ }
-            guide.closest("section").querySelector("a")?.focus();
-        });
-    }
-
     for (const directory of document.querySelectorAll("[data-directory]")) {
         const search = directory.querySelector("[data-directory-search]");
         const status = directory.querySelector("[data-directory-status]");
@@ -202,3 +188,56 @@ for (const form of document.querySelectorAll("[data-room-search]")) {
     });
     updateBuildings();
 }
+
+(() => {
+    const form = document.querySelector("form[data-workspace-filter]");
+    let results = document.querySelector("[data-filter-results]");
+    if (!form || !results) return;
+
+    const status = form.parentElement.querySelector("[data-filter-status]");
+    let search;
+    form.addEventListener("submit", async event => {
+        if (event.defaultPrevented || form.method !== "get") return;
+        const url = new URL(form.action);
+        if (url.origin !== location.origin || url.pathname !== location.pathname) return;
+        url.search = new URLSearchParams(new FormData(form, event.submitter)).toString();
+        event.preventDefault();
+
+        search?.abort();
+        const current = new AbortController();
+        search = current;
+        results.setAttribute("aria-busy", "true");
+        status.hidden = false;
+        status.textContent = "Updating results…";
+        try {
+            const response = await fetch(url, {signal: current.signal});
+            if (response.redirected) {
+                if (!current.signal.aborted) location.assign(response.url);
+                return;
+            }
+            if (!response.ok) throw new Error();
+            const page = new DOMParser().parseFromString(await response.text(), "text/html");
+            const next = page.querySelector("[data-filter-results]");
+            if (current.signal.aborted) return;
+            if (!next) throw new Error();
+
+            if (url.href !== location.href) history.pushState(null, "", url);
+            results.replaceWith(next);
+            results = next;
+            status.textContent = "Results updated.";
+            const heading = results.querySelector("h2");
+            if (heading) {
+                heading.tabIndex = -1;
+                heading.focus({preventScroll: true});
+            }
+        } catch {
+            if (!current.signal.aborted) status.textContent = "Could not update results. Your filters are still set. Try again.";
+        } finally {
+            if (search === current) {
+                search = null;
+                results.removeAttribute("aria-busy");
+            }
+        }
+    });
+    window.addEventListener("popstate", () => location.reload());
+})();

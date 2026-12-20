@@ -6,7 +6,7 @@ from sqlalchemy import select
 
 from .group_meeting_rooms import require_meeting_room
 from .group_meeting_service import (
-    ACTIVE, PENDING, MeetingError, _event, _release, _reserve, assert_slot, required_members, visible_meeting,
+    ACTIVE, PENDING, MeetingError, _event, _release, _reserve, assert_slot, assert_student_office_hours, required_members, visible_meeting,
 )
 from .persistence.models import GroupMeeting, GroupMeetingReschedule, GroupMeetingRescheduleDecision, StudentRoomRequest
 from .persistence.repository import state_row
@@ -63,6 +63,7 @@ def _check_slot(session, fixture, meeting, members, roster, start, end, room_id)
             raise MeetingError("That approved room booking is already attached to an active meeting.")
     elif room_id is not None:
         raise MeetingError("An online meeting replacement keeps its online location.")
+    assert_student_office_hours(session, roster, required, start, end, meeting.submission_key)
     assert_slot(session, fixture, meeting.organizer_id, required, start, end,
                 exclude=(meeting.id,), room_request=room_id)
 

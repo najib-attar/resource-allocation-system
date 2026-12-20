@@ -1,10 +1,10 @@
 {% extends 'service_base.html' %}
 {% from 'components/services.html' import status %}
-{% from 'components/_staff_pagination.html' import pages %}
+{% from 'components/_pagination.html' import pages %}
 {% block title %}Resource Operations | Campus Space{% endblock %}
 {% block page_heading %}Resource Operations{% endblock %}
 {% block service_eyebrow %}Operations{% endblock %}
-{% block service_intro %}Review requests and follow resource activity in your designated faculties. Open a record to take an authorized action.{% endblock %}
+{% block service_intro %}Review requests in your designated faculties.{% endblock %}
 {% block service_actions %}
 {% if view.has_rooms %}<a class="service-button" href="{{ url_for('rooms.configuration', _anchor='room-closures') }}">Manage room closures</a>{% endif %}
 {% if view.tab == 'rooms' %}<a class="service-button" href="{{ url_for('rooms.index') }}">All accessible room requests</a>{% endif %}
@@ -16,7 +16,7 @@
   <nav class="service-tabs" aria-label="Operations views">
     {% for key,label in tabs.items() %}<a href="{{ url_for('staff.operations', tab=key) }}"{% if view.tab == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
   </nav>
-  <form method="get" class="workspace-filter-grid workspace-operations-filter">
+  <form method="get" class="workspace-filter-grid workspace-operations-filter" data-workspace-filter>
     <input type="hidden" name="tab" value="{{ view.tab }}">
     <label>Search <input name="q" type="search" maxlength="120" value="{{ view.term }}"></label>
     {% if view.statuses %}<label>Status <select name="status"><option value="">All statuses</option>
@@ -28,8 +28,9 @@
     </select></label>{% endif %}
     <div class="service-actions"><button class="button-primary">Apply filters</button><a href="{{ url_for('staff.operations', tab=view.tab) }}">Clear filters</a></div>
   </form>
+  <p class="service-empty" role="status" data-filter-status hidden></p>
 </section>
-<section class="panel" aria-labelledby="operations-results">
+<section class="panel" aria-labelledby="operations-results" data-filter-results>
   <h2 id="operations-results">{{ tabs[view.tab] }}</h2>
   {% if view.tab == 'waiting' %}<p>Live offers hold a resource until requester acceptance or expiry. The waiting-list workflow can refresh holds and show decision history.</p>{% endif %}
   <div class="service-list">
@@ -49,6 +50,6 @@
     </article>
   {% else %}<p class="service-empty">No matching records in your designated faculties.</p>{% endfor %}
   </div>
-  {{ pages(view, {'tab': view.tab, 'q': view.term, 'status': view.status, 'recurrence': view.recurrence}) }}
+  {{ pages(view.page, view.has_next, request.endpoint, {'tab': view.tab, 'q': view.term, 'status': view.status, 'recurrence': view.recurrence}) }}
 </section>
 {% endblock %}

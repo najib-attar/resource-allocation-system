@@ -6,6 +6,7 @@ Space::Space(int id, const std::string& name, int capacity,
     : id(id),
       name(name),
       capacity(capacity),
+      examCapacity(capacity),
       hasProjector(hasProjector),
       hasWhiteboard(hasWhiteboard),
       hasComputers(hasComputers),
@@ -22,6 +23,14 @@ std::string Space::getName() const {
 
 int Space::getCapacity() const {
     return capacity;
+}
+
+int Space::getExamCapacity() const {
+    return examCapacity;
+}
+
+void Space::setExamCapacity(int seats) {
+    examCapacity = seats;
 }
 
 bool Space::getHasProjector() const {

@@ -255,7 +255,7 @@ has its own launcher.
 Run in the checkout that owns the fictional profile. Use the application
 Python environment, PostgreSQL 17 tools, the verified regular scheduler
 and the pinned native CDMCS executable. The working profile must be complete,
-match the pinned academic and executable inputs, and be at schema `0051k`.
+match the pinned academic and executable inputs, and be at the current Alembic head.
 The verified local environment used Python 3.12.14 and PostgreSQL 17.11.
 Replace the example tool paths with the local verified paths.
 
@@ -286,6 +286,8 @@ $inputs = 'C:\path\to\approved\data\itu_demo'
 ```
 
 1. Open `http://127.0.0.1:55547`. Privately locate the role and fictional sign-in in `faculty-profile.json` and `fictional-logins.json` under `build/cdmcs-faculty-profiles/<profile>`. Keep credentials out of slides and screen sharing. Use separate browser contexts for each organizer, required participant and faculty reviewer.
+
+The Student workspace opens the unified scheduler from **Schedule a meeting**. With CDMCS enabled, old appointment creation links redirect to that scheduler. Existing appointment requests and invitations remain available from **Meetings**. The standard demo launcher uses its own profile and retains the appointment form.
 2. Open **Group meetings → Find meeting times** from the role workspace or **Appointments**. Select a required guest. Add co-hosts and more required guests to show the four shapes. Optional invitees respond separately. Pick a duration and future dates within the term. Choose a direct option and submit it with a clearly fictional purpose.
 3. Open the pending invitation in each required participant's **Inbox** and approve the current revision. Check that the meeting becomes confirmed in **Calendar** and **Group meetings**.
 4. For relocation, enable consideration in each affected person's own scheduling settings. Confirm an online meeting marked flexible. As a required attendee, search for a new online meeting whose required group includes the entire old required group. Choose a range that contains the confirmed target and alternative openings. Select a proposal explicitly labeled as a possible move.

@@ -10,6 +10,9 @@ from .effective_schema import register_effective_publication
 
 
 ROLES = ("Student", "TeachingAssistant", "Staff", "Instructor", "Administrator")
+ACADEMIC_LEVELS = ("Undergraduate", "Master's", "PhD")
+SUPERVISION_KINDS = ("Academic advising", "Graduation project", "Master's thesis", "PhD supervision")
+SUPERVISION_STATES = ("Active", "Completed", "Archived")
 STRATEGIES = ("greedy", "priority", "multi_room_exam_greedy", "multi_room_exam_best_fit", "shared_room_exam_best_fit")
 REQUEST_TYPES = ("OneTime", "Recurring", "Exam", "CommitteeMeeting")
 SPACE_TYPES = ("Classroom", "Laboratory", "MeetingRoom")
@@ -66,12 +69,106 @@ class User(Base):
     admin_level: Mapped[str] = mapped_column(Text, default="")
 
 
+Index("ix_university_user_meeting_name", func.lower(User.name).label("meeting_name"),
+      postgresql_using="gin", postgresql_ops={"meeting_name": "public.gin_trgm_ops"})
+Index("ix_university_user_meeting_email", func.lower(User.email))
+Index("ix_university_user_student_no", User.student_no)
+
+
+class UserAcademicProfile(Base):
+    __tablename__ = "user_academic_profile"
+    __table_args__ = (
+        CheckConstraint("academic_level IN ('Undergraduate', 'Master''s', 'PhD')", name="ck_user_academic_level"),
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("university_user.id", ondelete="CASCADE"), primary_key=True)
+    academic_level: Mapped[str] = mapped_column(String(13))
+
+
 class UserRole(Base):
     __tablename__ = "user_role"
     __table_args__ = (UniqueConstraint("user_id", "ordinal"), CheckConstraint("ordinal > 0", name="ck_user_role_ordinal"))
     user_id: Mapped[int] = mapped_column(ForeignKey("university_user.id"), primary_key=True)
     role_id: Mapped[int] = mapped_column(ForeignKey("role.id"), primary_key=True, index=True)
     ordinal: Mapped[int] = mapped_column(Integer)
+
+
+class Supervision(Base):
+    __tablename__ = "supervision"
+    __table_args__ = (
+        CheckConstraint("kind IN ('Academic advising', 'Graduation project', 'Master''s thesis', 'PhD supervision', 'Research project')",
+                        name="ck_supervision_kind"),
+        CheckConstraint("char_length(btrim(title)) > 0 AND revision > 0", name="ck_supervision_content"),
+        CheckConstraint(
+            "(status = 'Active' AND completed_at IS NULL AND archived_at IS NULL) OR "
+            "(status = 'Completed' AND completed_at IS NOT NULL AND archived_at IS NULL) OR "
+            "(status = 'Archived' AND archived_at IS NOT NULL)",
+            name="ck_supervision_lifecycle"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(24))
+    collaboration: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    primary_advisor_id: Mapped[int | None] = mapped_column(ForeignKey("university_user.id"))
+    description: Mapped[str] = mapped_column(String(4000), server_default="")
+    title: Mapped[str] = mapped_column(String(160))
+    notes: Mapped[str] = mapped_column(String(4000), server_default="")
+    status: Mapped[str] = mapped_column(String(12), server_default="Active")
+    revision: Mapped[int] = mapped_column(Integer, server_default="1")
+    created_by: Mapped[int] = mapped_column(ForeignKey("university_user.id"), index=True)
+    updated_by: Mapped[int] = mapped_column(ForeignKey("university_user.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SupervisionMember(Base):
+    __tablename__ = "supervision_member"
+    __table_args__ = (
+        CheckConstraint("side IN ('student', 'supervisor')", name="ck_supervision_member_side"),
+    )
+
+    supervision_id: Mapped[int] = mapped_column(ForeignKey("supervision.id"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("university_user.id"), primary_key=True, index=True)
+    side: Mapped[str] = mapped_column(String(10))
+
+
+class SupervisionFile(Base):
+    __tablename__ = "supervision_file"
+    __table_args__ = (CheckConstraint("octet_length(content) BETWEEN 1 AND 2097152",
+                                      name="ck_supervision_file_size"),)
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    supervision_id: Mapped[int] = mapped_column(ForeignKey("supervision.id"), index=True)
+    uploaded_by: Mapped[int] = mapped_column(ForeignKey("university_user.id"))
+    filename: Mapped[str] = mapped_column(String(120))
+    content: Mapped[bytes] = mapped_column()
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SupervisionProposal(Base):
+    __tablename__ = "supervision_proposal"
+    __table_args__ = (
+        CheckConstraint("action IN ('register', 'roster', 'complete')", name="ck_supervision_proposal_action"),
+        CheckConstraint("status IN ('Pending', 'Approved', 'Rejected', 'Declined')", name="ck_supervision_proposal_status"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    supervision_id: Mapped[int | None] = mapped_column(ForeignKey("supervision.id"), index=True)
+    proposer_id: Mapped[int] = mapped_column(ForeignKey("university_user.id"))
+    action: Mapped[str] = mapped_column(String(12))
+    payload: Mapped[dict] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(12), server_default="Pending")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SupervisionAudit(Base):
+    __tablename__ = "supervision_audit"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    supervision_id: Mapped[int | None] = mapped_column(ForeignKey("supervision.id"), index=True)
+    proposal_id: Mapped[int | None] = mapped_column(ForeignKey("supervision_proposal.id"), index=True)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("university_user.id"))
+    action: Mapped[str] = mapped_column(String(16))
+    snapshot: Mapped[dict] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class ResearchTask(Base):
@@ -91,6 +188,8 @@ class ResearchTask(Base):
 
 DELEGATED_STATES = ("Pending", "In Progress", "Completed", "Cancelled")
 DELEGATED_EVENTS = ("Assigned", "Revised", "Started", "Completed", "Cancelled")
+ACADEMIC_TASK_STATES = ("Submitted", "Revision Requested")
+ACADEMIC_TASK_EVENTS = ("Submitted", "Feedback", "Revision Requested", "Progress update", "Reply")
 
 
 class ResearchAssociation(Base):
@@ -114,12 +213,16 @@ class DelegatedResearchTask(Base):
     __tablename__ = "delegated_research_task"
     __table_args__ = (
         UniqueConstraint("association_id", "submission_key"),
-        CheckConstraint(allowed("status", DELEGATED_STATES), name="ck_delegated_research_task_status"),
+        UniqueConstraint("supervision_id", "submission_key"),
+        CheckConstraint("num_nonnulls(association_id, supervision_id) = 1", name="ck_delegated_task_context"),
+        CheckConstraint(allowed("status", DELEGATED_STATES) + " OR (supervision_id IS NOT NULL AND "
+                        + allowed("status", ACADEMIC_TASK_STATES) + ")", name="ck_delegated_research_task_status"),
         CheckConstraint("revision > 0 AND char_length(btrim(title)) > 0 AND char_length(btrim(description)) BETWEEN 1 AND 4000",
                         name="ck_delegated_research_task_values"),
     )
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
-    association_id: Mapped[int] = mapped_column(ForeignKey("research_association.id"))
+    association_id: Mapped[int | None] = mapped_column(ForeignKey("research_association.id"))
+    supervision_id: Mapped[int | None] = mapped_column(ForeignKey("supervision.id"))
     submission_key: Mapped[UUID] = mapped_column(Uuid)
     title: Mapped[str] = mapped_column(String(160))
     description: Mapped[str] = mapped_column(Text)
@@ -128,11 +231,26 @@ class DelegatedResearchTask(Base):
     revision: Mapped[int] = mapped_column(Integer, server_default="1")
 
 
+class DelegatedTaskAssignee(Base):
+    __tablename__ = "delegated_task_assignee"
+    task_id: Mapped[int] = mapped_column(ForeignKey("delegated_research_task.id"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("university_user.id"), primary_key=True, index=True)
+
+
+class DelegatedTaskAttachment(Base):
+    __tablename__ = "delegated_task_attachment"
+    __table_args__ = (CheckConstraint("octet_length(content) BETWEEN 1 AND 2097152",
+                                     name="ck_delegated_attachment_size"),)
+    event_id: Mapped[int] = mapped_column(ForeignKey("delegated_research_event.id"), primary_key=True)
+    filename: Mapped[str] = mapped_column(String(120))
+    content: Mapped[bytes] = mapped_column()
+
+
 class DelegatedResearchEvent(Base):
     __tablename__ = "delegated_research_event"
     __table_args__ = (
         UniqueConstraint("task_id", "revision"),
-        CheckConstraint(allowed("kind", DELEGATED_EVENTS), name="ck_delegated_research_event_kind"),
+        CheckConstraint(allowed("kind", DELEGATED_EVENTS + ACADEMIC_TASK_EVENTS), name="ck_delegated_research_event_kind"),
         CheckConstraint("revision > 0", name="ck_delegated_research_event_revision"),
     )
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -157,6 +275,18 @@ class Resource(Base):
     whiteboard: Mapped[bool] = mapped_column(Boolean, default=False)
     computers: Mapped[bool] = mapped_column(Boolean, default=False)
     available: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class ClassroomSeating(Base):
+    __tablename__ = "classroom_seating"
+    __table_args__ = (
+        CheckConstraint("empty_seats BETWEEN 0 AND 20", name="ck_classroom_seating_spacing"),
+        CheckConstraint("jsonb_typeof(rows) = 'array' AND jsonb_array_length(rows) BETWEEN 1 AND 200",
+                        name="ck_classroom_seating_rows"),
+    )
+    resource_id: Mapped[int] = mapped_column(ForeignKey("resource.id", ondelete="CASCADE"), primary_key=True)
+    rows: Mapped[list] = mapped_column(JSONB)
+    empty_seats: Mapped[int] = mapped_column(Integer, server_default="1")
 
 
 class ResourceRequest(Base):
@@ -692,6 +822,7 @@ class CalendarBlock(Base):
 
 class Appointment(Base):
     __tablename__ = "appointment"
+    supervision_id: Mapped[int | None] = mapped_column(ForeignKey("supervision.id"), index=True)
     __table_args__ = (
         CheckConstraint("revision > 0 AND duration_minutes > 0 AND start_at < end_at"),
         CheckConstraint("end_at = start_at + duration_minutes * interval '1 minute'"),
@@ -890,6 +1021,7 @@ class GroupMeetingAvailability(Base):
 
 class GroupMeeting(Base):
     __tablename__ = "group_meeting"
+    supervision_id: Mapped[int | None] = mapped_column(ForeignKey("supervision.id"), index=True)
     __table_args__ = (
         CheckConstraint(allowed("status", ("Pending Approval", "Confirmed", "Declined", "Cancelled"))),
         CheckConstraint("revision > 0 AND end_at > start_at AND end_at - start_at <= interval '120 minutes'"),
@@ -1012,7 +1144,7 @@ class GroupMeetingEvent(Base):
 class Notification(Base):
     __tablename__ = "notification"
     __table_args__ = (
-        CheckConstraint("num_nonnulls(appointment_event_id, room_event_id, equipment_event_id, feedback_event_id, eligibility_event_id, group_meeting_event_id, academic_history_id, delegated_research_event_id) = 1", name="ck_notification_source"),
+        CheckConstraint("num_nonnulls(appointment_event_id, room_event_id, equipment_event_id, feedback_event_id, eligibility_event_id, group_meeting_event_id, academic_history_id, delegated_research_event_id, supervision_audit_id, exam_event_id) = 1", name="ck_notification_source"),
         UniqueConstraint("recipient_id", "appointment_event_id"),
         UniqueConstraint("recipient_id", "room_event_id"),
         UniqueConstraint("recipient_id", "equipment_event_id"),
@@ -1021,6 +1153,8 @@ class Notification(Base):
         UniqueConstraint("recipient_id", "group_meeting_event_id", name="uq_notification_group_meeting_event"),
         UniqueConstraint("recipient_id", "academic_history_id"),
         UniqueConstraint("recipient_id", "delegated_research_event_id"),
+        UniqueConstraint("recipient_id", "supervision_audit_id", name="uq_notification_supervision_audit"),
+        UniqueConstraint("recipient_id", "exam_event_id", name="uq_notification_exam_event"),
         Index("ix_notification_recipient_read_id", "recipient_id", "read_at", "id"),
     )
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -1033,6 +1167,8 @@ class Notification(Base):
     group_meeting_event_id: Mapped[int | None] = mapped_column(ForeignKey("group_meeting_event.id"), index=True)
     academic_history_id: Mapped[int | None] = mapped_column(ForeignKey("request_history.id"), index=True)
     delegated_research_event_id: Mapped[int | None] = mapped_column(ForeignKey("delegated_research_event.id"), index=True)
+    supervision_audit_id: Mapped[int | None] = mapped_column(ForeignKey("supervision_audit.id"), index=True)
+    exam_event_id: Mapped[int | None] = mapped_column(ForeignKey("exam_event.id"), index=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -1363,3 +1499,56 @@ class ReservationPriorityOverride(Base):
     reason: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.clock_timestamp())
     transaction_id: Mapped[int] = mapped_column(BigInteger, server_default=func.txid_current())
+
+
+class ExamPlan(Base):
+    __tablename__ = "exam_plan"
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    faculty_id: Mapped[int] = mapped_column(ForeignKey("organization_unit.id"))
+    title: Mapped[str] = mapped_column(String(160))
+    settings: Mapped[dict] = mapped_column(JSONB)
+    published: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+
+
+class ExamSitting(Base):
+    __tablename__ = "exam_sitting"
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    plan_id: Mapped[int | None] = mapped_column(ForeignKey("exam_plan.id"), index=True)
+    faculty_id: Mapped[int] = mapped_column(ForeignKey("organization_unit.id"))
+    course_id: Mapped[int] = mapped_column(ForeignKey("course.id"))
+    owner_id: Mapped[int] = mapped_column(ForeignKey("university_user.id"), index=True)
+    exam_type: Mapped[str] = mapped_column(String(12))
+    duration: Mapped[int] = mapped_column(Integer)
+    requirements: Mapped[str] = mapped_column(String(2000))
+    section_ids: Mapped[list] = mapped_column(JSONB)
+    people: Mapped[list] = mapped_column(JSONB)
+    rooms: Mapped[list] = mapped_column(JSONB)
+    start_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    end_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(12))
+    shared: Mapped[bool] = mapped_column(Boolean)
+    locked: Mapped[bool] = mapped_column(Boolean)
+    submission_key: Mapped[str | None] = mapped_column(String(36), unique=True)
+    seat_layouts: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    publication_revision: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+
+
+class ExamEvent(Base):
+    __tablename__ = "exam_event"
+    __table_args__ = (UniqueConstraint("sitting_id", "revision", name="uq_exam_event_revision"),)
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    sitting_id: Mapped[int] = mapped_column(ForeignKey("exam_sitting.id"))
+    actor_id: Mapped[int] = mapped_column(ForeignKey("university_user.id"))
+    revision: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(12))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ExamSeat(Base):
+    __tablename__ = "exam_seat"
+    __table_args__ = (UniqueConstraint("sitting_id", "resource_id", "row_label", "seat_number"),)
+    sitting_id: Mapped[int] = mapped_column(ForeignKey("exam_sitting.id", ondelete="CASCADE"), primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("university_user.id"), primary_key=True)
+    resource_id: Mapped[int] = mapped_column(ForeignKey("resource.id"))
+    row_label: Mapped[str] = mapped_column(String(20))
+    seat_number: Mapped[str] = mapped_column(String(20))

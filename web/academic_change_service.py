@@ -12,10 +12,11 @@ from sqlalchemy.exc import IntegrityError
 from .academic_eligibility import administrator
 from .backend_executable import BackendExecutableError
 from .calendar_service import CalendarError, local_instant, university_zone
+from .classroom_seating import exam_capacity
 from .course_request_scope import assigned_course
 from .effective_publication import applicable, current, dated_conflict_message
 from .engine_gateway import EngineIntegrationError
-from .persistence.models import (AcademicPeriod, AcademicRequestSection, CalendarBlock, LegacyCalendarBinding,
+from .persistence.models import (AcademicPeriod, AcademicRequestSection, CalendarBlock, ClassroomSeating, LegacyCalendarBinding,
     Notification, RequestEligibility, RequestHistory, Resource, ResourceRequest)
 from .persistence.repository import (PersistenceError, assert_effective_protection, insert_request,
     snapshot_from_session, state_row, validate_publication)
@@ -91,9 +92,8 @@ def _validate_links(session, change):
     sections = session.scalars(text("""
         SELECT section_id FROM academic_request_section WHERE request_id=:key ORDER BY section_id
     """), {"key": change['request_id']}).all()
-    if sections:
-        assigned_course(session, change['owner_id'], sections)
-    return sections
+    course = assigned_course(session, change['owner_id'], sections) if sections else None
+    return sections, course
 
 
 def _candidate_snapshot(session, state, live, change, correlation):
@@ -156,13 +156,21 @@ class AcademicChangeService:
                 raise ChangeError('A proposal is already open for this publication.')
             key, proposed, bindings = None, None, None
             if kind == 'replace':
-                if (not changes and not dates) or set(changes or {}) - {'slots', 'spaceId', 'participantCount'}:
+                changes = dict(changes or {})
+                if set(changes) - {'slots', 'spaceId', 'participantCount'}:
+                    raise ChangeError('Provide a replacement schedule, resource or participant count.')
+                _, course = _validate_links(session, proof)
+                if request.type == 'Exam' and course:
+                    count = course['recordedParticipants']
+                    if not count:
+                        raise ChangeError('The linked sections have no recorded enrollments for an examination.')
+                    changes['participantCount'] = count
+                if not changes and not dates:
                     raise ChangeError('Provide a replacement schedule, resource or participant count.')
                 key = session.execute(text("SELECT nextval(pg_get_serial_sequence('resource_request','id'))")).scalar_one()
-                proposed = dict(item['request'], **(changes or {}), id=key)
+                proposed = dict(item['request'], **changes, id=key)
                 validate_request(proposed, {actor, *(p['userId'] for p in item['request'].get('participants', []))},
                                  set(session.scalars(select(Resource.id))))
-                _validate_links(session, proof)
                 bindings = item['bindings']
                 if dates:
                     first, last = dates
@@ -329,7 +337,7 @@ class AcademicChangeService:
             strategy=snapshot['strategy'], public=source['public'], instructor=source['instructor'],
             bindings=change['bindings'], fragments=[fragment for fragment in result['allocations']
                                                     if fragment['requestId'] == identity])
-        sections = _validate_links(session, change)
+        sections, _ = _validate_links(session, change)
         incumbent = session.get(ResourceRequest, change['request_id'])
         row = insert_request(session, dict(declaration, facultyDeclaration=incumbent.faculty_declaration))
         session.flush()
@@ -448,6 +456,9 @@ def _validate_delta(session, item, incumbents):
     count = 0
     for fragment in item['fragments']:
         resource = session.get(Resource, fragment['spaceId'])
+        capacity = resource.capacity
+        if item['request']['type'] == 'Exam':
+            capacity = exam_capacity(capacity, session.get(ClassroomSeating, resource.id))
         for left, right in applicable(item, fragment, start, end):
             count += 1
             if any(a < right and b > left for a, b in (*legacy, *blocks)):
@@ -465,7 +476,7 @@ def _validate_delta(session, item, incumbents):
                         and (a, b) == (left, right) and segment['slot'] == fragment['slot']):
                     raise ChangeError('The proposed room overlaps a retained academic reservation.')
                 seats += segment['assignedParticipants']
-            if seats > resource.capacity:
+            if seats > capacity:
                 raise ChangeError('Shared exam capacity would exceed the retained room limit.')
     if not count:
         raise ChangeError('The proposed slots have no occurrences in their dated bindings.')

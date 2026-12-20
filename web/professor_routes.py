@@ -13,21 +13,26 @@ from .professor_dashboard_service import ProfessorDashboardService
 from .professor_activity_service import ProfessorActivityService
 from .notification_routes import add_notification_urls
 from .calendar_service import CalendarError, university_zone
+from .course_service import CourseService
 from .professor_availability import read_availability
 from .research_assistant_service import ResearchTaskError
 from .research_delegation_routes import register_delegation_routes
 from .academic_change_service import AcademicChangeService, ChangeError
 from .persistence.validation import DataValidationError
+from .supervision_routes import register_supervision_routes
+from .examination_routes import register_professor_examinations
 
 
 def create_professor_blueprint(database_provider):
     blueprint = Blueprint('professor', __name__, url_prefix='/professor')
     register_delegation_routes(blueprint, database_provider, "professor")
+    register_supervision_routes(blueprint, database_provider, "supervisor")
+    register_professor_examinations(blueprint, database_provider)
 
     @blueprint.errorhandler(ResearchTaskError)
     def invalid_delegation(error):
         return render_template('workspace_error.html', message=str(error), status=error.status,
-            recovery=('professor.delegated_tasks', 'Research Tasks')), error.status
+            recovery=('professor.delegated_tasks', 'Delegated Tasks')), error.status
 
     @blueprint.app_template_filter('recorded_time')
     def recorded_time(value):
@@ -84,7 +89,6 @@ def create_professor_blueprint(database_provider):
         dashboard = ProfessorDashboardService(database_provider()).load(
             g.principal.user_id, week=request.args.get('week'), month=request.args.get('month'))
         add_notification_urls(dashboard['inbox'])
-        add_notification_urls(dashboard['researchUpdates'])
         return render_template('professor_home.html', home=dashboard)
 
     @blueprint.get('/activity')
@@ -123,7 +127,12 @@ def create_professor_blueprint(database_provider):
     def selected_sections(values):
         return [integer(value, 'section', 1) for value in values.getlist('sectionIds')]
 
-    def form_values(kind):
+    @blueprint.get('/courses/sections/<int:section_id>')
+    def section_roster(section_id):
+        course, section, term, students = CourseService(database_provider()).roster(g.principal.user_id, section_id)
+        return render_template('courses/roster.html', course=course, section=section, term=term, students=students)
+
+    def form_values(kind, enrollment_exam):
         if any(name in request.form for name in ('userId','requesterId','reviewerId','eligibilityStatus')):
             raise ProfessorRequestError('Identity and eligibility decisions are assigned by the server.')
         form=request.form
@@ -131,9 +140,11 @@ def create_professor_blueprint(database_provider):
             slots=parse_time_slots(form.get('timeData','') if kind=='Recurring' else
                 f"{form.get('day','')}-{form.get('startTime','')}-{form.get('endTime','')}")
             values=dict(type=kind,spaceId=integer(form.get('spaceId'),'resource',1),
-                participantCount=integer(form.get('participantCount'),'participant count',1),slots=slots,
+                slots=slots,
                 title=form.get('title',''),purpose=form.get('purpose',''),facultyDeclaration=form.get('facultyDeclaration',''),
                 requiredFeature=form.get('requiredFeature',''),requiredBuilding=form.get('requiredBuilding',''))
+            if not enrollment_exam:
+                values['participantCount'] = integer(form.get('participantCount'),'participant count',1)
             if kind=='Exam':
                 if form.get('canSplitAcrossRooms') not in ('true','false'):
                     raise ProfessorRequestError('Choose whether the examination may split across rooms.')
@@ -184,7 +195,7 @@ def create_professor_blueprint(database_provider):
                     changes['slots'] = parse_time_slots(request.form['timeData'])
                 if request.form.get('spaceId'):
                     changes['spaceId'] = integer(request.form['spaceId'], 'resource', 1)
-                if request.form.get('participantCount'):
+                if request.form.get('participantCount') and not (item['type'] == 'Exam' and item['linkedSections']):
                     changes['participantCount'] = integer(request.form['participantCount'], 'participant count', 1)
                 if request.form.get('first') or request.form.get('last'):
                     dates = (date.fromisoformat(request.form.get('first', '')),
@@ -250,6 +261,11 @@ def create_professor_blueprint(database_provider):
                     values['participantCount'] = course['recordedParticipants']
         if kind not in {'Exam','OneTime','Recurring','CommitteeMeeting'}:
             raise ProfessorRequestError('Choose a supported academic request type.')
+        if kind == 'Exam' and not item and not course:
+            if request.method == 'GET':
+                return redirect(url_for('courses.mine', _anchor='teaching-assignments'))
+            raise ProfessorRequestError('Select assigned course sections from My Courses to request an examination.')
+        enrollment_exam = kind == 'Exam' and course is not None
         directory = service().directory(g.principal.user_id)
         if course_action == 'lab':
             directory['resources'] = [row for row in directory['resources'] if row['type'] == 'Laboratory']
@@ -257,7 +273,7 @@ def create_professor_blueprint(database_provider):
         if request.method=='POST':
             try:
                 revision=integer(request.form.get('revision'),'revision',1) if item else None
-                submitted = form_values(kind)
+                submitted = form_values(kind, enrollment_exam)
                 if course_action == 'lab' and not any(row['id'] == submitted['spaceId'] for row in directory['resources']):
                     raise ProfessorRequestError('Choose a configured laboratory for this request.')
                 result=service().submit(g.principal.user_id,submitted,request.form.get('submissionKey'),request_id,revision)
@@ -265,7 +281,7 @@ def create_professor_blueprint(database_provider):
             except (ProfessorRequestError,EngineIntegrationError,SubmissionConflict) as failure:
                 error=str(failure)
         return render_template('professor_request_form.html',directory=directory,
-            kind=kind,item=item,values=values,error=error,course=course,
+            kind=kind,item=item,values=values,error=error,course=course,enrollment_exam=enrollment_exam,
             submission_key=values.get('submissionKey') or uuid.uuid4().hex),400 if error else 200
 
     return blueprint

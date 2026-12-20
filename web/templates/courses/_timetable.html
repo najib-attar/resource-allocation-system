@@ -35,13 +35,14 @@
 {% endfor %}
 {% endmacro %}
 
-{% macro section_cards(sections, link_courses=false) %}
+{% macro section_cards(sections, link_courses=false, technical=true) %}
 {% for section in sections %}
     <section class="panel" id="section-{{ section.id }}" aria-labelledby="section-heading-{{ section.id }}">
         <h2 id="section-heading-{{ section.id }}">{% if link_courses %}<a href="{{ url_for('courses.detail', course_id=section.course.id, _anchor='section-' ~ section.id) }}">{{ section.course.code }} &middot; {{ section.title }}</a> &middot; {% endif %}CRN {{ section.crn }}</h2>
         {% if not link_courses and section.title != section.course.title %}<p>{{ section.title }}</p>{% endif %}
         <p>{{ section.term }}{% if section.branch %} &middot; {{ section.branch }}{% endif %}{% if section.level %} &middot; {{ section.level }}{% endif %}</p>
         <p><strong>Instructors</strong> {{ section.teachers|join(', ') if section.teachers else 'Unspecified in the source' }}</p>
+        {% if section.can_view_roster %}<a class="service-button" href="{{ url_for('professor.section_roster', section_id=section.id) }}">View enrolled students</a>{% endif %}
         {% if section.instruction %}<p><strong>Delivery</strong> {{ section.instruction }}</p>{% endif %}
         {% if section.quota is not none %}<p><strong>Published section quota</strong> {{ section.quota }}</p>{% endif %}
         {% if section.meetings %}
@@ -50,13 +51,13 @@
                 <div class="service-person">
                     <p>{{ meeting.day }} &middot; {{ meeting.start }} &ndash; {{ meeting.end }}</p>
                     <p>{% if meeting.room_id %}<a href="{{ url_for('courses.room', room_id=meeting.room_id) }}">{{ meeting.location }}</a>{% else %}{{ meeting.location }}{% endif %}{% if meeting.external %} &middot; External classroom{% endif %}
-                    {% if meeting.capacity is not none and section.quota is not none and section.quota > meeting.capacity %}<span class="service-status service-status-warning">Quota exceeds {{ meeting.capacity }} configured seats</span>{% endif %}</p>
+                    {% if technical and meeting.capacity is not none and section.quota is not none and section.quota > meeting.capacity %}<span class="service-status service-status-warning">Quota exceeds {{ meeting.capacity }} configured seats</span>{% endif %}</p>
                 </div>
             {% endfor %}
         {% else %}
             <p>No teaching time was published for this section.</p>
         {% endif %}
-        {% if section.source %}<p><a href="{{ section.source }}">{{ 'Public OBS archive' if section.source_kind == 'archive' else 'Public OBS schedule' }}</a></p>{% endif %}
+        {% if technical and section.source %}<p><a href="{{ section.source }}">{{ 'Public OBS archive' if section.source_kind == 'archive' else 'Public OBS schedule' }}</a></p>{% endif %}
     </section>
 {% endfor %}
 {% endmacro %}

@@ -1,0 +1,52 @@
+{% from 'components/ui.html' import icon %}
+{% set can_manage = side == 'supervisor' and record.status == 'Active' %}
+{% macro change_fields(operation, role) %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="record_id" value="{{ record.id }}">
+  <input type="hidden" name="action" value="roster">
+  <input type="hidden" name="operation" value="{{ operation }}">
+  <input type="hidden" name="member_role" value="{{ role }}">
+{% endmacro %}
+<section class="panel">
+  {% for role, heading, label, members in [('supervisor', 'Advisors', 'advisor', supervisors), ('student', 'Supervised participants', 'participant', students)] %}
+  {% if not loop.first %}<hr>{% endif %}
+  <div class="supervision-section-heading">
+    <h2>{{ heading }}</h2>
+    {% if can_manage %}
+    <details>
+      <summary class="supervision-inline-action">{{ icon('plus', 15) }} Add {{ label }}</summary>
+      <form method="post" action="{{ url_for(proposals_endpoint) }}">
+        {{ change_fields('add', role) }}
+        <label>University user ID <input name="member_id" inputmode="numeric" pattern="[0-9]{1,10}" required></label>
+        <button class="button-primary" type="submit">Send invitation</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+  {% for member in members %}
+  <div class="supervision-member">
+    <span class="supervision-member-icon">{{ icon('users', 19) }}</span>
+    <div><strong>{{ member.name|person_name }}</strong>
+      <small>{% if role == 'student' %}Supervised participant{% elif primary_advisor and primary_advisor.user_id == member.user_id %}Primary advisor{% elif primary_advisor %}Co-advisor{% else %}Advisor{% endif %}</small>
+    </div>
+    {% if can_manage and members|length > 1 %}
+    <details>
+      <summary aria-label="Manage {{ member.name|person_name }}" class="supervision-inline-action">···</summary>
+      <form method="post" action="{{ url_for(proposals_endpoint) }}">
+        {{ change_fields('remove', role) }}
+        <input type="hidden" name="member_id" value="{{ member.user_id }}">
+        <button class="button-secondary" type="submit">{{ 'Remove ' ~ label if record.collaboration else 'Propose removal' }}</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+  {% else %}<p>No {{ heading|lower }} yet.</p>{% endfor %}
+  {% endfor %}
+  {% if can_manage and not record.collaboration %}
+  <form method="post" action="{{ url_for(proposals_endpoint) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="record_id" value="{{ record.id }}">
+    <button class="button-secondary" name="action" value="complete">Propose completion</button>
+  </form>
+  {% endif %}
+</section>

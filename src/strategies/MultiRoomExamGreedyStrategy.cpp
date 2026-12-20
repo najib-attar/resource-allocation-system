@@ -146,7 +146,7 @@ bool MultiRoomExamGreedyStrategy::processSplittableExamRequest(ExamRequest& requ
         }
 
         const int remainingParticipants = requestedParticipants - assignedTotal;
-        const int assignedParticipants = std::min(space->getCapacity(), remainingParticipants);
+        const int assignedParticipants = std::min(space->getExamCapacity(), remainingParticipants);
 
         if (assignedParticipants <= 0) {
             continue;

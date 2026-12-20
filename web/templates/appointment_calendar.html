@@ -7,6 +7,14 @@
 {% block service_actions %}<a class="service-button" href="{{ url_for('calendar.index') }}">University calendar</a>{% endblock %}
 {% block service_content %}
 {% if not availability_section %}{{ timetable(schedule, 'appointments.calendar', campus_shell) }}{% endif %}
+{% if schedule.task_deadlines %}
+<section class="panel"><h2>Academic task deadlines</h2>
+{% set workspace = 'professor' if g.principal.role == 'Instructor' else 'student' if g.principal.student else 'research_assistant' %}
+{% for task in schedule.task_deadlines %}
+<p>{{ task.due_date }} · <a href="{{ url_for(workspace ~ '.supervision_task', task_id=task.id) }}">{{ task.title }}</a></p>
+{% endfor %}
+</section>
+{% endif %}
 {% if block_error %}<p class="service-notice" role="alert">{{ block_error }}</p>{% endif %}
 <section class="panel"><h2>Block a specific interval</h2><p>Add an interval when you are unavailable. Personal blocks apply to your own calendar.</p>
 {% if professor_shell %}<p>Personal blocks are used for appointment availability. Conflicts with confirmed appointments or room bookings must be resolved first. Published academic allocations remain active, even if a personal block overlaps them.</p>

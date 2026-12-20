@@ -1,0 +1,11 @@
+  <form method="post" action="{{ url_for(proposals_endpoint) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Supervision type <select name="workspace_kind" required>
+      {% for kind in workspace_kinds %}<option>{{ kind }}</option>{% endfor %}
+    </select></label>
+    <label>Title <input name="title" maxlength="160" required></label>
+    <label>Student or researcher IDs <input name="student_ids" maxlength="1200" required></label>
+    <label>Advisor IDs <input name="supervisor_ids" maxlength="1200" value="{{ g.principal.user_id }}" required></label>
+    <p>Separate university user IDs with commas. Include yourself as an advisor.</p>
+    <button class="button-primary" name="action" value="register">Invite participants</button>
+  </form>

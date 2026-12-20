@@ -1,0 +1,119 @@
+/* Shared typography and surfaces for every authenticated workspace. */
+.app-body {
+    --app-font: system-ui, "Segoe UI", sans-serif;
+    --app-surface: #fff;
+    --app-surface-muted: #f1f5f7;
+    --app-surface-border: #d4dfe5;
+    --app-card-radius: 14px;
+    --app-container-radius: 16px;
+    --app-section-gap: clamp(12px, 1.4vw, 18px);
+    font-family: var(--app-font);
+}
+
+.app-content :where(.panel, .ui-card, .panel-card, .request-detail-card, .form-card, .table-card,
+    .info-panel, .strategy-card, .request-card, .booking-section, .workspace-card, .dashboard-hero,
+    .workspace-action, .workspace-metric) {
+    min-width: 0;
+    border: 1px solid var(--app-surface-border);
+    border-radius: var(--app-card-radius);
+    background: var(--app-surface);
+    box-shadow: none;
+}
+
+.app-content :is(.workspace-surface, .dashboard-hero) {
+    background: var(--app-surface-muted);
+    border: 1px solid var(--app-surface-border);
+    border-radius: var(--app-container-radius);
+}
+
+.app-content .workspace-surface { padding: clamp(16px, 2.2vw, 26px); }
+.app-content .workspace-card { overflow-wrap: anywhere; }
+.app-content :is(input, button, select, textarea) { font-family: inherit; }
+.app-content .service-tabs { display: flex; flex-wrap: wrap; gap: 8px 24px; border-bottom: 1px solid var(--app-surface-border); padding-bottom: 16px; margin-bottom: 24px; }
+.app-content .service-tabs a { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: var(--muted); font-size: 16px; padding: 5px 0 9px; border-bottom: 3px solid transparent; text-decoration: none; }
+.app-content .service-tabs a[aria-current=page] { color: var(--accent); border-color: var(--accent); font-weight: 650; }
+.service-tabs .workspace-tab-count { padding: 0 8px; border-radius: 999px; background: #dfe8ed; font-size: 12px; }
+.app-content .workspace-quick-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 10px; margin: 0 0 14px; }
+.app-content .workspace-quick-filters select { border-radius: 999px; border-color: var(--app-surface-border); background-color: var(--app-surface-muted); margin: 0; padding-inline: 14px; }
+
+/* Service pages share the dashboard surface while retaining their own layouts. */
+.workspace-service-page { min-width: 0; font-size: 14px; }
+.workspace-service-page > .service-heading { flex-wrap: wrap; margin: 0 0 var(--app-section-gap); }
+.workspace-service-page > .service-heading h1 { font-size: clamp(25px, 2.6vw, 32px); letter-spacing: -.7px; }
+.workspace-service-page > .service-heading .service-intro { font-size: 14px; }
+.workspace-service-page .service-heading-actions { flex-shrink: 1; }
+.workspace-service-page :is(.panel, .ui-card, .booking-section) {
+    padding: clamp(12px, 1.65vw, 20px);
+    margin-block-end: var(--app-section-gap);
+}
+.workspace-service-page > :last-child { margin-block-end: 0; }
+.workspace-service-page :is(section, form, fieldset, article) { min-width: 0; }
+.workspace-service-page :is(.panel,.ui-card,.booking-section) > :first-child { margin-block-start: 0; }
+.workspace-service-page :is(.panel,.ui-card,.booking-section) > :last-child { margin-block-end: 0; }
+.workspace-service-page :is(.panel,.ui-card) h2 { font-size: 18px; margin-block: 0 10px; }
+.workspace-service-page :is(.panel,.ui-card) h3 { font-size: 15px; margin-block: 12px 5px; }
+.workspace-service-page :is(.service-row,.service-person) h3 { margin-block: 0 4px; }
+.workspace-service-page :is(.service-row,.service-person) { padding-block: 10px; }
+.workspace-service-page :is(.service-row,.service-person) > * { min-width: 0; }
+.workspace-service-page :is(.service-row,.service-person):last-child { border-bottom: 0; }
+.workspace-service-page :is(.workspace-filter-grid,.calendar-filter-row,.booking-fields-row,.appointment-grid) { gap: 8px 14px; }
+.workspace-service-page .workspace-filter-grid > label { margin-block: 0; }
+.campus-service .workspace-service-page .panel form.workspace-filter-grid { display: grid; }
+.workspace-service-page .workspace-filter-grid > .service-actions { align-self: end; }
+.workspace-service-page .workspace-filter-grid .workspace-filter-details { grid-column: 1 / -1; }
+.workspace-service-page :where(label,.ui-field-label) { overflow-wrap: anywhere; }
+.workspace-service-page :is(input, textarea, select)[aria-invalid=true] { border-color: var(--ui-danger); }
+.workspace-service-page :is(input[type=file], input[type=date], input[type=datetime-local], select) { min-inline-size: 0; max-inline-size: 100%; }
+.workspace-service-page details > summary { overflow-wrap: anywhere; }
+.workspace-service-page details:not([open]) { margin-block-end: 0; }
+.workspace-service-page :is(.service-empty,.calendar-empty) { padding: 6px 0; margin: 0; color: var(--muted); }
+.workspace-service-page .service-empty > p { margin: 4px 0 0; }
+.workspace-service-page .empty-state { border: 1px solid var(--app-surface-border); border-radius: var(--app-card-radius); padding: 12px 16px; background: var(--app-surface); }
+.workspace-service-page .calendar-empty { padding: 10px 14px; border: 1px solid var(--app-surface-border); border-radius: var(--app-card-radius); background: var(--app-surface); }
+.workspace-service-page :is(.table-wrap,.calendar-table-scroll) {
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--app-surface-border);
+    border-radius: var(--app-card-radius);
+    background: var(--app-surface);
+}
+.workspace-service-page .table-wrap table { margin: 0; box-shadow: none; }
+.workspace-service-page .table-wrap :is(th,td) { padding: 9px 12px; text-align: start; overflow-wrap: anywhere; }
+.workspace-service-page .table-wrap th { background: var(--app-surface-muted); }
+.workspace-service-page .table-wrap tr:last-child td { border-bottom: 0; }
+.workspace-service-page .table-wrap form { margin: 0; }
+.workspace-service-page .service-status { gap: 5px; line-height: 1.45; }
+.workspace-service-page .service-status::before { content: ""; width: 6px; height: 6px; flex: none; border-radius: 50%; background: currentColor; }
+.workspace-service-page .ui-alert { border-radius: 8px; padding: 10px 14px; font-size: 14px; }
+.workspace-service-page .service-notice { padding: 10px 14px; }
+.workspace-service-page :is(.policy-section,.workspace-filter-details,.workspace-disclosure) summary { min-height: 32px; }
+.workspace-service-page :is(dialog,[role=dialog]) { padding: clamp(14px, 2.5vw, 24px); max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); overflow: auto; border: 1px solid var(--app-surface-border); border-radius: var(--app-card-radius); background: var(--app-surface); color: var(--ink); }
+.workspace-service-page dialog::backdrop { background: #182d4066; }
+.workspace-service-page .booking-form { gap: 10px; }
+.workspace-service-page .booking-form > .booking-section { margin-block-end: 0; }
+.workspace-service-page .booking-form.panel > .booking-section {
+    padding-inline: 0;
+    border-width: 0 0 1px;
+    border-radius: 0;
+    background: transparent;
+}
+.workspace-service-page .portal-prototype { gap: var(--app-section-gap); }
+.workspace-service-page .calendar-month { border-color: var(--app-surface-border); border-radius: var(--app-card-radius); }
+
+@media (max-width: 600px) {
+    .app-content .workspace-service-page { padding: 12px; }
+    .workspace-service-page > .service-heading { gap: 10px; }
+    .workspace-service-page :is(.service-tabs,.service-actions) { gap: 6px 12px; }
+    .workspace-service-page .service-tabs { padding-bottom: 8px; margin-bottom: 14px; }
+    .workspace-service-page .service-tabs a { font-size: 14px; }
+    .workspace-service-page .table-wrap :is(th,td) { padding: 8px; }
+    .workspace-service-page :is(input:not([type=checkbox],[type=radio],[type=hidden]),select,textarea) { font-size: 16px; }
+}
+.classroom-seating { min-width: max-content; padding: 8px 12px; }
+.seating-row, .seating-block { display: flex; align-items: center; gap: 6px; }
+.seating-row { margin-block: 6px; }
+.seating-row-label { min-width: 5rem; }
+.seating-block { list-style: none; padding: 0; margin: 0; }
+.seating-seat { min-width: 2rem; text-align: center; border: 1px solid var(--app-surface-border); border-radius: 5px; padding: 3px 6px; }
+.seating-seat-unavailable { background: var(--app-surface-muted); }
+.seating-aisle { padding-inline: 8px; color: var(--muted); }

@@ -1,4 +1,5 @@
 {% extends 'service_base.html' %}
+{% from 'components/_pagination.html' import pages %}
 {% from 'components/_student_activity_cards.html' import activity_cards %}
 {% set activity_endpoint = activity_endpoint|default('student.activity') %}
 {% block title %}My Activity{% endblock %}
@@ -7,22 +8,17 @@
 {% block service_actions %}<a class="service-button" href="{{ url_for('calendar.index') }}">Calendar</a>{% endblock %}
 {% block service_content %}
 <section class="panel" aria-label="Activity filters">
-  <form method="get" action="{{ url_for(activity_endpoint) }}" class="appointment-grid">
+  <form method="get" action="{{ url_for(activity_endpoint) }}" class="workspace-filter-grid workspace-operations-filter" data-workspace-filter>
     <label>Activity type<select name="kind"><option value="">All activities</option>{% for key, label in view.types.items() %}<option value="{{ key }}"{% if key == view.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     <label>Status<select name="status"><option value="">All statuses</option>{% for key, label in view.groups.items() %}<option value="{{ key }}"{% if key == view.group %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     <div class="service-actions"><button class="button-primary">Apply filters</button>{% if view.kind or view.group %}<a class="button-secondary" href="{{ url_for(activity_endpoint) }}">Clear filters</a>{% endif %}</div>
   </form>
+  <p class="service-empty" role="status" data-filter-status hidden></p>
 </section>
-<section class="panel">
-  <h2>Activity history</h2>
+<section class="panel" aria-labelledby="activity-history" data-filter-results>
+  <h2 id="activity-history">Activity history</h2>
   <p>For recurring activity, open the series to see every occurrence.</p>
   {{ activity_cards(view['items'], 'No activities match these filters.' if view.kind or view.group else 'You have no activities yet.') }}
-  {% if view.page > 1 or view.hasNext %}
-  <nav class="service-actions" aria-label="Activity pages">
-    {% if view.page > 1 %}<a class="button-secondary" href="{{ url_for(activity_endpoint, kind=view.kind, status=view.group, page=view.page-1) }}">Previous page</a>{% endif %}
-    <span>Page {{ view.page }}</span>
-    {% if view.hasNext %}<a class="button-secondary" href="{{ url_for(activity_endpoint, kind=view.kind, status=view.group, page=view.page+1) }}">Next page</a>{% endif %}
-  </nav>
-  {% endif %}
+  {{ pages(view.page, view.hasNext, activity_endpoint, {'kind':view.kind, 'status':view.group}, 'Activity pages') }}
 </section>
 {% endblock %}

@@ -65,7 +65,8 @@ class AdminDashboardService:
             public_dated = select(active_items.c.request_id).where(active_items.c.reserved,
                 active_items.c.item["public"].as_boolean().is_(True),
                 func.jsonb_array_length(active_items.c.item["bindings"]) > 0)
-            return dict(name=session.get(User, actor).name, queue=queue, queues=queues,
+            return dict(name=session.get(User, actor).name, now=now.astimezone(university_zone()),
+                queue=queue, queues=queues,
                 followUp=follow_up, configurationGaps=configuration_gaps(session),
                 unresolved=session.scalar(select(func.count()).select_from(unresolved_records())),
                 publicDated=self._count(session, public_dated), effectiveVersion=effective['id'] if effective else None,

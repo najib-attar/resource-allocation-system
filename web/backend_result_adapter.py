@@ -129,6 +129,9 @@ class BackendResultAdapter:
 
         results_by_request = index_by_field(results_table["rows"], "requestId")
         allocations_by_request = group_by_field(allocations_table["rows"], "requestId")
+        exam_capacities = {str(row["allocationId"]): row["spaceExamCapacity"]
+                           for row in (self.engine_result or {}).get("allocations", [])
+                           if "spaceExamCapacity" in row}
         spaces_by_id = index_by_field(spaces_table["rows"], "spaceId")
         users_by_id = index_by_field(users_table["rows"], "userId")
         participants_by_request = group_by_field(participants_table["rows"], "requestId")
@@ -155,7 +158,8 @@ class BackendResultAdapter:
             assigned_rooms = []
             if status.lower() != "rejected":
                 assigned_rooms = [
-                    build_assigned_room(allocation, spaces_by_id)
+                    build_assigned_room(allocation, spaces_by_id,
+                                        exam_capacities.get(allocation["allocationId"]) if request_type == "Exam" else None)
                     for allocation in allocations_by_request.get(request_id, [])
                 ]
 
@@ -518,10 +522,11 @@ def get_room_capacity(space):
     return safe_int(space.get("capacity"))
 
 
-def build_assigned_room(allocation, spaces_by_id):
+def build_assigned_room(allocation, spaces_by_id, exam_capacity=None):
     space_id = (allocation.get("spaceId") or "").strip()
     space = spaces_by_id.get(space_id, {})
-    capacity = get_room_capacity(space)
+    normal = get_room_capacity(space)
+    capacity = exam_capacity if exam_capacity is not None else normal
 
     return {
         "space_id": space_id,
@@ -530,6 +535,8 @@ def build_assigned_room(allocation, spaces_by_id):
         "building": display_value(allocation.get("building") or space.get("building")),
         "capacity": capacity,
         "capacity_display": capacity if capacity is not None else "N/A",
+        "normal_capacity": normal,
+        "exam_capacity": exam_capacity,
         "assigned": safe_int(allocation.get("assignedParticipants")) or 0,
         "time": format_slot_display(
             allocation.get("day"),

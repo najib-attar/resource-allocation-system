@@ -6,8 +6,8 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
-from .account_service import is_research_assistant
-from .persistence.models import LoginAccount, ResearchTask, Role, User
+from .role_access import research_assistant_role
+from .persistence.models import LoginAccount, ResearchTask, User
 
 
 class ResearchTaskError(ValueError):
@@ -65,15 +65,16 @@ class ResearchAssistantService:
     def _require(session, actor, *, lock=False):
         if type(actor) is not int or not 1 <= actor <= 2147483647:
             raise PermissionError("Research Assistant access required.")
-        query = select(User, Role.name).join(Role, Role.id == User.primary_role_id).join(
+        query = select(User).join(
             LoginAccount, LoginAccount.user_id == User.id).where(
-            User.id == actor, LoginAccount.enabled.is_(True), func.lower(User.status) == "active")
+            User.id == actor, LoginAccount.enabled.is_(True), func.lower(User.status) == "active",
+            research_assistant_role())
         if lock:
             query = query.with_for_update(read=True, of=(User, LoginAccount))
-        row = session.execute(query).one_or_none()
-        if row is None or not is_research_assistant(row[1], row[0].assistant_type):
+        user = session.scalar(query)
+        if user is None:
             raise PermissionError("Research Assistant access required.")
-        return row[0]
+        return user
 
     @staticmethod
     def _ordered(actor):

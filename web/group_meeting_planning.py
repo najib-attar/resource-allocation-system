@@ -10,7 +10,7 @@ from .calendar_service import calendar_snapshot, epoch, local_instant, universit
 from .cdmcs_rehearsal import FlexibleMeeting, TIER_POLICY, _compile, _direct_rows, _relocation_rows, _run
 from .cdmcs_runtime import MAX_SEARCH_DATES, SEARCH_CONTEXT_DAYS, bounded_search
 from .group_meeting_rooms import meeting_room_candidates, require_meeting_room
-from .group_meeting_service import MeetingError, hard_windows, relocation_target
+from .group_meeting_service import STUDENT_MEETING_KEY, MeetingError, hard_windows, professor_office_windows, relocation_target
 from .persistence.models import GroupMeeting, GroupMeetingParticipant
 
 
@@ -168,7 +168,7 @@ def appointment_options(session, fixture, actor, roster, selection, *, exhaustiv
 
 
 def plan(session, fixture, actor, roster, selection, room_id, features, *, replace_meeting=None, find_room=False,
-         consider_moves=True, exhaustive=False):
+         consider_moves=True, exhaustive=False, student_office_hours=False):
     required, optional, duration, first, last, _ = selection
     future = datetime.now(timezone.utc).replace(second=0, microsecond=0) + timedelta(minutes=1)
     minutes = max(0, int((future - first).total_seconds() // 60))
@@ -191,6 +191,13 @@ def plan(session, fixture, actor, roster, selection, room_id, features, *, repla
         selection = (*selection[:3], room.start, room.end, selection[-1])
     fixed = _search_context(fixture, selection[3], selection[4])
     windows, _ = hard_windows(session, required, fixed.start, fixed.end)
+    if student_office_hours or (replace_meeting is not None
+            and (replace_meeting.submission_key or "").startswith(STUDENT_MEETING_KEY)):
+        professors = [uid for uid in required if roster[uid]["role"] == "Instructor"]
+        office = professor_office_windows(session, professors, fixed.start, fixed.end)
+        for uid, intervals in office.items():
+            windows[uid] = [(max(a, left), min(b, right)) for a, b in windows[uid] for left, right in intervals
+                            if a < right and left < b]
     if any(not windows[uid] for uid in required):
         return [], [], room
     # A newly requested room must coexist with the original commitment

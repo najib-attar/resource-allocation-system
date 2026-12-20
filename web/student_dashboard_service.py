@@ -4,11 +4,12 @@ from datetime import datetime, timezone
 
 from sqlalchemy import and_, case, func, or_, select
 
+from .role_access import has_role
 from .calendar_service import aware, university_zone
 from .personal_schedule_service import read_schedule, select_calendar
 from .recurring_records import dated_occurrences
 from .reservation_policy import occurrence_summary
-from .persistence.models import Appointment, AppointmentInvitation, AppointmentProfessor, Role, User, StudentRoomRequest, Resource
+from .persistence.models import Appointment, AppointmentInvitation, AppointmentProfessor, User, StudentRoomRequest, Resource
 from .student_activity_service import StudentActivityService, student_identity
 from .university_calendar import CATEGORIES, UniversityCalendarService, selection as calendar_selection
 
@@ -59,7 +60,7 @@ class StudentDashboardService:
         with self.database.transaction(read_only=True) as session:
             student = session.get(User, actor)
             if (student is None or student.status.casefold() != "active" or
-                    session.get(Role, student.primary_role_id).name != "Student"):
+                    not has_role(session, actor, "Student")):
                 raise PermissionError("Student access required.")
             base = select(Appointment).outerjoin(AppointmentInvitation, and_(
                 AppointmentInvitation.appointment_id == Appointment.id, AppointmentInvitation.user_id == actor))

@@ -1,16 +1,19 @@
 """Student/faculty lifecycle and policy transactions; C++ owns room decisions."""
 
-from datetime import datetime, timedelta, timezone, time
+from datetime import date, datetime, timedelta, timezone, time
 from re import fullmatch
 from zoneinfo import ZoneInfo
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
+from .role_access import has_role, student_role
 from .calendar_service import CalendarError, aware, epoch, local_instant, university_zone
+from .classroom_seating import exam_capacity, parse_rows, peak_occupancy
+from .effective_publication import active_items, applicable, fragments_in, items as effective_items
 from .group_meeting_rooms import allowed_group_rooms, current_replacement_room, group_room_members, meeting_room_features
 from .persistence.models import (FacultyRoomApprover, GroupMeeting, GroupMeetingReschedule, LoginAccount, OrganizationUnit, Resource, Role, User,
     ROOM_CATEGORIES, RoomAccess, RoomClosure, RoomEvent, RoomInvitation, RoomOrganizerCommitment,
-    RoomPolicy, RoomReservation, StudentRoomRequest, WaitingResourceHold)
+    ClassroomSeating, RoomPolicy, RoomReservation, StudentRoomRequest, WaitingResourceHold)
 from .persistence.repository import state_row
 from .room_calendar import assert_room_publication, room_snapshot, room_usage_intervals, valid_approvers
 from .room_booking_policy import independent_categories, physical_meeting_policy
@@ -54,7 +57,7 @@ class RoomRequestService:
 
     def _user(self, session, actor, role=None):
         user = session.get(User, actor) if type(actor) is int and actor > 0 else None
-        if user is None or user.status.casefold() != 'active' or (role and session.get(Role, user.primary_role_id).name != role):
+        if user is None or user.status.casefold() != 'active' or (role and not has_role(session, actor, role)):
             raise PermissionError('An active university identity with the required role is necessary.')
         return user
 
@@ -331,9 +334,10 @@ class RoomRequestService:
         return record
 
     def _member_ids(self, session, request_id):
-        rows = session.execute(select(RoomInvitation.user_id, Role.name).join(User,User.id == RoomInvitation.user_id)
-            .join(Role,Role.id == User.primary_role_id).where(RoomInvitation.request_id == request_id).order_by(RoomInvitation.user_id)).all()
-        return ([key for key,role in rows if role != 'Student'], [key for key,role in rows if role == 'Student'])
+        rows = session.execute(select(RoomInvitation.user_id, Role.name).join(User, User.id == RoomInvitation.user_id)
+            .join(Role, Role.id == User.primary_role_id).where(RoomInvitation.request_id == request_id)
+            .order_by(RoomInvitation.user_id)).all()
+        return ([key for key, role in rows if role == 'Instructor'], [key for key, role in rows if role != 'Instructor'])
 
     def detail(self, request_id, actor):
         with self.database.transaction(read_only=True) as session:
@@ -654,7 +658,7 @@ class RoomRequestService:
             faculties = [{'id':u.id,'name':u.name} for u in session.scalars(select(OrganizationUnit).where(OrganizationUnit.unit_type == 'Faculty').order_by(OrganizationUnit.name))]
             professors = [{'id':u.id,'name':u.name} for u in session.scalars(select(User).join(Role,Role.id == User.primary_role_id).where(Role.name == 'Instructor',User.status == 'active').order_by(User.name,User.id))]
             result = {'faculties':faculties,'professors':professors,'buildings':sorted(set(session.scalars(select(Resource.building)))),**policy_directory(session)}
-            result['students'] = [{'id':u.id,'name':u.name} for u in session.scalars(select(User).join(Role,Role.id == User.primary_role_id).where(Role.name == 'Student',User.status == 'active',User.id != actor).order_by(User.name,User.id))]
+            result['students'] = [{'id':u.id,'name':u.name} for u in session.scalars(select(User).where(student_role(), func.lower(User.status) == 'active', User.id != actor).order_by(User.name,User.id))]
             if configuration:
                 result['canConfigure'] = administrator
                 result['rooms'] = [{'id':r.id,'name':r.name,'type':r.type,'capacity':r.capacity} for r in session.scalars(select(Resource).order_by(Resource.source_order))]
@@ -727,6 +731,80 @@ class RoomRequestService:
             state.calendar_revision += 1
             refresh_after_commit(session, self.database, self.gateway, 'room', faculty, self.strategy)
 
+    def seating(self, actor, room_id):
+        with self.database.transaction(read_only=True) as session:
+            self._admin(session, actor)
+            room = self._classroom(session, room_id)
+            layout = session.get(ClassroomSeating, room_id)
+            return room, layout, exam_capacity(room.capacity, layout)
+
+    def _classroom(self, session, room_id):
+        room = session.get(Resource, room_id)
+        if room is None or room.type != "Classroom":
+            raise RoomRequestError("Select an existing classroom.")
+        return room
+
+    def configure_seating(self, actor, room_id, plan, empty_seats):
+        with self.database.transaction() as session:
+            state = state_row(session, True)
+            self._admin(session, actor)
+            room = self._classroom(session, room_id)
+            if type(empty_seats) is not int or not 0 <= empty_seats <= 20:
+                raise RoomRequestError("Choose 0–20 empty seats between students.")
+            try:
+                rows = parse_rows(plan)
+            except ValueError as error:
+                raise RoomRequestError(str(error)) from error
+            previous = session.get(ClassroomSeating, room_id)
+            if previous and previous.rows == rows and previous.empty_seats == empty_seats:
+                return
+            from .persistence.models import ExamSitting
+            if session.scalar(select(ExamSitting.id).where(ExamSitting.status == "Approved",
+                    ExamSitting.end_at > datetime.now(timezone.utc),
+                    ExamSitting.seat_layouts.has_key(str(room_id))).limit(1)):
+                raise RoomRequestError("This layout is in use by a published examination seating plan.")
+            layout = ClassroomSeating(resource_id=room_id, rows=rows, empty_seats=empty_seats)
+            capacity = exam_capacity(room.capacity, layout)
+            if previous is None or capacity < exam_capacity(room.capacity, previous):
+                self._protect_exam_seating(session, room_id, capacity)
+            if previous is None:
+                session.add(layout)
+            else:
+                previous.rows, previous.empty_seats = rows, empty_seats
+            state.input_revision += 1
+
+    def _protect_exam_seating(self, session, room_id, capacity, *, include_dated=True):
+        now = datetime.now(timezone.utc)
+        weekly, dated = [], []
+        from .persistence.models import ExamSitting
+        if include_dated:
+            dated.extend((start, end, room["seats"])
+                for start, end, rooms in session.execute(select(ExamSitting.start_at, ExamSitting.end_at,
+                    ExamSitting.rooms).where(ExamSitting.status == "Approved",
+                    ExamSitting.end_at > now, ExamSitting.rooms.contains([{"id": room_id}])))
+                for room in rooms if room["id"] == room_id)
+        undated = False
+        for item in effective_items(session, fragments_in([room_id]),
+                                    active_items.c.item["request"]["type"].astext == "Exam"):
+            bindings = item["bindings"]
+            for fragment in item["fragments"]:
+                if fragment["spaceId"] != room_id:
+                    continue
+                seats, slot = fragment["assignedParticipants"], fragment["slot"]
+                if bindings:
+                    last = max(date.fromisoformat(binding["endDate"]) for binding in bindings)
+                    end = datetime.combine(last + timedelta(days=2), time(), timezone.utc)
+                    occurrences = set(applicable(item, fragment, now, end)) if end > now else set()
+                    if not occurrences:
+                        continue
+                    dated.extend((start, finish, seats) for start, finish in occurrences)
+                else:
+                    undated = True
+                offset = 1440 * slot["day"]
+                weekly.append((offset + slot["startMinutes"], offset + slot["endMinutes"], seats))
+        if peak_occupancy(dated) > capacity or (undated and peak_occupancy(weekly) > capacity):
+            raise RoomRequestError("The new spacing would exceed the seats available for an existing exam allocation.")
+
     def close_room(self, actor, room_id, start, end, reason=''):
         start,end = aware(start),aware(end)
         epoch(start); epoch(end)
@@ -737,6 +815,10 @@ class RoomRequestService:
             self._room_manager(session,actor,room_id)
             if session.get(Resource,room_id) is None:
                 raise RoomRequestError('Select an existing room.')
+            from .examination_service import approved_exams
+            from .persistence.models import ExamSitting
+            if session.scalar(approved_exams(start, end).where(ExamSitting.rooms.contains([{"id": room_id}])).limit(1)):
+                raise RoomRequestError('Resolve the confirmed examination before closing this classroom.')
             if session.scalar(select(RoomReservation.request_id).where(RoomReservation.resource_id == room_id,RoomReservation.start_at < end,RoomReservation.end_at > start).limit(1)) is not None:
                 raise RoomRequestError('Cancel conflicting confirmed student bookings before closing a room.')
             if session.scalar(select(WaitingResourceHold.id).where(WaitingResourceHold.room_id == room_id,
@@ -875,6 +957,8 @@ def room_availability(session, actor, room_id, start, end):
     intervals = [{'start': datetime.fromtimestamp(value['start'], zone),
                   'end': datetime.fromtimestamp(value['end'], zone)} for value in values]
     intervals.sort(key=lambda interval: (interval['start'], interval['end']))
+    layout = session.get(ClassroomSeating, room_id) if room.type == 'Classroom' else None
     return {'id': room.id, 'name': room.name, 'building': room.building, 'capacity': room.capacity,
+            'exam_capacity': exam_capacity(room.capacity, layout) if room.type == 'Classroom' else None,
             'zone': zone.key, 'unresolved': room.id in unresolved,
             'enabled': bool(policy and policy.enabled and room.available), 'busy': intervals}

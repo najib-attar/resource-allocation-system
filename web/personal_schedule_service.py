@@ -7,6 +7,7 @@ import re
 from sqlalchemy import and_, or_, select
 
 from .calendar_service import CalendarError, aware, legacy_intervals, local_instant, university_zone
+from .supervision_tasks import deadlines
 from .persistence.models import (Appointment, AppointmentInvitation, AppointmentProfessor, CalendarBlock,
     GroupMeeting, GroupMeetingCommitment, GroupMeetingParticipant, Resource, RoomInvitation,
     RoomReservation, StudentRoomRequest, User)
@@ -128,7 +129,9 @@ def read_schedule(session, actor, selection):
         rows.append({"label": f"{hour:02d}:00", "cells": cells})
     weekend_start = local_instant(datetime.combine(selection["weekStart"] + timedelta(days=5), time()), zone, check_range=False)
     weekend = [row for row in events if row["start"] < end and row["end"] > weekend_start]
+    reminders = deadlines(session, actor, start.astimezone(zone).date(), end.astimezone(zone).date() - timedelta(days=1))
     return {**selection, "days": days, "rows": rows, "weekend": weekend, "unresolved": bool(unresolved),
+            "task_deadlines": reminders,
             "blocks": [{"id": row.id, "start": row.start_at, "end": row.end_at, "reason": row.reason} for row in blocks]}
 
 

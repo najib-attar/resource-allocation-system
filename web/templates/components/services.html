@@ -8,3 +8,11 @@
 {%- endmacro %}
 
 {% macro academic_type(kind) -%}{{ {'Exam':'Examination','OneTime':'Teaching activity','Recurring':'Recurring teaching','CommitteeMeeting':'Committee meeting'}.get(kind,kind) }}{%- endmacro %}
+
+{% macro table_region(label) -%}
+<div class="table-wrap" tabindex="0" role="region" aria-label="{{ label }}">{{ caller() }}</div>
+{%- endmacro %}
+
+{% macro empty_state(title, description='') -%}
+<div class="service-empty"><h3>{{ title }}</h3>{% if description %}<p>{{ description }}</p>{% endif %}</div>
+{%- endmacro %}

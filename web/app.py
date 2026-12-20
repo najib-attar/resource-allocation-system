@@ -48,7 +48,6 @@ if any(not 0 < app.config[key] < float("inf") for key in ("DATABASE_LOCK_TIMEOUT
 SUPPORTED_STRATEGIES = [
     {"value": "greedy", "label": "Greedy"},
     {"value": "priority", "label": "Priority"},
-    {"value": "multi_room_exam_greedy", "label": "Multi-Room Exam Greedy"},
     {"value": "multi_room_exam_best_fit", "label": "Multi-Room Exam Best-Fit"},
     {"value": "shared_room_exam_best_fit", "label": "Shared-Room Exam Best-Fit"},
 ]
@@ -211,7 +210,7 @@ def workspace_error_response(message, status, headers=None):
     if principal is None or not (principal.role in {"Student", "Instructor", "Staff"}
                                  or principal.research_assistant or principal.administrator):
         return None
-    home = (home_endpoint(principal), "Home")
+    home = (home_endpoint(principal, getattr(g, "portal_role", None)), "Home")
     recovery = {
         "appointments": ("appointments.index", "appointments"),
         "rooms": ("rooms.index", "room requests"),
@@ -219,7 +218,7 @@ def workspace_error_response(message, status, headers=None):
         "waiting": ("waiting.index", "waiting lists"),
         "feedback": ("feedback.index", "feedback"),
         "calendar": ("calendar.index", "calendar"),
-        "courses": ("courses.catalog", "course catalogue"),
+        "courses": ("calendar.index", "University Calendar"),
         "notifications": ("notifications.index", "Inbox"),
         "professor": (("professor.pages", "academic requests") if principal.role == "Instructor" else home),
         "eligibility": (("eligibility.index", "academic eligibility") if principal.administrator else home),

@@ -10,7 +10,8 @@
 <div class="portal-prototype booking-prototype">
     {% if not directory.faculties %}<div class="ui-alert ui-alert--warning" role="alert">{{ icon('info') }}No faculty hierarchy is configured. Ask an administrator to configure faculty/department membership before scheduling.</div>{% endif %}
     <div class="booking-layout appointment-workspace">
-        <form method="post" id="appointment-form" class="booking-form" data-guide-form aria-describedby="booking-rules"{% if unified_meetings_enabled %} data-unified-meetings{% endif %}>
+        <form method="post" id="appointment-form" data-draft="appointment" data-draft-fields="facultyId professorIds appointmentDate duration" class="booking-form" data-guide-form aria-describedby="booking-rules"{% if unified_meetings_enabled %} data-unified-meetings{% endif %}>
+            {% if supervision_id %}<input type="hidden" name="supervision" value="{{ supervision_id }}">{% endif %}
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="ui-alert ui-alert--danger" id="appointment-validation" role="alert" hidden><strong>Please check your request.</strong><ul></ul></div>
             {% include 'components/_workflow_progress.html' %}
@@ -18,13 +19,13 @@
                 <legend>Choose your participants</legend>
                 <p class="ui-note">All selected professors must approve. Additional student invitations are optional.{% if unified_meetings_enabled %} The limit is eight people including you.{% endif %}</p>
                 <label class="ui-field" for="faculty">Faculty <span class="ui-required">Required</span>
-                    <select name="facultyId" id="faculty" required><option value="">Select faculty</option>{% for item in directory.faculties %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}</select>
+                    <select name="facultyId" id="faculty" required><option value="">Select faculty</option>{% for item in directory.faculties %}<option value="{{ item.id }}"{% if item.id == supervision_faculty %} selected{% endif %}>{{ item.name }}</option>{% endfor %}</select>
                 </label>
                 <div class="participant-picker-grid appointment-pickers">
                     <div><span class="ui-field-label" id="professor-picker-label">Required professors</span>
                         <details class="participant-picker" data-picker="professorIds" open><summary>Choose professors <span class="picker-count">0 selected</span></summary>
                             <label class="picker-search-label">Search professors <input type="search" class="picker-search" placeholder="Professor name" autocomplete="off"></label>
-                            <p class="picker-hint">Select a faculty first.</p><div class="picker-options" role="group" aria-label="Professor choices">{% for item in directory.professors %}<label class="picker-option professor-option" data-faculty="{{ item.facultyId }}" hidden><input type="checkbox" name="professorIds" value="{{ item.id }}" disabled><span><strong>{{ item.name|person_name }}</strong></span></label>{% endfor %}</div>
+                            <p class="picker-hint">Select a faculty first.</p><div class="picker-options" role="group" aria-label="Professor choices">{% for item in directory.professors %}<label class="picker-option professor-option" data-faculty="{{ item.facultyId }}" hidden><input type="checkbox" name="professorIds" value="{{ item.id }}" disabled{% if item.facultyId == supervision_faculty and item.id in supervision_professors %} checked{% endif %}><span><strong>{{ item.name|person_name }}</strong></span></label>{% endfor %}</div>
                         </details><div class="selected-participants" data-selected="professorIds" aria-live="polite"></div>
                     </div>
                     <div><span class="ui-field-label" id="student-picker-label">Invite students <span class="ui-optional">Optional</span></span>
@@ -43,7 +44,7 @@
 
             <fieldset class="ui-card booking-section" data-guide-step="Details">
                 <legend>Tell us about your meeting</legend>
-                <label class="ui-field" for="appointment-purpose">Purpose <span class="ui-required">Required</span><textarea id="appointment-purpose" name="purpose" maxlength="2000" rows="3" placeholder="For example, discuss my project proposal" aria-describedby="purpose-help" required></textarea></label>
+                <label class="ui-field" for="appointment-purpose">Purpose <span class="ui-required">Required</span><textarea id="appointment-purpose" name="purpose" maxlength="2000" rows="3" placeholder="For example, discuss my project proposal" aria-describedby="purpose-help" required>{% if supervision_title %}Supervision meeting: {{ supervision_title }}{% endif %}</textarea></label>
                 <p class="ui-field-help" id="purpose-help">Briefly explain what you would like to discuss. Visible to your appointment participants.</p>
                 <div class="booking-fields-row"><label class="ui-field" for="appointment-duration">Duration (minutes)<input id="appointment-duration" name="duration" type="number" min="1" max="1440" value="30" required></label>
                     <label class="ui-field" for="appointment-date">Appointment date<input id="appointment-date" name="appointmentDate" type="date" value="{{ today }}" min="1970-01-01" max="2099-12-31" required></label></div>

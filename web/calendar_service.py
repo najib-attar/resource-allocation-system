@@ -89,7 +89,7 @@ def expand_weekly(day, start_minutes, end_minutes, valid_from, valid_until, zone
     return result
 
 
-def legacy_intervals(session, people, start, end, active_run_id=None, include_details=False):
+def legacy_intervals(session, people, start, end, active_run_id=None, include_details=False, *, include_exams=True):
     """Known identities only: requester/required committee members, not attendee counts."""
     people = set(people)
     if not people:
@@ -133,6 +133,14 @@ def legacy_intervals(session, people, start, end, active_run_id=None, include_de
                       for a, b in sorted(dates) for actor in sorted(owners))
     from .teaching_calendar import person_teaching_intervals
     output.extend(person_teaching_intervals(session, people, start, end, include_details))
+    if include_exams:
+        from .examination_service import approved_exams
+        from .persistence.models import Course, ExamSitting
+        for exam, code in session.execute(approved_exams(start, end).add_columns(Course.code)
+                .join(Course, Course.id == ExamSitting.course_id)):
+            output.extend({"userId": uid, "start": epoch(exam.start_at), "end": epoch(exam.end_at),
+                           **({"title": f"{code} · {exam.exam_type} examination"} if include_details else {})}
+                          for uid in people.intersection(exam.people))
     return output, sorted(unresolved)
 
 

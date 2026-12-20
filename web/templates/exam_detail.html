@@ -1,0 +1,101 @@
+{% extends 'service_base.html' %}
+{% block styles %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='exam-seating.css') }}">{% endblock %}
+{% block page_heading %}{{ course.code }} · {{ exam.exam_type }}{% endblock %}
+{% block service_intro %}{{ course.title }} · {{ exam.status }}{% endblock %}
+{% block service_actions %}
+<a class="service-button" href="{{ url_for('administration.examination_plan', identity=exam.plan_id) if administration and exam.plan_id else url_for('administration.examinations' if administration else 'professor.examinations') }}">Back to examinations</a>
+{% endblock %}
+{% block service_content %}
+<nav class="service-tabs" aria-label="Examination details">
+  <a href="{{ url_for(endpoint, identity=exam.id) }}"{% if tab != 'seating' %} aria-current="page"{% endif %}>Overview</a>
+  <a href="{{ url_for(endpoint, identity=exam.id, tab='seating') }}"{% if tab == 'seating' %} aria-current="page"{% endif %}>Seating Plan</a>
+</nav>
+{% if error %}<p class="service-notice" role="alert">{{ error }}</p>{% endif %}
+{% if tab != 'seating' %}
+  <section class="panel"><h2>Examination details</h2>
+    <p>{{ exam.start_at|university_range(exam.end_at) if exam.start_at else 'Unscheduled' }} · {{ exam.duration }} min</p>
+    <p>{{ exam.rooms|map(attribute='name')|join(', ') or 'No classrooms allocated' }}</p>
+  </section>
+  {% if administration and exam.status == 'Approved' %}
+  <details class="panel"><summary>Change or cancel published examination</summary>
+    <form method="post" class="service-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="revision" value="{{ exam.publication_revision }}">
+      <label>New start (university local time) <input type="datetime-local" name="start" required></label>
+      <label>Classroom IDs (comma-separated) <input name="rooms" value="{{ exam.rooms|map(attribute='id')|join(', ') }}" required></label>
+      <button class="button-primary" name="action" value="reschedule">Publish changes</button>
+    </form>
+    <form method="post" class="service-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="revision" value="{{ exam.publication_revision }}">
+      <label><input type="checkbox" required> Confirm cancellation and notify enrolled students</label>
+      <button class="button-secondary" name="action" value="cancel">Cancel examination</button>
+    </form>
+  </details>
+  {% endif %}
+{% else %}
+  {% if rooms %}
+    <div class="service-actions">
+      <form method="get" class="service-actions" role="search">
+        <input type="hidden" name="tab" value="seating">
+        <label>Student name or ID <input type="search" name="student" value="{{ query }}"></label>
+        <button class="button-secondary">Search</button>
+      </form>
+      <a class="service-button" href="{{ url_for(endpoint, identity=exam.id, format='pdf') }}">Download PDF</a>
+    </div>
+    {% if query %}<section class="panel"><h2>Student search results</h2><ul>
+      {% for student, room_name, row_label, seat in students if query|lower in student.number|lower or query|lower in student.name|lower %}
+        <li>{{ student.number }} · {{ student.name }} · {{ room_name }} · Row {{ row_label }}, seat {{ seat }}</li>
+      {% else %}<li>No matching students.</li>{% endfor %}
+    </ul></section>{% endif %}
+  {% else %}
+    <p class="service-notice">No seating plan is available for this examination.</p>
+  {% endif %}
+  {% if editable %}
+    <form method="post" class="service-actions">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button-secondary" name="action" value="regenerate">Regenerate seating</button>
+    </form>
+    {% if students %}<details class="panel"><summary>Move or swap a student</summary>
+      <form method="post" class="service-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Student <select name="student" required>{% for student, room_name, row_label, seat in students|sort(attribute='0.number') %}
+          <option value="{{ student.id }}">{{ student.number }} · {{ student.name }} · {{ room_name }} {{ row_label }} {{ seat }}</option>
+        {% endfor %}</select></label>
+        <label>Target classroom <select name="room" required>{% for room in rooms %}<option value="{{ room.id }}">{{ room.name }}</option>{% endfor %}</select></label>
+        <label>Target row <input name="row" maxlength="20" required></label>
+        <label>Target seat number <input name="seat" maxlength="20" required></label>
+        <button class="button-primary" name="action" value="move">Save seat assignment</button>
+      </form>
+    </details>{% endif %}
+  {% endif %}
+  {% for room in rooms %}
+    {% set totals = namespace(assigned=0, empty=0, unavailable=0) %}
+    <section class="panel exam-room"><h2>{{ room.name }}</h2>
+      <p class="exam-desk">Lecturer's desk</p>
+      <div class="exam-room-chart" tabindex="0" role="region" aria-label="{{ room.name }} seat map">
+      {% for row in room.rows %}
+        <div class="exam-seat-row"><strong>{{ row.label }}</strong>
+          {% for block in row.blocks %}
+            {% if not loop.first %}<span class="exam-aisle">Aisle</span>{% endif %}
+            {% for seat in block %}
+              {% if seat.student %}{% set totals.assigned = totals.assigned + 1 %}{% elif seat.unavailable or seat.reserved %}{% set totals.unavailable = totals.unavailable + 1 %}{% else %}{% set totals.empty = totals.empty + 1 %}{% endif %}
+              <div class="exam-seat{{ ' exam-seat-assigned' if seat.student else ' exam-seat-unavailable' if seat.unavailable or seat.reserved else '' }}">
+                <strong>{{ row.label }} {{ seat.number }}</strong>
+                <span>{{ seat.student.number if seat.student else 'Reserved' if seat.reserved else 'Unavailable' if seat.unavailable else 'Empty' }}</span>
+              </div>
+            {% endfor %}
+          {% endfor %}
+        </div>
+      {% endfor %}
+      </div>
+      <dl class="exam-seat-totals">
+        <div><dt>Total seats</dt><dd>{{ totals.assigned + totals.empty + totals.unavailable }}</dd></div>
+        <div><dt>Assigned</dt><dd>{{ totals.assigned }}</dd></div>
+        <div><dt>Empty</dt><dd>{{ totals.empty }}</dd></div>
+        <div><dt>Unavailable</dt><dd>{{ totals.unavailable }}</dd></div>
+      </dl>
+    </section>
+  {% endfor %}
+{% endif %}
+{% endblock %}

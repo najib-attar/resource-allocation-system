@@ -1,95 +1,85 @@
-/* Shared Campus Space workspace shell; non-administrative staff retain legacy chrome. */
+/* Campus Space chrome for all role workspaces. */
 .campus-shell {
-    --ui-sidebar-width: 220px;
-    --ui-ink: #23313c;
-    --ui-muted: #647582;
-    --ui-line: #e2e9ec;
-    background: #fff;
-    font-family: "Avenir Next", "Segoe UI", Arial, sans-serif;
+    --workspace-navy: #173650;
+    --workspace-ink: #182d40;
+    --workspace-muted: #455e71;
+    --workspace-wash: #f4f7fa;
+    --workspace-border: #d5e0e8;
+    --workspace-gap: 1rem;
+    --ui-sidebar-width: 230px;
+    --ui-ink: var(--workspace-ink);
+    --ui-muted: var(--workspace-muted);
+    --ui-line: var(--workspace-border);
+    color: var(--workspace-ink);
+    background: var(--workspace-wash);
 }
 .campus-shell .app-sidebar {
     position: fixed;
+    inset: 0 auto 0 0;
     width: var(--ui-sidebar-width);
-    padding: 37px 22px 22px;
-    background: #fbfcfc;
-    border-right: 1px solid var(--ui-line);
-    color: var(--ui-ink);
-}
-.campus-shell .app-brand { gap: 11px; padding: 0 6px 67px; color: var(--ui-ink); font-size: 15px; letter-spacing: .02em; }
-.campus-shell .app-brand-mark {
-    position: relative;
-    width: 37px;
-    height: 37px;
-    flex-shrink: 0;
-    border: 0;
-    border-radius: 11px;
+    padding: 18px 13px;
+    background: var(--workspace-navy);
     color: #fff;
-    background: #204b69;
-    font-size: 17px;
-    font-weight: 750;
+    border: 0;
+    overflow-y: auto;
 }
-.campus-shell .app-brand-mark::after { content: ""; position: absolute; top: -3px; right: -3px; width: 12px; height: 12px; border: 3px solid #fff; border-radius: 50%; background: #c6a17a; }
-.campus-shell .app-brand-subtitle { color: var(--ui-muted); font-size: 11px; letter-spacing: 0; }
-.campus-shell .app-nav-label { margin: 5px 11px 14px; color: #687d8b; font-size: 10px; letter-spacing: .14em; }
-.campus-shell .app-navigation { gap: 7px; }
-.campus-shell .app-nav-link { gap: 13px; padding: 13px 12px; color: #5c6f7c; border-radius: 8px; font-size: 13px; }
-.campus-shell .app-nav-link:hover { background: #f0f4f6; color: #204b69; }
-.campus-shell .app-nav-link[aria-current="page"] { color: #204b69; background: #e9f1f5; font-weight: 700; box-shadow: none; }
-.campus-shell .nav-active-dot { display: none; }
-.campus-shell .sidebar-note { padding: 21px 8px 4px; border-top: 1px solid var(--ui-line); color: var(--ui-ink); font-size: 12px; }
-.campus-shell .sidebar-note strong { font-size: 12px; }
-.campus-shell .sidebar-note span { color: var(--ui-muted); margin-top: 5px; }
+.campus-shell .app-sidebar .app-brand { display: flex; gap: 11px; color: #fff; padding: 2px 8px 22px; font-size: 15px; letter-spacing: .02em; }
+.campus-shell .app-sidebar .app-brand-subtitle { color: #c5d7e4; }
+.campus-shell .app-brand-mark { width: 37px; height: 37px; flex-shrink: 0; border: 0; border-radius: 11px; background: #315a78; color: #fff; font-size: 17px; font-weight: 750; }
+.campus-shell .app-navigation { display: grid; gap: 2px; }
+.campus-shell .app-sidebar .app-nav-label { display: block; margin: 12px 10px 4px; color: #c5d7e4; font-size: 10px; }
+.campus-shell .app-sidebar .app-nav-link {
+    color: #edf4f9;
+    gap: 9px;
+    min-height: 36px;
+    padding: 7px 9px;
+    border-radius: 5px;
+    flex-direction: row;
+    justify-content: flex-start;
+    font-size: 13px;
+}
+.campus-shell .app-sidebar .app-nav-link:is(:hover, [aria-current="page"]) { background: #315a78; color: #fff; }
+.campus-shell .app-admin-navigation { margin-top: 4px; }
+.campus-shell .app-admin-navigation > summary { color: #edf4f9; padding: 8px 9px; }
 .campus-shell .app-workspace { margin-left: var(--ui-sidebar-width); }
-.campus-shell .app-topbar { min-height: 94px; padding: 18px 48px; background: #fff; }
-.campus-shell .app-breadcrumb { color: var(--ui-muted); font-size: 10px; }
+.campus-shell .app-topbar { min-height: 60px; padding: 9px clamp(16px, 3vw, 36px); gap: 12px; flex-wrap: nowrap; }
+.campus-shell .app-content { padding: 22px clamp(16px, 3vw, 36px) 36px; max-width: 1510px; }
+.campus-shell .app-breadcrumb { margin: 0; }
+.campus-shell .app-heading:has(.student-current-page) .app-breadcrumb { display: none; }
+.campus-shell :is(a, button, input, textarea, select, summary):focus-visible {
+    outline: 3px solid #1374b5;
+    outline-offset: 3px;
+}
+.campus-shell .app-sidebar :is(a, button, summary):focus-visible { outline-color: #9bd5fd; }
+.campus-shell .app-brand-subtitle { font-size: 11px; }
+.campus-shell .nav-active-dot, .campus-shell .student-mobile-brand { display: none; }
+.campus-shell .app-nav-link[aria-current="page"] { font-weight: 700; box-shadow: none; }
+.campus-shell .app-topbar { background: #fff; }
 .campus-shell .student-current-page { margin: 0; color: #204b69; font-size: 13px; font-weight: 600; }
-.campus-shell .app-content { max-width: 1320px; padding: 44px 48px 64px; }
 .campus-shell .app-topbar .profile-avatar { background: #204b69; color: #fff; border: 0; }
 .campus-shell .app-topbar .profile-copy strong { overflow-wrap: anywhere; }
-.campus-shell .student-mobile-brand, .campus-shell .student-calendar-short { display: none; }
-@media (max-width: 1200px) and (min-width: 801px) {
-    .campus-shell .app-content { padding: 36px 30px 56px; }
-    .campus-shell .app-topbar { padding-inline: 30px; }
-}
-@media (max-width: 800px) {
-    .campus-shell .app-sidebar {
-        inset: auto 0 0;
-        width: 100%;
-        padding: 8px 4px max(10px, env(safe-area-inset-bottom));
-        border: 0;
-        border-top: 1px solid var(--ui-line);
-        background: #fff;
-        overflow: visible;
-    }
-    .campus-shell .app-sidebar > .app-brand, .campus-shell .sidebar-note, .campus-shell .app-nav-label { display: none; }
-    .campus-shell .app-navigation { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
-    .campus-shell.student-shell .app-navigation { grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
-    .campus-shell.professor-shell .app-navigation { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-    .campus-shell.staff-shell .app-navigation { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-    .staff-shell .app-nav-link span { overflow-wrap: anywhere; }
-    :is(.professor-shell, .research-assistant-shell) .app-nav-link span { overflow-wrap: anywhere; }
-    .campus-shell .app-nav-link { flex-direction: column; justify-content: center; gap: 5px; min-height: 48px; padding: 5px 2px; font-size: 10px; }
-    .campus-shell .app-nav-link[aria-current="page"] { background: #f1f6f9; }
-    .campus-shell .student-calendar-label { display: none; }
-    .campus-shell .student-calendar-short { display: inline; }
-    .campus-shell .app-workspace { margin-left: 0; padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
-    /* Keep keyboard focus above the fixed navigation when the browser scrolls it into view. */
-    .campus-shell :is(a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-block: calc(90px + env(safe-area-inset-bottom)); }
-    .professor-shell .app-workspace { padding-bottom: calc(132px + env(safe-area-inset-bottom)); }
-    .campus-shell.professor-shell :is(a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-block: calc(140px + env(safe-area-inset-bottom)); }
-    .campus-shell .app-topbar { min-height: 72px; padding: 14px 21px; gap: 10px; flex-wrap: wrap; }
-    .campus-shell .student-mobile-brand { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--ui-ink); font-size: 14px; font-weight: 700; text-decoration: none; }
-    .campus-shell .app-heading { flex-basis: 100%; order: 3; }
-    .campus-shell .app-heading:has(.student-current-page) { display: none; }
-    .campus-shell .app-content { padding: 29px 21px 40px; }
+@media (max-width: 900px) {
+    .campus-shell .app-sidebar { position: relative; inset: auto; width: 100%; }
+    .campus-shell .app-sidebar[role="dialog"] { position: fixed; inset: 0 auto 0 0; width: min(295px, calc(100vw - 32px)); }
+    .campus-shell .app-sidebar .app-brand { padding-right: 45px; }
+    .campus-shell .sidebar-close { top: 16px; right: 12px; }
+    .campus-shell .app-sidebar .app-navigation { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; }
+    .campus-shell .app-workspace { margin-left: 0; padding-bottom: 0; }
+    .campus-shell .app-topbar .navigation-toggle { display: flex; gap: 5px; width: auto; padding-inline: 8px; font-size: .8rem; }
+    .campus-shell .student-mobile-brand { display: inline-flex; align-items: center; color: var(--ui-ink); font-size: 14px; font-weight: 700; text-decoration: none; }
+    .campus-shell .student-mobile-brand .app-brand-mark { display: none; }
+    .campus-shell .app-topbar .app-heading { display: none; }
+    .campus-shell .app-topbar:has(.app-heading h1) { flex-wrap: wrap; }
+    .campus-shell .app-topbar .app-heading:has(h1) { display: block; order: 3; flex-basis: 100%; }
+    .campus-shell .app-topbar .notification-panel { top: 62px; max-height: calc(100dvh - 80px); }
+    .campus-shell :is(a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-block: 12px; }
     .campus-shell .app-topbar .account-controls { gap: 8px; }
     .campus-shell .app-topbar .profile-copy, .campus-shell .account-menu > summary > .ui-icon { display: none; }
-    .campus-shell .app-topbar .notification-panel { position: fixed; top: 76px; right: 12px; left: auto; width: calc(100vw - 24px); max-height: calc(100dvh - 170px); overflow-y: auto; }
+    .campus-shell .app-topbar .notification-panel { position: fixed; right: 12px; left: auto; width: calc(100vw - 24px); overflow-y: auto; }
     .campus-shell .account-menu-panel { max-width: calc(100vw - 24px); min-width: min(240px, calc(100vw - 24px)); }
 }
 @media (max-width: 360px) {
     .campus-shell .app-topbar { padding-inline: 15px; gap: 5px; }
-    .campus-shell .student-mobile-brand { gap: 8px; font-size: 13px; }
+    .campus-shell .student-mobile-brand { font-size: 13px; }
     .campus-shell .app-topbar .account-controls { gap: 4px; }
-    .campus-shell .app-content { padding-inline: 16px; }
 }

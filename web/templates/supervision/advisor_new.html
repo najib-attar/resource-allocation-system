@@ -1,0 +1,7 @@
+{% extends 'service_base.html' %}
+{% block page_heading %}New Supervision{% endblock %}
+{% block service_intro %}Choose a supervision type and invite the people who will take part.{% endblock %}
+{% block service_actions %}<a class="service-button" href="{{ url_for(index_endpoint) }}">Back to supervision</a>{% endblock %}
+{% block service_content %}
+<section class="panel">{% include 'supervision/_advisor_form.html' %}</section>
+{% endblock %}

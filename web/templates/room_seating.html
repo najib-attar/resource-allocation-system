@@ -1,0 +1,47 @@
+{% extends 'service_base.html' %}
+{% from 'components/services.html' import table_region %}
+{% block page_heading %}{{ room.name }} seating{% endblock %}
+{% block service_eyebrow %}Room configuration / Classroom seating{% endblock %}
+{% block service_intro %}Normal capacity {{ normal_capacity }} · Exam capacity {{ capacity }}{% endblock %}
+{% block service_actions %}<a class="service-button" href="{{ url_for('rooms.configuration', _anchor='classroom-seating') }}">Room configuration</a>{% endblock %}
+{% block service_content %}
+{% if error %}<p class="service-notice" role="alert">{{ error }}</p>{% endif %}
+{% if layout %}
+<section class="panel">
+  <h2>Current layout</h2>
+  {% call table_region('Classroom seating layout') %}
+  <div class="classroom-seating">
+    {% for row in layout.rows %}
+    <div class="seating-row">
+      <strong class="seating-row-label">Row {{ row.label }}</strong>
+      {% for block in row.blocks %}
+      {% if not loop.first %}<span class="seating-aisle">Aisle</span>{% endif %}
+      <ul class="seating-block" aria-label="Row {{ row.label }}, block {{ loop.index }}">
+        {% for seat in block %}
+        <li class="seating-seat{% if seat.endswith('*') %} seating-seat-unavailable{% endif %}">{{ seat.removesuffix('*') }}{% if seat.endswith('*') %} <span aria-label="Unavailable">×</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endcall %}
+  <p>× Unavailable seat</p>
+</section>
+{% else %}<p class="service-notice">Save a seating layout to make this classroom eligible for automatic examination allocation.</p>{% endif %}
+<section class="panel">
+  <h2>Edit layout and exam spacing</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Seating rows
+      <textarea name="rows" rows="8" maxlength="60000" required aria-describedby="seating-format">{{ plan }}</textarea>
+    </label>
+    <p id="seating-format">Enter one row per line. Separate seats with spaces, use | for an aisle and mark unavailable seats with *. For example, <code>A: 1 2* 3 | 4 5 6</code>.</p>
+    <label>Empty seats between adjacent exam students
+      <input name="emptySeats" type="number" min="0" max="20" value="{{ spacing }}" required>
+    </label>
+    <p>Spacing applies within each block. Aisles separate blocks, and unavailable seats can serve as gaps.</p>
+    <button class="button-primary" type="submit">Save seating</button>
+  </form>
+</section>
+{% endblock %}

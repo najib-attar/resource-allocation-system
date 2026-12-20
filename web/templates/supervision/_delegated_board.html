@@ -1,0 +1,35 @@
+{% from 'components/ui.html' import icon %}
+{% from 'supervision/_sections.html' import supervision_sections %}
+
+{% macro header(current) %}
+<header class="service-heading">
+  <div><h1>Supervision</h1><p class="service-intro">Manage academic supervision and research assignments.</p></div>
+</header>
+{{ supervision_sections(request.blueprint, current) }}
+{% endmacro %}
+
+{% macro filters(board, action, with_assistants=false) %}
+<form method="get" action="{{ action }}" class="workspace-quick-filters" data-quick-filters>
+  {% if not with_assistants %}<input type="hidden" name="source" value="{{ board.source }}">{% endif %}
+  <select name="status" aria-label="Task status">
+    <option value="">All statuses</option>
+    {% if not with_assistants %}<option value="active"{% if board.status == 'active' %} selected{% endif %}>Active tasks</option>{% endif %}
+    {% for state in board.statuses %}<option{% if board.status == state %} selected{% endif %}>{{ state }}</option>{% endfor %}
+  </select>
+  {% if with_assistants %}
+  <select name="assistant" aria-label="Associated research assistant">
+    <option value="">All associated assistants</option>
+    {% for person in board.choices %}<option value="{{ person.user_id }}"{% if board.assistant == person.user_id %} selected{% endif %}>{{ person.name|person_name }}</option>{% endfor %}
+  </select>
+  {% endif %}
+  <noscript><button class="button-secondary" type="submit">Apply filters</button></noscript>
+</form>
+{% endmacro %}
+
+{% macro empty(filtered) %}
+<section class="panel supervision-empty delegated-empty">
+  {{ icon('clipboard', 28) }}
+  <h3>{{ 'No matching tasks' if filtered else 'No delegated tasks' }}</h3>
+  <p>{{ 'Try a different filter.' if filtered else 'Standalone research assignments appear here.' }}</p>
+</section>
+{% endmacro %}

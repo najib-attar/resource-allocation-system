@@ -6,10 +6,11 @@ from sqlalchemy import and_, case, func, literal, or_, select, union_all
 from sqlalchemy.orm import aliased
 
 from .academic_eligibility import administrator
+from .classroom_seating import exam_capacity
 from .equipment_access import valid_custodians
 from .effective_publication import active_items
 from .persistence.models import (
-    AcademicPeriod, BusySlot, Course, CourseSection, CourseSession,
+    AcademicPeriod, BusySlot, ClassroomSeating, Course, CourseSection, CourseSession,
     EquipmentCategory, EquipmentCustodian, EquipmentReservation, EquipmentType, EquipmentUnit,
     FacultyRoomApprover, LegacyCalendarBinding, LoginAccount, OrganizationUnit, Resource,
     ResourceRequest, Role, RoomPolicy, SPACE_TYPES, TeachingAssignment, User, UserRole, WaitingResourceHold,
@@ -73,16 +74,18 @@ class AdministrationManagement:
             administrator(session, actor)
             if tab == 'equipment':
                 return self._equipment(session, actor, term, page, now)
-            query = select(Resource, RoomPolicy,
+            query = select(Resource, RoomPolicy, ClassroomSeating,
                 OrganizationUnit.name.label('faculty'), physical_meeting_policy().label('physical')).outerjoin(
                 RoomPolicy, RoomPolicy.resource_id == Resource.id).outerjoin(
-                OrganizationUnit, OrganizationUnit.id == RoomPolicy.faculty_id)
+                OrganizationUnit, OrganizationUnit.id == RoomPolicy.faculty_id).outerjoin(
+                ClassroomSeating, ClassroomSeating.resource_id == Resource.id)
             query = _search(query, term, Resource.name, Resource.building, OrganizationUnit.name)
             if kind:
                 query = query.where(Resource.type == kind)
             view = self._page(session, query.order_by(Resource.name, Resource.id), page)
             for row in view['items']:
                 room, policy = row['Resource'], row['RoomPolicy']
+                row['exam_capacity'] = exam_capacity(room.capacity, row['ClassroomSeating'])
                 row['categories'] = independent_categories(room, policy)
                 row['physical'] = bool(room.available and policy and policy.enabled and row['physical'])
             return view

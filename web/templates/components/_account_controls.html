@@ -3,6 +3,7 @@
 {% set words = display_name.split() %}
 {% set roles = {'Instructor':'Professor', 'Student':'Student', 'TeachingAssistant':'Teaching Assistant', 'Staff':'Staff', 'Administrator':'Administrator'} %}
 {% set role_label = 'Research Assistant' if research_assistant_shell else roles.get(g.principal.role, g.principal.role) %}
+{% set profile_subtitle = g.principal.student_number|default('') if student_shell else role_label %}
 <div class="account-controls">
     <div class="notification-control" data-notifications data-feed-url="{{ url_for('notifications.feed') }}" data-read-url="{{ url_for('notifications.read') }}" data-csrf="{{ csrf_token() }}">
         <button type="button" class="notification-toggle" aria-label="Notifications" aria-expanded="false" aria-controls="notification-panel">
@@ -20,11 +21,23 @@
     <details class="account-menu" data-account-menu>
         <summary aria-label="Account menu for {{ display_name }}">
             <span class="profile-avatar" aria-hidden="true">{{ words[0][0]|upper if words else '?' }}{{ words[-1][0]|upper if words|length > 1 else '' }}</span>
-            <span class="profile-copy"><strong>{{ display_name }}</strong><small>{{ role_label }}{% if g.principal.administrator and g.principal.role != 'Administrator' %} &middot; Administrator{% endif %}</small></span>
+            <span class="profile-copy"><strong>{{ display_name }}</strong>{% if profile_subtitle %}<small>{{ profile_subtitle }}{% if g.principal.administrator and g.principal.role != 'Administrator' %} &middot; Administrator{% endif %}</small>{% endif %}</span>
             {{ icon('chevron', 14) }}
         </summary>
         <div class="account-menu-panel">
-            <p>{{ display_name }}<small>{{ role_label }}</small></p>
+            <p>{{ display_name }}{% if profile_subtitle %}<small>{{ profile_subtitle }}</small>{% endif %}
+                {% if g.principal.academic_level %}<small>{{ g.principal.academic_level }}</small>{% endif %}
+            </p>
+            {% if g.principal.dual_academic_portals %}
+            <form class="portal-switch-form" method="post" action="{{ url_for('switch_portal') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% if student_shell %}
+                <button type="submit" name="portal" value="TeachingAssistant">Switch to Research Assistant portal</button>
+                {% else %}
+                <button type="submit" name="portal" value="Student">Switch to Student portal</button>
+                {% endif %}
+            </form>
+            {% endif %}
             <a href="{{ url_for('calendar.index') }}">{{ icon('calendar', 17) }}My calendar</a>
             <a href="{{ url_for('research_assistant.availability') if research_assistant_shell else url_for('professor.availability') if professor_shell else url_for('appointments.calendar') }}">{{ icon('clock', 17) }}{{ 'My Availability' if professor_shell or research_assistant_shell else 'My schedule & blocks' }}</a>
             {% if group_meetings_enabled %}

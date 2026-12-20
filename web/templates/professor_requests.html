@@ -6,7 +6,7 @@
 {% block service_eyebrow %}Academic requests / Your activity{% endblock %}
 {% block service_intro %}Track your declarations, administrative eligibility and actual allocation outcomes. Eligibility approval alone does not reserve a resource.{% endblock %}
 {% block service_content %}
-<section class="panel"><h2>Start an academic request</h2><nav class="service-tabs" aria-label="New academic request">{% for kind in ['Exam','OneTime','Recurring','CommitteeMeeting'] %}<a href="{{ url_for('professor.form',type=kind) }}">{{ icon('plus',15) }} {{ academic_type(kind) }}</a>{% endfor %}</nav><p>Course, faculty and activity descriptions remain declarations. Requests are submitted under your own identity.</p></section>
+<section class="panel"><h2>Start an academic request</h2><nav class="service-tabs" aria-label="New academic request"><a href="{{ url_for('professor.examinations') }}">{{ icon('plus',15) }} Schedule an examination</a>{% for kind in ['OneTime','Recurring','CommitteeMeeting'] %}<a href="{{ url_for('professor.form',type=kind) }}">{{ icon('plus',15) }} {{ academic_type(kind) }}</a>{% endfor %}</nav><p>Course, faculty and activity descriptions remain declarations. Requests are submitted under your own identity.</p></section>
 <section class="panel"><h2>Your requests <span class="service-count">{{ data.total }}</span></h2>
   <form method="get"><div class="appointment-grid">
     <label>Request type <select name="type"><option value="">All types</option>{% for kind in ['Exam','OneTime','Recurring','CommitteeMeeting'] %}<option value="{{ kind }}"{% if request.args.get('type')==kind %} selected{% endif %}>{{ academic_type(kind) }}</option>{% endfor %}</select></label>

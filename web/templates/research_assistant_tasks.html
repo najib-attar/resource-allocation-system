@@ -1,11 +1,11 @@
 {% extends 'service_base.html' %}
+{% from 'components/_pagination.html' import pages %}
 {% from 'components/ui.html' import icon %}
 {% from 'components/services.html' import status %}
 {% from 'components/_assigned_task_progress.html' import progress %}
-{% block title %}Research Tasks | Campus Space{% endblock %}
-{% block page_heading %}Research Tasks{% endblock %}
-{% block service_eyebrow %}Research tasks{% endblock %}
-{% block service_intro %}Manage private research plans and tasks assigned by your professors. Task deadlines appear here and on Home.{% endblock %}
+{% from 'supervision/_delegated_board.html' import header, filters, empty %}
+{% block title %}Tasks | Supervision{% endblock %}
+{% block page_heading %}Supervision{% endblock %}
 {% macro list_context(board) -%}
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <input type="hidden" name="source" value="{{ board.source }}">
@@ -23,7 +23,9 @@
     </label>
 </div>
 {%- endmacro %}
-{% block service_content %}
+{% block content %}
+<section class="workspace-surface supervision-list delegated-board">
+{{ header({'assigned': 'delegated', 'personal': 'personal'}.get(board.source)) }}
 {% if message %}<p class="service-notice" role="alert">{{ message }}</p>{% endif %}
 <div{% if board.source != 'assigned' and not board.task %} class="service-split"{% endif %}>
     {% if board.source != 'assigned' and not board.task %}
@@ -37,15 +39,12 @@
         </form>
     </section>
     {% endif %}
-    <section class="panel" aria-labelledby="research-task-list">
-        <h2 id="research-task-list">Tasks</h2>
+    <section{% if board.source != 'assigned' %} class="panel"{% endif %} aria-labelledby="research-task-list">
+        <h2 id="research-task-list">{{ {'assigned': 'Delegated tasks', 'personal': 'Private tasks'}.get(board.source, 'All research tasks') }}</h2>
         {% if board.task %}<a class="service-button" href="{{ url_for('research_assistant.tasks', source='personal') }}">All private tasks</a>
+        {% elif board.source == 'assigned' %}
+        {{ filters(board, url_for('research_assistant.tasks')) }}
         {% else %}
-        <nav class="service-tabs" aria-label="Task source">
-          {% for value, label in [('all', 'All'), ('personal', 'Personal'), ('assigned', 'Assigned')] %}
-          <a href="{{ url_for('research_assistant.tasks', source=value, status=board.status) }}"{% if board.source == value %} aria-current="page"{% endif %}>{{ label }}</a>
-          {% endfor %}
-        </nav>
         <form method="get" action="{{ url_for('research_assistant.tasks') }}" class="appointment-grid">
           <input name="source" type="hidden" value="{{ board.source }}">
           <label>Status<select name="status">
@@ -60,7 +59,7 @@
         {% endif %}
         {% for task in board['items'] %}
         {% set editing = edit_task_id|default(none) and task.id|string == edit_task_id|string %}
-        <article class="research-task">
+        <article class="research-task{% if board.source == 'assigned' %} panel{% endif %}">
             <h3 class="research-task-title">{% if task.source == 'assigned' %}<a href="{{ url_for('research_assistant.delegated_task', task_id=task.id) }}">{{ task.title }}</a>{% else %}{{ task.title }}{% endif %}</h3>
             <p>{{ 'Private task' if task.source == 'personal' else 'Assigned by ' ~ (task.assigner|person_name) }}</p>
             <div class="service-actions">
@@ -91,14 +90,10 @@
             {% endif %}
         </article>
         {% else %}
-        <p class="service-empty">No tasks match these filters.</p>
+        {% if board.source == 'assigned' %}{{ empty(board.status) }}{% else %}<p class="service-empty">No tasks match these filters.</p>{% endif %}
         {% endfor %}
-        {% if board.page > 1 or board.has_next %}
-        <nav class="service-actions research-task-pages" aria-label="Research task pages">
-            {% if board.page > 1 %}<a class="button-secondary" href="{{ url_for('research_assistant.tasks', source=board.source, status=board.status, page=board.page - 1) }}">Previous page</a>{% endif %}
-            {% if board.has_next %}<a class="button-secondary" href="{{ url_for('research_assistant.tasks', source=board.source, status=board.status, page=board.page + 1) }}">Next page</a>{% endif %}
-        </nav>
-        {% endif %}
+        {{ pages(board.page, board.has_next, 'research_assistant.tasks', {'source':board.source, 'status':board.status}, 'Research task pages') }}
     </section>
 </div>
+</section>
 {% endblock %}

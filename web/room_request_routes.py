@@ -1,8 +1,9 @@
 """Authenticated room forms and presentation; no scheduling or SQL in routes."""
 
 from datetime import date, datetime, timezone
-from flask import Blueprint, abort, g, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, g, jsonify, redirect, render_template, request, session, url_for
 from .calendar_service import CalendarError, local_instant, university_zone
+from .classroom_seating import format_rows
 from .room_request_service import RoomRequestService, RoomRequestError
 from .waiting_list_service import WaitingListService
 from .recurrence import recurrence_fields
@@ -22,7 +23,7 @@ def create_room_blueprint(database_provider, gateway_provider, strategy_provider
         return g.principal.user_id
 
     def student():
-        if g.principal.role != 'Student':
+        if not g.principal.student:
             abort(403,description='Only students may organize room requests.')
         return actor()
 
@@ -119,8 +120,10 @@ def create_room_blueprint(database_provider, gateway_provider, strategy_provider
             if request.form.get('action') == 'wait':
                 key = waiting().join_room(actor(), fields(), invitees(), integer(request.form.get('waitingFaculty')),
                     request.form.get('policyVersion'), request.form.get('acceptWaiting') == 'yes', request.form.get('submission_key'))
+                session["student_draft_completed"] = "room"
                 return redirect(url_for('waiting.detail', entry_id=key))
             key=service().submit(actor(),fields(),invitees(),integer(request.form.get('roomId')),submission_key=request.form.get('submission_key'))
+            session["student_draft_completed"] = "room"
             return redirect(url_for('rooms.detail',request_id=key))
         initial_start = request.args.get('start')
         initial_duration = selected_duration()
@@ -229,9 +232,31 @@ def create_room_blueprint(database_provider, gateway_provider, strategy_provider
             return redirect(url_for('rooms.configuration'))
         return render_template('room_configuration.html',directory=directory,zone=university_zone().key)
 
+    @blueprint.route('/configuration/seating', methods=['GET', 'POST'])
+    def seating():
+        room_id = integer(request.args.get('roomId'))
+        room, layout, capacity = service().seating(actor(), room_id)
+        plan = format_rows(layout.rows) if layout else ""
+        spacing = layout.empty_seats if layout else 1
+        error = None
+        if request.method == 'POST':
+            plan = request.form.get('rows', '')
+            spacing = request.form.get('emptySeats', '')
+            try:
+                try:
+                    empty_seats = int(spacing)
+                except ValueError as failure:
+                    raise RoomRequestError('Choose 0–20 empty seats between students.') from failure
+                service().configure_seating(actor(), room_id, plan, empty_seats)
+                return redirect(url_for('rooms.seating', roomId=room_id))
+            except RoomRequestError as failure:
+                error = str(failure)
+        return render_template('room_seating.html', room=room, layout=layout, normal_capacity=room.capacity,
+                               capacity=capacity, plan=plan, spacing=spacing, error=error), 400 if error else 200
+
     @blueprint.after_request
     def private_directory(response):
-        if request.endpoint in {'rooms.catalog', 'rooms.catalog_room'}:
+        if request.endpoint in {'rooms.catalog', 'rooms.catalog_room', 'rooms.seating'}:
             response.headers['Cache-Control'] = 'private, no-store'
         return response
 

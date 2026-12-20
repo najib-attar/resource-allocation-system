@@ -1,0 +1,47 @@
+{% from 'components/ui.html' import icon %}
+{% from 'supervision/_task_status.html' import task_status %}
+{% from 'components/_delegated_task_fields.html' import fields %}
+{% from 'components/_pagination.html' import pages %}
+{% macro task_list(tasks, empty) %}
+  {% for task in tasks %}
+  <a class="supervision-task-row workspace-card" href="{{ url_for(task_endpoint, task_id=task.id) }}">
+    <span><strong>{{ task.title }}</strong>
+    <small class="supervision-task-row-meta">
+      {% if assignee_names[task.id] %}<span>{{ icon('users', 14) }} {{ assignee_names[task.id]|map('person_name')|join(', ') }}</span>{% endif %}
+      {% if task.due_date %}<span>{{ icon('calendar', 14) }} Due {{ task.due_date.strftime('%d %b %Y') }}</span>{% endif %}
+    </small></span>
+    <span class="task-status-group">{{ task_status(task, today, record.status == 'Active') }}{{ icon('chevron', 17) }}</span>
+  </a>
+  {% else %}<p>{{ empty }}</p>{% endfor %}
+{% endmacro %}
+<section class="supervision-task-list">
+  <div class="supervision-section-heading">
+  <h2>Current tasks ({{ counts.current if counts else 0 }})</h2>
+  {% if side == 'supervisor' and assignable and assignees %}
+  <details>
+    <summary class="button-primary">{{ icon('plus', 15) }} New Task</summary>
+    <form class="panel" method="post" enctype="multipart/form-data" action="{{ url_for(tasks_endpoint, key=record.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="submission_key" value="{{ token }}">
+      {{ fields(deadline_required=true) }}
+      <fieldset><legend>Assignees</legend>
+        {% for uid, name in assignees %}<label><input type="checkbox" name="assignee" value="{{ uid }}"> {{ name|person_name }}</label>{% endfor %}
+      </fieldset>
+      <label>Supporting attachment (PDF or TXT, up to 2 MiB) <input type="file" name="attachment" accept=".pdf,.txt"></label>
+      <button class="button-primary" type="submit">Assign task</button>
+    </form>
+  </details>
+  {% endif %}
+  </div>
+  {{ task_list(current_tasks, 'No current tasks on this page.') }}
+  <details class="supervision-completed-tasks">
+  <summary>{{ icon('check', 17) }} Completed tasks ({{ counts.completed if counts else 0 }})</summary>
+  {{ task_list(finished_tasks|selectattr('status', 'equalto', 'Completed'), 'No completed tasks on this page.') }}
+  </details>
+  {% set cancelled_tasks = finished_tasks|selectattr('status', 'equalto', 'Cancelled')|list %}
+  {% if cancelled_tasks %}
+  <h2>Cancelled tasks</h2>
+  {{ task_list(cancelled_tasks, '') }}
+  {% endif %}
+  {{ pages(page, has_next, detail_endpoint, {'key': record.id, 'section': 'tasks'}) }}
+</section>

@@ -1,6 +1,6 @@
 {% extends 'service_base.html' %}
 {% from 'components/services.html' import status %}
-{% from 'components/_staff_pagination.html' import pages %}
+{% from 'components/_pagination.html' import pages %}
 {% block title %}Issues and Maintenance | Campus Space{% endblock %}
 {% block page_heading %}Issues and Maintenance{% endblock %}
 {% block service_eyebrow %}Feedback{% endblock %}
@@ -8,7 +8,7 @@
 {% block service_actions %}<a class="service-button" href="{{ url_for('feedback.index', scope='mine') }}">My submitted reports</a>{% endblock %}
 {% block service_content %}
 <section class="panel" aria-label="Issue filters">
-  <form method="get" class="workspace-filter-grid workspace-operations-filter">
+  <form method="get" class="workspace-filter-grid workspace-operations-filter" data-workspace-filter>
     <label>Search <input name="q" type="search" maxlength="120" value="{{ view.term }}"></label>
     <label>Status <select name="status"><option value="">All statuses</option><option value="open"{% if view.status == 'open' %} selected{% endif %}>Open issues</option>
       {% for value in statuses %}<option value="{{ value }}"{% if view.status == value %} selected{% endif %}>{{ value }}</option>{% endfor %}
@@ -21,8 +21,9 @@
     </select></label>
     <div class="service-actions"><button class="button-primary">Apply filters</button><a href="{{ url_for('staff.issues') }}">Clear filters</a></div>
   </form>
+  <p class="service-empty" role="status" data-filter-status hidden></p>
 </section>
-<section class="panel" aria-labelledby="staff-issue-results">
+<section class="panel" aria-labelledby="staff-issue-results" data-filter-results>
   <h2 id="staff-issue-results">Assigned resource reports</h2>
   <div class="service-list">
   {% for issue in view['items'] %}
@@ -34,6 +35,6 @@
     </div>{{ status(issue.status) }}</article>
   {% else %}<p class="service-empty">No matching reports in your designated faculties.</p>{% endfor %}
   </div>
-  {{ pages(view, {'q': view.term, 'status': view.status, 'priority': view.priority, 'kind': view.kind}) }}
+  {{ pages(view.page, view.has_next, request.endpoint, {'q': view.term, 'status': view.status, 'priority': view.priority, 'kind': view.kind}) }}
 </section>
 {% endblock %}

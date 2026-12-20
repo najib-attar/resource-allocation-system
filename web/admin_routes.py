@@ -12,10 +12,14 @@ from .research_delegation_service import ResearchAssociationService
 from .academic_change_service import AcademicChangeService
 from .engine_gateway import EngineGateway
 from .persistence.repository import PersistenceError
+from .supervision_routes import register_supervision_routes
+from .examination_routes import register_administration_examinations
 
 
 def create_administration_blueprint(database_provider):
     blueprint = Blueprint('administration', __name__, url_prefix='/administration')
+    register_supervision_routes(blueprint, database_provider, "administration")
+    register_administration_examinations(blueprint, database_provider)
 
     @blueprint.after_request
     def private(response):

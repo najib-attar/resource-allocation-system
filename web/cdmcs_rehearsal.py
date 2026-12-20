@@ -26,6 +26,7 @@ from .persistence.database import DatabaseBusy
 from .persistence.models import LoginAccount, Role, User
 from .persistence.repository import state_row
 from .preference_values import PreferenceError
+from .role_access import student_role
 from .scheduling_preference_service import SchedulingPreferenceService
 
 
@@ -87,13 +88,17 @@ def _read(fixture, *, write=False):
             login_session.get("session_version"), session=session, session_token=token)
         if current != principal:
             abort(403)
-        rows = list(session.execute(select(User, Role.name, LoginAccount.enabled)
+        rows = list(session.execute(select(User, Role.name, LoginAccount.enabled, student_role())
             .join(Role, Role.id == User.primary_role_id).outerjoin(LoginAccount, LoginAccount.user_id == User.id)))
-        if {user.id for user, _, _ in rows} != set(fixture.people):
+        if {user.id for user, _, _, _ in rows} != set(fixture.people):
             abort(403)
-        roster = {user.id: {"id": user.id, "name": user.name, "role": _role(role, user.assistant_type)}
-                  for user, role, enabled in rows if enabled and user.status.casefold() == "active"
-                  and _role(role, user.assistant_type) in DEMO_ROLES}
+        roster = {}
+        for user, primary, enabled, student in rows:
+            role = _role(primary, user.assistant_type)
+            if role not in DEMO_ROLES and student:
+                role = "Student"
+            if enabled and user.status.casefold() == "active" and role in DEMO_ROLES:
+                roster[user.id] = {"id": user.id, "name": user.name, "role": role, "student": student}
         if principal.user_id not in roster:
             abort(403)
         yield session, principal.user_id, roster
@@ -342,8 +347,10 @@ def _format_options(fixture, selection, rows, meeting=None):
 
 def _standard_booking(fixture, selection, roster):
     required, optional = selection[:2]
-    if (roster[required[0]]["role"] != "Student" or any(roster[uid]["role"] != "Instructor" for uid in required[1:])
-            or any(roster[uid]["role"] != "Student" for uid in optional)):
+    students = {uid for uid in [required[0], *optional]
+                if roster[uid].get("student") or roster[uid]["role"] == "Student"}
+    if (required[0] not in students or any(roster[uid]["role"] != "Instructor" for uid in required[1:])
+            or any(uid not in students for uid in optional)):
         return None
     directory = AppointmentService(fixture.database, None).directory()
     faculties = {row["id"]: row["facultyId"] for row in directory["professors"]}

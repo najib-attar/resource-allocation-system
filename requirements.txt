@@ -3,3 +3,4 @@ SQLAlchemy==2.1.4
 psycopg[binary]==3.3.6
 alembic==1.20.0
 tzdata==2026.5
+reportlab==4.4.10

@@ -27,6 +27,7 @@ def register_delegation_routes(blueprint, database_provider, side):
         return {name: request.form.get(name, "") for name in ("title", "description", "due_date")}
 
     @blueprint.get("/delegated-tasks")
+    @blueprint.get("/supervision/delegated-tasks")
     def delegated_tasks():
         if side == "assistant":
             return redirect(url_for("research_assistant.tasks", source="assigned",

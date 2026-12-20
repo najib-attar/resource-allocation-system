@@ -1,0 +1,7 @@
+{% from 'components/ui.html' import icon %}
+{% macro metric(href, label, count, symbol, key=none) -%}
+<a class="workspace-metric" href="{{ href }}"{% if key %} data-status-card="{{ key }}"{% endif %}>
+  <span class="workspace-status-icon">{{ icon(symbol, 16) }}</span>
+  <span>{{ label }}</span><strong>{{ count }}</strong>{{ icon('chevron', 14) }}
+</a>
+{%- endmacro %}

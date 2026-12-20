@@ -1,0 +1,40 @@
+{% extends 'service_base.html' %}
+{% block title %}My Courses | Campus Space{% endblock %}
+{% block page_heading %}My Courses{% endblock %}
+{% block service_actions %}<a class="service-button" href="{{ url_for('calendar.index') }}">University Calendar</a>
+{% if schedule.classes %}<a class="service-button" href="{{ url_for('courses.download_week', date=schedule.week.date) }}">Export dated week (.ics)</a>{% endif %}{% endblock %}
+{% block service_content %}
+<section class="panel">
+  <h2>Recurring weekly timetable</h2>
+  <p>Check the University Calendar for dated changes and cancellations.</p>
+  {% set rows = [] %}
+  {% for section in schedule.sections %}{% for meeting in section.meetings %}
+    {% set _ = rows.append(dict(section=section, meeting=meeting, weekday=meeting.weekday, start=meeting.start_minutes)) %}
+  {% endfor %}{% endfor %}
+  {% if rows %}
+  {% for term in rows|groupby('section.term') %}
+  {% if rows|length != term.list|length %}<h3>{{ term.grouper }}</h3>{% endif %}
+  <div class="workspace-course-week">
+    {% for group in term.list|sort(attribute='start')|groupby('weekday') %}
+    <section class="workspace-course-day">
+      <h3>{{ ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][group.grouper-1] }}</h3>
+      {% for row in group.list %}
+      <article class="workspace-course-entry">
+        <p class="workspace-course-time">{{ '%02d:%02d'|format(row.meeting.start_minutes//60,row.meeting.start_minutes%60) }}–{{ '%02d:%02d'|format(row.meeting.end_minutes//60,row.meeting.end_minutes%60) }}</p>
+        <a href="{{ url_for('courses.detail', course_id=row.section.course.id, _anchor='section-' ~ row.section.id) }}">{{ row.section.course.code }} · {{ row.section.title }}</a>
+        <p>{{ row.meeting.location }}</p>
+      </article>
+      {% endfor %}
+    </section>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  {% else %}<p class="service-empty">No weekly classes are recorded for your enrolled courses.</p>{% endif %}
+</section>
+<section class="panel"><h2>Enrolled courses</h2>
+  {% for section in schedule.sections %}
+  <article class="service-person"><div><a href="{{ url_for('courses.detail', course_id=section.course.id, _anchor='section-' ~ section.id) }}">{{ section.course.code }} · {{ section.title }}</a>
+  <p>CRN {{ section.crn }} · {{ section.teachers|join(', ') or 'Instructor unspecified' }} · {{ section.term }}</p></div></article>
+  {% else %}<p class="service-empty">No enrolled courses.</p>{% endfor %}
+</section>
+{% endblock %}

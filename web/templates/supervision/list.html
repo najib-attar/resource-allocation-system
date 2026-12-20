@@ -1,0 +1,70 @@
+{% extends 'service_base.html' %}
+{% from 'components/ui.html' import icon %}
+{% from 'components/_pagination.html' import pages %}
+{% from 'supervision/_sections.html' import supervision_sections %}
+{% block title %}Supervision | Campus Space{% endblock %}
+{% block page_heading %}Supervision{% endblock %}
+{% block content %}
+<section class="workspace-surface supervision-list">
+  <header class="service-heading">
+    <div>
+      <h1>{{ self.page_heading() }}</h1>
+      <p class="service-intro">Manage your supervision workspaces and academic tasks.</p>
+    </div>
+    <div class="service-heading-actions">
+      <a class="service-button" href="{{ url_for(proposals_endpoint) }}">Supervision proposals</a>
+      {% if side == 'supervisor' or administrative %}
+      <a class="button-primary" href="{{ url_for(new_endpoint) }}">{{ icon('plus', 14) }} {{ 'Register Supervision' if administrative else 'New Supervision' }}</a>
+      {% endif %}
+    </div>
+  </header>
+  {{ supervision_sections(request.blueprint, 'workspaces') }}
+  <nav class="service-tabs" aria-label="Supervision status">
+    {% for value in states %}
+    <a href="{{ url_for(index_endpoint, status=value) }}"{% if value == state %} aria-current="page"{% endif %}>
+      {{ value }}{% if state_counts.get(value) %} <span class="workspace-tab-count">{{ state_counts[value] }}</span>{% endif %}
+    </a>
+    {% endfor %}
+  </nav>
+  {% for item in records %}
+  {% set counts = task_counts.get(item.id) %}
+  {% set primary = primary_advisors[item.id] %}
+  {% set roster = people[item.id] %}
+  <article class="workspace-card supervision-card">
+    <div class="supervision-card-meta">
+      <span>{{ item.kind }}</span>
+      <span class="supervision-status{% if item.status == 'Active' %} is-active{% endif %}">{{ item.status }}</span>
+    </div>
+    <div class="supervision-card-body">
+      <div>
+        <h2><a class="supervision-card-link" href="{{ url_for(detail_endpoint, key=item.id, section='overview') }}">{{ item.title }}</a></h2>
+        {% if primary %}
+        <p>{{ icon('users', 17) }} <span>{{ primary.name|person_name }} <small>· Primary advisor</small></span></p>
+        {% elif roster.supervisor %}
+        <p>{{ icon('users', 17) }} <span>{{ roster.supervisor|map(attribute='name')|map('person_name')|join(', ') }} <small>· Advisors</small></span></p>
+        {% endif %}
+        {% if side in ('supervisor', 'administration') %}
+        <p>{{ icon('users', 17) }} <span>{{ roster.student|map(attribute='name')|map('person_name')|join(', ') or 'None yet' }} <small>· Supervised participants</small></span></p>
+        {% endif %}
+      </div>
+      {{ icon('chevron', 20) }}
+    </div>
+    {% if not administrative %}
+    <div class="supervision-card-footer">
+      <div class="supervision-card-progress">
+        <span>{{ icon('book', 16) }} {{ counts.current if counts else 0 }} current</span>
+        {% if side == 'supervisor' %}
+        <span class="supervision-review">{{ icon('clock', 16) }} {{ counts.review if counts else 0 }} awaiting review</span>
+        {% endif %}
+        <span class="supervision-completed">{{ icon('check', 16) }} {{ counts.completed if counts else 0 }} completed</span>
+      </div>
+      {% if item.status == 'Active' and counts and counts.deadline %}
+      <time datetime="{{ counts.deadline.isoformat() }}" aria-label="Next deadline {{ counts.deadline.strftime('%d %b %Y') }}">{{ icon('calendar', 16) }} {{ counts.deadline.strftime('%d %b %Y') }}</time>
+      {% endif %}
+    </div>
+    {% endif %}
+  </article>
+  {% else %}<div class="workspace-card supervision-card"><p>No {{ state|lower }} supervisions.</p></div>{% endfor %}
+  {{ pages(page, has_next, index_endpoint, {'status': state}) }}
+</section>
+{% endblock %}

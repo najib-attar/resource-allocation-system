@@ -2,17 +2,26 @@
 {% from 'components/ui.html' import icon %}
 {% from 'components/services.html' import status %}
 {% block title %}Resource Waiting Lists{% endblock %}
-{% block page_heading %}Resource waiting lists{% endblock %}
+{% block page_heading %}{{ 'My Waiting Lists' if student_shell else 'Resource waiting lists' }}{% endblock %}
 {% block service_eyebrow %}Waiting lists{% endblock %}
 {% block service_intro %}Follow unavailable resource requests, faculty review and compatible openings.{% endblock %}
 {% block service_actions %}<a class="service-button" href="{{ url_for('waiting.policy') }}">Waiting-list policy</a>{% endblock %}
-{% block service_content %}<section class="panel"><h2>Requests waiting for compatible availability</h2>
-<p>Pre-approval does not reserve a resource. Positions are contextual, not guarantees. <a href="{{ url_for('waiting.policy') }}">Read the policy</a>.</p>
-{% if not policy.noticeMinutes %}<p role="status">Administration must configure minimum advance notice before offers can be issued.</p>{% endif %}
-<div class="equipment-actions">{% if g.principal.role == 'Student' %}<a class="button-primary" href="{{ url_for('rooms.new') }}">Find a room</a><a class="button-secondary" href="{{ url_for('equipment.catalog') }}">Find equipment</a>{% endif %}<form method="post" action="{{ url_for('waiting.refresh') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button-secondary">Recheck my authorized queues</button></form></div></section>
-<section class="panel"><h2>My waiting lists</h2><div class="service-list">
+{% block service_content %}
+{% if not student_shell and not policy.noticeMinutes %}<p class="service-notice" role="status">Administration must configure minimum advance notice before offers can be issued.</p>{% endif %}
+{% set active_states = ['Pending Review', 'Preapproved', 'Offered'] %}
+{% set history = items|rejectattr('status', 'in', active_states)|list %}
+{% if student_shell %}{% set items = items|selectattr('status', 'in', active_states)|list %}{% endif %}
+<section class="panel" aria-label="Waiting requests"><div class="service-list">
 {% set offers = items|selectattr('status', 'equalto', 'Offered')|list %}
 {% set other_entries = items|rejectattr('status', 'equalto', 'Offered')|list %}
-{% for item in offers + other_entries %}<article class="service-row{% if item.status == 'Offered' %} workspace-live-offer{% endif %}"><span class="service-row-icon">{{ icon('room' if item.kind == 'room' else 'equipment',18) }}</span><div><small class="service-row-kind">{{ item.kind|title }} &middot; {{ item.faculty }}{% if item.canReview %} &middot; {{ item.owner|person_name }}{% endif %}</small><h3><a href="{{ url_for('waiting.detail',entry_id=item.id) }}">{{ item.purpose }}</a></h3><p>{{ item.start|university_range(item.end) }}</p>{% if item.status == 'Offered' %}<p>{{ item.offer.resource_label }} &middot; <strong>Confirm by {{ item.offerDeadline|university_time(true) }}</strong></p>{% elif item.position %}<p>{{ item.positionLabel }} #{{ item.position }}</p>{% elif item.offer %}<p>Offer {{ item.offer.status|lower }}</p>{% endif %}</div>{{ status(item.status) }}</article>
-{% else %}<div class="service-empty"><h3>No waiting requests are visible to your account.</h3><p>Unavailable eligible requests can join from the room or equipment form.</p></div>{% endfor %}
-</div></section>{% endblock %}
+{% for item in offers + other_entries %}<article class="service-row{% if item.status == 'Offered' %} workspace-live-offer{% endif %}"><span class="service-row-icon">{{ icon('room' if item.kind == 'room' else 'equipment',18) }}</span><div><small class="service-row-kind">{{ item.kind|title }} &middot; {{ item.faculty }}{% if item.canReview %} &middot; {{ item.owner|person_name }}{% endif %}</small><h3><a href="{{ url_for('waiting.detail',entry_id=item.id) }}">{{ item.purpose }}</a></h3>{% if item.kind == 'equipment' %}<p>{% for line in item.requirements %}{{ line.name }} × {{ line.quantity }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}<p>{{ item.start|university_range(item.end) }}</p>{% if item.status == 'Offered' %}<p>{{ item.offer.resource_label }} &middot; <strong>Confirm by {{ item.offerDeadline|university_time(true) }}</strong></p>{% elif item.position %}<p>{{ item.positionLabel }} #{{ item.position }}</p>{% elif item.offer %}<p>Offer {{ item.offer.status|lower }}</p>{% endif %}</div><div>{{ status(item.status) }}
+{% if item.ownerId == g.principal.user_id and item.status in ['Pending Review','Preapproved'] %}
+<form method="post" action="{{ url_for('waiting.cancel',entry_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="return_to_list" value="yes"><button class="button-secondary">Cancel waiting request</button></form>
+{% endif %}</div></article>
+{% else %}<p class="service-empty">No active waiting requests.</p>{% endfor %}
+</div></section>
+{% if student_shell and history %}
+<details class="panel workspace-history"><summary>Past waiting requests</summary>
+{% for item in history %}<article class="service-person"><div><a href="{{ url_for('waiting.detail',entry_id=item.id) }}">{{ item.purpose }}</a><p>{{ item.start|university_range(item.end) }}</p></div>{{ status(item.status) }}</article>{% endfor %}
+</details>{% endif %}
+{% endblock %}

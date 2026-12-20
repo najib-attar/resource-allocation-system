@@ -1,6 +1,6 @@
 """Published course catalogue and permission-scoped personal and room timetables."""
 
-from flask import Blueprint, Response, abort, g, render_template, request
+from flask import Blueprint, Response, abort, g, redirect, render_template, request, url_for
 
 from .calendar_files import course_calendar
 from .calendar_service import CalendarError
@@ -20,19 +20,16 @@ def create_course_blueprint(database_provider):
     def unavailable(error):
         status = 403 if isinstance(error, PermissionError) else 400
         return render_template("workspace_error.html", status=status, message=str(error),
-                               recovery=("courses.catalog", "course catalogue")), status
+                               recovery=("calendar.index", "University Calendar")), status
 
     @blueprint.get("/")
     def catalog():
-        search = request.args.get("q", "").strip()
-        if len(search) > 120:
-            abort(400, description="Enter a course name, code or CRN of up to 120 characters.")
-        entries = CourseService(database_provider()).catalog(search)
-        return render_template("courses/catalog.html", entries=entries, search=search)
+        return redirect(url_for("courses.mine" if (g.principal.student or g.principal.role == "Instructor") else "calendar.index"))
 
     @blueprint.get("/<int:course_id>")
     def detail(course_id):
-        sections = CourseService(database_provider()).detail(g.principal.user_id, course_id)
+        sections = CourseService(database_provider()).detail(g.principal.user_id, course_id,
+            show_roster_links=g.principal.role == "Instructor")
         if not sections:
             abort(404, description="This course is unavailable in the catalogue.")
         return render_template("courses/detail.html", course=sections[0]["course"], sections=sections)
@@ -40,13 +37,17 @@ def create_course_blueprint(database_provider):
     @blueprint.get("/mine")
     def mine():
         principal = g.principal
-        schedule = CourseService(database_provider()).personal(principal.user_id, principal.role, request.args.get("date"))
+        role = "Student" if principal.student else principal.role
+        schedule = CourseService(database_provider()).personal(principal.user_id, role, request.args.get("date"))
+        if principal.student:
+            return render_template("courses/student_week.html", schedule=schedule)
         return render_template("courses/mine.html", schedule=schedule, teaching=principal.role == "Instructor")
 
     @blueprint.get("/mine/calendar.ics")
     def download_week():
         principal = g.principal
-        schedule = CourseService(database_provider()).personal(principal.user_id, principal.role, request.args.get("date"))
+        role = "Student" if principal.student else principal.role
+        schedule = CourseService(database_provider()).personal(principal.user_id, role, request.args.get("date"))
         if not schedule["classes"]:
             abort(404, description="There are no published classes in the selected week.")
         filename = f"campus-space-courses-{schedule['week']['dates'][0].isoformat()}.ics"
@@ -55,8 +56,7 @@ def create_course_blueprint(database_provider):
 
     @blueprint.get("/rooms")
     def rooms():
-        entries = CourseService(database_provider()).rooms(g.principal.user_id)
-        return render_template("courses/rooms.html", entries=entries)
+        return redirect(url_for("calendar.index"))
 
     @blueprint.get("/rooms/<int:room_id>")
     def room(room_id):

@@ -26,7 +26,7 @@
         </label>
         {% endfor %}
         </fieldset>
-        <label class="ui-field">Purpose <textarea name="purpose" maxlength="2000" rows="2" required></textarea></label>
+        <label class="ui-field workspace-meeting-details">Purpose <textarea name="purpose" maxlength="2000" rows="4" data-meeting-description required></textarea></label>
         {% if not room and not find_room %}
         <label class="ui-field">HTTPS join link <input name="join_url" type="url" maxlength="512"></label>
         {% if not conditional %}<label><input type="checkbox" name="flexible" value="yes"> This online meeting may be considered for a move after confirmation</label>{% endif %}
@@ -41,10 +41,18 @@
 
 {% block service_content %}
 <div class="portal-prototype booking-prototype">
-    <div class="booking-layout">
+    <div{% if not unified_meetings_enabled %} class="booking-layout"{% endif %}>
         <div>
-            <form method="post" class="booking-form" data-guide-form data-room-context{% if result %} data-guide-open-review{% endif %}>
+            <form method="post" class="booking-form{% if unified_meetings_enabled %} panel workspace-student-meeting{% endif %}" data-room-context
+            {% if unified_meetings_enabled %}data-compact-meeting-picker data-cohosts
+              data-lookup-url="{{ url_for('group_meetings.lookup_people') }}"
+              data-initial-attendance='{{ {"requiredIds": form.requiredIds, "cohostIds": form.cohostIds, "optionalIds": form.optionalIds}|tojson }}'
+            {% else %}data-guide-form{% if result %} data-guide-open-review{% endif %}{% endif %}>
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% if supervision_id %}<input type="hidden" name="supervision" value="{{ supervision_id }}">{% endif %}
+                {% if unified_meetings_enabled %}
+                {% include 'components/_compact_meeting_picker.html' %}
+                {% else %}
                 {% include 'components/_workflow_progress.html' %}
                 <fieldset class="ui-card booking-section" data-guide-step="People" data-require-selection="requiredIds" data-selection-hint="Choose at least one required guest.">
                     <legend>Participants</legend>
@@ -67,13 +75,12 @@
                         {{ participant_picker('optionalIds', 'Optional invitees', people, form.optionalIds, false) }}
                     </div>
                 </fieldset>
-                <fieldset class="ui-card booking-section" data-guide-step="Time" data-date-range{% if max_dates %} data-max-dates="{{ max_dates }}"{% endif %}>
-                    <legend>When</legend>
-                    <div class="booking-fields-row">
+                {% endif %}
+                <fieldset class="ui-card booking-section workspace-meeting-details" data-guide-step="Time" data-date-range{% if max_dates %} data-max-dates="{{ max_dates }}"{% endif %}>
+                    <legend>Meeting details</legend>
+                    <div class="workspace-meeting-timing">
                         <label class="ui-field">First date <input name="fromDate" type="date" required min="{{ first }}" max="{{ last }}" value="{{ form.fromDate }}"{% if max_dates %} aria-describedby="meeting-date-limit"{% endif %}></label>
                         <label class="ui-field">Last date <input name="untilDate" type="date" required min="{{ first }}" max="{{ last }}" value="{{ form.untilDate }}"{% if max_dates %} aria-describedby="meeting-date-limit"{% endif %}></label>
-                    </div>
-                    <div class="booking-fields-row">
                         <label class="ui-field">Duration (minutes) <input name="duration" type="number" min="15" max="120" step="15" required value="{{ form.duration }}"></label>
                         <label class="ui-field">Preferred start (optional) <input name="preferredStart" type="datetime-local" value="{{ form.preferredStart }}"></label>
                     </div>
@@ -85,7 +92,7 @@
                     <label class="ui-field">Location
                         <select name="roomId">
                             <option value="">Online</option>
-                            <option value="find"{% if form.findRoom %} selected{% endif %}>Find a room</option>
+                            {% if not supervision_id %}<option value="find"{% if form.findRoom %} selected{% endif %}>Find a room</option>{% endif %}
                             {% for room in rooms %}
                             <option value="{{ room.request_id }}"{% if form.roomId|string == room.request_id|string %} selected{% endif %}>{{ room.name }} · {{ room.start|university_time }} ({{ room.attendee_count }} approved)</option>
                             {% endfor %}
@@ -111,18 +118,18 @@
                     <dt>Required facilities</dt><dd data-review-field="features"></dd>
                     <dt>Preferred start</dt><dd data-review-field="preferredStart"></dd>
                 </dl>
-                {% if unified_meetings_enabled and g.principal.role != "Student" %}
+                {% if unified_meetings_enabled and portal_role != "Student" %}
                 <div>
                     <label><input type="checkbox" name="considerMoves" value="yes"{% if form.considerMoves %} checked{% endif %}> Also consider moving one flexible online meeting</label>
                     <p>A move requires separate consent from everyone affected. Room bookings use direct times.</p>
                 </div>
                 {% endif %}
                 <div class="booking-submit"><button class="ui-button ui-button--primary" type="submit">Find times</button></div>
-                {% if unified_meetings_enabled and g.principal.role != "Student" %}
+                {% if unified_meetings_enabled and portal_role != "Student" %}
                 <details class="ui-card booking-section"><summary>Propose a time manually</summary>
                     <input type="hidden" name="manual_token" value="{{ manual_token }}">
                     <label class="ui-field">Proposed start <input type="datetime-local" name="manualStart"></label>
-                    <label class="ui-field">Purpose <textarea name="manualPurpose" rows="2" maxlength="2000" placeholder="Research discussion, project meeting or another academic purpose"></textarea></label>
+                    <label class="ui-field workspace-meeting-details">Purpose <textarea name="manualPurpose" rows="4" maxlength="2000" data-meeting-description></textarea></label>
                     <label class="ui-field">HTTPS join link <input name="manualJoin" type="url" maxlength="512"></label>
                     <label><input type="checkbox" name="manualFlexible" value="yes"> This online meeting may be considered for a move after confirmation</label>
                     <p>Use an approved room booking for a manual physical proposal. A manual proposal never moves another meeting.</p>
@@ -130,7 +137,7 @@
                 </details>
                 {% endif %}
                 </section>
-                {% include 'components/_workflow_controls.html' %}
+                {% if not unified_meetings_enabled %}{% include 'components/_workflow_controls.html' %}{% endif %}
             </form>
             {% if result %}
             <h2>Suggestions and proposal</h2>
@@ -143,16 +150,16 @@
             {% endif %}
             {% if result.direct or result.moves %}{% include "components/_rehearsal_preference_policy.html" %}{% endif %}
             {{ options(result.direct, 'Direct options', 'direct-options', false, result.room, form.findRoom) }}
-            {% if g.principal.role != 'Student' and not result.room and not form.findRoom and (not unified_meetings_enabled or form.considerMoves) %}{{ options(result.moves, 'Options requiring one move', 'move-options', true, none) }}{% endif %}
+            {% if portal_role != 'Student' and not result.room and not form.findRoom and (not unified_meetings_enabled or form.considerMoves) %}{{ options(result.moves, 'Options requiring one move', 'move-options', true, none) }}{% endif %}
             {% endif %}
         </div>
-        <aside class="booking-guide">
+        {% if not unified_meetings_enabled %}<aside class="booking-guide">
             <div class="ui-card"><h2>Check your availability</h2>
                 <p><a href="{{ url_for('professor.availability', section='preferences') if professor_shell else url_for('group_meeting_preferences.index') }}">Scheduling preferences</a></p>
                 <p><a href="{{ url_for('group_meetings.index') }}">{{ 'Your meetings' if unified_meetings_enabled else 'Your group meetings' }}</a></p>
             </div>
-        </aside>
+        </aside>{% endif %}
     </div>
 </div>
-<script defer src="{{ url_for('static', filename='group-meeting-picker.js') }}"></script>
+<script defer src="{{ url_for('static', filename='student-meetings.js' if unified_meetings_enabled else 'group-meeting-picker.js') }}"></script>
 {% endblock %}

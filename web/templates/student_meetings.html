@@ -1,0 +1,35 @@
+{% extends 'service_base.html' %}
+{% from 'components/services.html' import status %}
+{% from 'components/appointment_rows.html' import appointment_row with context %}
+{% block title %}Meetings | Campus Space{% endblock %}
+{% block page_heading %}Meetings{% endblock %}
+{% block service_actions %}
+<a class="button-primary" href="{{ url_for('appointments.schedule') }}">Schedule a meeting</a>
+<a class="service-button" href="{{ url_for('group_meeting_preferences.index') }}">Availability and preferences</a>
+{% endblock %}
+{% macro meeting_row(meeting) %}
+<article class="service-person"><div><a href="{{ url_for('group_meetings.detail', meeting_id=meeting.id) }}">{{ meeting.purpose }}</a>
+<p>{{ meeting.start_at|university_range(meeting.end_at) }}</p></div>{{ status(meeting.status) }}</article>
+{% endmacro %}
+{% block service_content %}
+{% if actions %}<section class="panel"><h2>Needs your response</h2>
+{% for meeting, label, link in actions %}<p><a href="{{ link }}">{{ label }} · {{ meeting.purpose }}</a></p>{% endfor %}
+</section>{% endif %}
+<section class="panel"><h2>Upcoming meetings</h2>
+{% set scheduled = appointments|selectattr('status','equalto','Confirmed')|selectattr('start','gt',now)|list %}
+{% for meeting in upcoming %}{{ meeting_row(meeting) }}{% endfor %}
+{% for item in scheduled %}{{ appointment_row(item) }}{% endfor %}
+{% if not upcoming and not scheduled %}<p class="service-empty">No upcoming confirmed meetings.</p>{% endif %}
+</section>
+<section class="panel"><h2>Pending requests</h2>
+{% set pending = appointments|selectattr('status','equalto','Pending Approval')|list %}
+{% for meeting, membership in meetings if meeting.status == 'Pending Approval' %}{{ meeting_row(meeting) }}{% endfor %}
+{% for item in pending %}{{ appointment_row(item) }}{% endfor %}
+{% if not pending and not (meetings|map(attribute=0)|selectattr('status','equalto','Pending Approval')|list) %}<p class="service-empty">No pending requests.</p>{% endif %}
+</section>
+<details class="panel workspace-history"><summary>Meeting history</summary>
+{% for meeting, membership in meetings if meeting.status not in ['Pending Approval','Confirmed'] or (meeting.status == 'Confirmed' and meeting.start_at <= now) %}{{ meeting_row(meeting) }}{% endfor %}
+{% for item in appointments if item.status not in ['Pending Approval','Confirmed'] or (item.status == 'Confirmed' and item.start <= now) %}{{ appointment_row(item) }}{% endfor %}
+<p><a href="{{ url_for('appointments.index') }}">Appointment history and invitations</a></p>
+</details>
+{% endblock %}

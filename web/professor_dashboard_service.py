@@ -7,10 +7,11 @@ from sqlalchemy import func, select
 from .calendar_service import aware, local_instant, university_zone
 from .notification_service import NotificationService
 from .personal_schedule_service import select_calendar
-from .persistence.models import User
+from .persistence.models import Supervision, SupervisionMember, User
 from .professor_activity_service import ProfessorActivityService, academic_activity, research_activity
 from .professor_availability import availability_windows
 from .professor_service import ProfessorService
+from .supervision_tasks import task_counts
 from .university_calendar import UniversityCalendarService, selection
 
 
@@ -68,13 +69,22 @@ class ProfessorDashboardService:
                 func.count().filter(open_task, approaching).label('approaching'),
                 func.count().filter(open_task, overdue).label('overdue')
             ).select_from(tasks)).one()._mapping
-            task_preview = {state: preview(tasks, task_status == state,
-                order=(tasks.c.start.desc(), tasks.c.id.desc()), limit=2)
-                for state in ('Pending', 'In Progress', 'Completed')}
             deadlines = preview(tasks, open_task, approaching | overdue, order=(tasks.c.deadline, tasks.c.id))
             notifications = NotificationService(self.database)
             inbox = notifications.read_snapshot(session, actor, limit=3)
             research_updates = notifications.read_snapshot(session, actor, limit=2, kind='delegation')
+            workspaces = select(Supervision.id, Supervision.title).join(SupervisionMember,
+                SupervisionMember.supervision_id == Supervision.id).where(
+                    Supervision.status == 'Active', SupervisionMember.user_id == actor,
+                    SupervisionMember.side == 'supervisor')
+            supervision_tasks = task_counts(actor)
+            task_columns = supervision_tasks.selected_columns
+            supervision_counts = session.execute(supervision_tasks
+                .with_only_columns(task_columns.current, task_columns.review, maintain_column_froms=True)
+                .where(task_columns.supervision_id.in_(workspaces.with_only_columns(Supervision.id)))).one()
+            supervision = dict(active=session.scalar(select(func.count()).select_from(workspaces.subquery())),
+                workspaces=session.execute(workspaces.order_by(Supervision.id.desc()).limit(3)).all(),
+                current=supervision_counts.current, review=supervision_counts.review)
 
             span = {**day, 'end': local_instant(datetime.combine(today + timedelta(days=7), time()), zone,
                                                  check_range=False)}
@@ -102,5 +112,5 @@ class ProfessorDashboardService:
                 today=today, actions=action_cards, actionCount=action_count, todayEvents=today_events[:self.TODAY_LIMIT],
                 todayCount=len(today_events), warnings=sorted(warnings), upcoming=upcoming[:self.LIMIT],
                 upcomingCount=len(upcoming), academicCounts=academic_counts, inputsChanged=changed,
-                researchCounts=research_counts, taskPreview=task_preview, deadlines=deadlines,
-                researchUpdates=research_updates, inbox=inbox)
+                researchCounts=research_counts, deadlines=deadlines,
+                researchUpdates=research_updates, supervision=supervision, inbox=inbox)

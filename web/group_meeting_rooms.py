@@ -5,13 +5,13 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import and_, func, or_, select
 
-from .account_service import is_research_assistant
 from .calendar_service import CalendarError, aware, epoch
 from .persistence.models import (LoginAccount, ReservationSeries, Resource, Role, RoomAccess,
     RoomOrganizerCommitment, RoomPolicy, RoomReservation, StudentRoomRequest, User)
 from .persistence.repository import state_row
 from .room_calendar import room_usage_intervals, valid_approvers
 from .room_booking_policy import physical_meeting_policy
+from .role_access import research_assistant_role, student_role
 
 
 FACILITIES = ("projector", "whiteboard", "computers")
@@ -72,15 +72,16 @@ def group_room_members(session, organizer, participant_ids, *, lock=False):
             or not _valid_actor_id(organizer) or any(not _valid_actor_id(person) for person in participant_ids)
             or len(set(participant_ids)) != len(participant_ids) or organizer not in participant_ids):
         raise MeetingRoomError("Select distinct active meeting participants, including the organizer.")
-    query = (select(User.id, Role.name, User.assistant_type)
+    query = (select(User.id, Role.name, student_role(), research_assistant_role())
             .join(Role, Role.id == User.primary_role_id).join(LoginAccount, LoginAccount.user_id == User.id)
             .where(User.id.in_(participant_ids), func.lower(User.status) == "active", LoginAccount.enabled.is_(True))
             .order_by(User.id))
     if lock:
         query = query.with_for_update(of=(User, LoginAccount))
     roles = {}
-    for user_id, role, assistant_type in session.execute(query):
-        role = "Research Assistant" if is_research_assistant(role, assistant_type) else role
+    for user_id, role, student, assistant in session.execute(query):
+        if role == "TeachingAssistant":
+            role = "Research Assistant" if assistant else "Student" if student else role
         if role in GROUP_ROOM_ROLES:
             roles[user_id] = role
     if set(roles) != set(participant_ids):
@@ -147,12 +148,11 @@ def _approved_rooms(organizer, *, group_pilot=False):
     recurring = select(ReservationSeries.id).where(ReservationSeries.room_request_id == request.id).exists()
     organizer_allowed = select(RoomAccess.user_id).where(
         RoomAccess.resource_id == Resource.id, RoomAccess.user_id == organizer).exists()
-    organizer_role = and_(Role.name == "Student", request.group_participant_ids.is_(None))
+    organizer_role = and_(student_role(), request.group_participant_ids.is_(None))
     if group_pilot:
-        assistant_kind = func.regexp_replace(func.lower(func.btrim(User.assistant_type)), r"\s+", " ", "g")
         organizer_role = or_(organizer_role, and_(request.group_participant_ids.is_not(None),
-            or_(Role.name.in_(GROUP_ROOM_ROLES - {"Research Assistant"}), and_(Role.name == "TeachingAssistant",
-                assistant_kind.in_(("research assistant", "research and teaching"))))))
+            or_(Role.name.in_(GROUP_ROOM_ROLES - {"Research Assistant"}), student_role(),
+                research_assistant_role())))
     return (select(request, Resource, RoomPolicy)
             .join(User, User.id == request.organizer_id)
             .join(Role, Role.id == User.primary_role_id)

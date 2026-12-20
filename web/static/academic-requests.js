@@ -9,7 +9,9 @@
         summary.hidden = !option?.value;
         if (!option?.value) return;
         const data = option.dataset;
-        summary.textContent = `${data.name} · ${data.type} · Capacity ${data.capacity} · Building: ${data.building || "Not specified"} · Facilities: ${data.features || "None recorded"} · ${data.available === "true" ? "In service" : "Out of service"}. This is not a reservation.`;
+        const capacity = data.examCapacity === undefined ? `Capacity ${data.capacity}`
+            : `Normal capacity ${data.capacity} · Exam capacity ${data.examCapacity}`;
+        summary.textContent = `${data.name} · ${data.type} · ${capacity} · Building: ${data.building || "Not specified"} · Facilities: ${data.features || "None recorded"} · ${data.available === "true" ? "In service" : "Out of service"}. This is not a reservation.`;
     }
     resource.addEventListener("change", showResource); showResource();
     const helper = form.querySelector("[data-weekly-helper]");

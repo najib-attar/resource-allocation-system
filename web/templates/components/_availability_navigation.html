@@ -1,4 +1,4 @@
-<nav class="availability-tabs" aria-label="My Availability">
+<nav class="availability-tabs service-tabs" aria-label="My Availability">
   {% set endpoint = 'research_assistant.availability' if research_assistant_shell else 'professor.availability' %}
   {% set office = [] if research_assistant_shell else [('office', 'Office Hours', url_for('appointments.availability'))] %}
   {% set sections = [('overview', 'Overview', url_for(endpoint))] + office + [
@@ -7,6 +7,6 @@
     ('blocks', 'Personal Blocks', url_for('appointments.calendar', section='blocks'))
   ] %}
   {% for key, label, href in sections %}
-    <a class="service-button" href="{{ href }}"{% if availability_section == key %} aria-current="page"{% endif %}>{{ label }}</a>
+    <a href="{{ href }}"{% if availability_section == key %} aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>

@@ -1,6 +1,7 @@
 """Signed, revocable application sessions and CSRF; no client-assigned identity."""
 
 from datetime import timedelta
+from hashlib import sha256
 import hmac
 import os
 import secrets
@@ -10,6 +11,8 @@ from flask import abort, current_app, g, redirect, render_template, request, ses
 from .account_service import AccountService
 from .cdmcs_runtime import RUNTIME_EXTENSION
 
+ACADEMIC_PORTALS = {"Student": "student.home", "TeachingAssistant": "research_assistant.home"}
+
 
 def csrf_token():
     if "csrf" not in session:
@@ -17,14 +20,18 @@ def csrf_token():
     return session["csrf"]
 
 
-def home_endpoint(principal):
+def home_endpoint(principal, portal_role=None):
     if principal.administrator:
         return "administration.home"
+    if principal.dual_academic_portals and portal_role in ACADEMIC_PORTALS:
+        return ACADEMIC_PORTALS[portal_role]
     if principal.role == "Instructor":
         return "professor.home"
+    if principal.role == "Student":
+        return "student.home"
     if principal.research_assistant:
         return "research_assistant.home"
-    if principal.role == "Student":
+    if principal.student:
         return "student.home"
     if principal.role == "Staff":
         return "staff.home"
@@ -37,9 +44,13 @@ def init_security(app, database_provider):
                       SESSION_COOKIE_SECURE=os.environ.get("RESOURCE_ALLOCATION_SECURE_COOKIE", "0") == "1",
                       PERMANENT_SESSION_LIFETIME=timedelta(hours=8))
     app.jinja_env.globals["csrf_token"] = csrf_token
+    app.jinja_env.globals["student_draft_completed"] = lambda: session.pop("student_draft_completed", "")
+    app.jinja_env.globals["student_draft_scope"] = lambda: sha256(csrf_token().encode()).hexdigest()[:32]
 
     @app.before_request
     def authenticate_request():
+        if request.endpoint and request.endpoint.endswith(".supervision_task") and request.method == "POST":
+            request.max_content_length = 2 * 1024 * 1024 + 65536
         if request.endpoint == "static":
             return None
         if RUNTIME_EXTENSION in current_app.extensions and request.remote_addr != "127.0.0.1":
@@ -71,8 +82,22 @@ def init_security(app, database_provider):
             return None
         if g.principal is None:
             return redirect(url_for("login", next=request.path))
+        g.portal_role = ("Student" if g.principal.student and not g.principal.research_assistant
+                         else g.principal.role)
+        if g.principal.dual_academic_portals:
+            selected = session.get("academic_portal")
+            if selected in ACADEMIC_PORTALS:
+                g.portal_role = selected
+            if request.blueprint == "student":
+                g.portal_role = "Student"
+            elif request.blueprint == "research_assistant":
+                g.portal_role = "TeachingAssistant"
+        else:
+            session.pop("academic_portal", None)
+        if request.endpoint == "switch_portal":
+            return None
         if request.endpoint and request.endpoint.startswith("student."):
-            if g.principal.role != "Student":
+            if not g.principal.student:
                 abort(403, description="Student access required.")
             return None
         if request.endpoint and request.endpoint.startswith("professor."):
@@ -108,7 +133,7 @@ def init_security(app, database_provider):
             return None
         if not g.principal.administrator:
             if request.endpoint == "index":
-                return redirect(url_for(home_endpoint(g.principal)))
+                return redirect(url_for(home_endpoint(g.principal, g.portal_role)))
             abort(403, description="University administration access required. Your own calendar is available in Appointments.")
 
     @app.route("/login", methods=["GET", "POST"])
@@ -129,6 +154,14 @@ def init_security(app, database_provider):
                     target = url_for(home_endpoint(principal))
                 return redirect(target)
         return render_template("login.html", error=error), 401 if error else 200
+
+    @app.post("/account/portal")
+    def switch_portal():
+        target = request.form.get("portal")
+        if not g.principal.dual_academic_portals or target not in ACADEMIC_PORTALS:
+            abort(403, description="This portal is unavailable for your account.")
+        session["academic_portal"] = target
+        return redirect(url_for(ACADEMIC_PORTALS[target]), code=303)
 
     @app.post("/logout")
     def logout():

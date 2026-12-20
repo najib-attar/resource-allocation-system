@@ -3,8 +3,10 @@
 import json
 import os
 import subprocess
+from collections import defaultdict
 
 from .backend_executable import resolve_backend_executable
+from .classroom_seating import peak_occupancy
 
 
 PROTOCOL_VERSION = 1
@@ -40,6 +42,9 @@ def validate_result(result, snapshot):
     require(not result["errors"], "success with errors")
     expected = {item["id"]: item for item in snapshot["requests"]}
     spaces = {item["id"]: item for item in snapshot["spaces"]}
+    if any("examCapacity" in space for space in spaces.values()) and any(
+            request["type"] == "Exam" for request in expected.values()):
+        require(result.get("examCapacitySupported") is True, "backend must be rebuilt for exam seating")
     decisions = {}
     for item in result["requestResults"]:
         require(isinstance(item, dict), "request decision")
@@ -64,6 +69,7 @@ def validate_result(result, snapshot):
         decisions[rid] = item
     require(set(decisions) == set(expected), "incomplete request decisions")
     allocation_ids = set()
+    exam_use = defaultdict(list)
     for item in result["allocations"]:
         require(isinstance(item, dict), "allocation")
         rid, sid, aid = item.get("requestId"), item.get("spaceId"), item.get("allocationId")
@@ -72,10 +78,17 @@ def validate_result(result, snapshot):
         allocation_ids.add(aid)
         require(valid_slot(item.get("slot")) and number(item.get("assignedParticipants"), 1)
                 and number(item.get("spaceCapacity"), 1), "allocation time/capacity")
+        if expected[rid]["type"] == "Exam" and "examCapacity" in spaces[sid]:
+            require(number(item.get("spaceExamCapacity")) and item["spaceExamCapacity"] == spaces[sid]["examCapacity"],
+                    "exam capacity mismatch")
+            slot = item["slot"]
+            exam_use[sid, slot["day"]].append((slot["startMinutes"], slot["endMinutes"], item["assignedParticipants"]))
         for key in ("spaceName", "spaceType", "building"):
             require(isinstance(item.get(key), str), key)
         require(isinstance(item.get("requiredParticipantIds"), list)
                 and all(number(pid) for pid in item["requiredParticipantIds"]), "requiredParticipantIds")
+    for (sid, _), intervals in exam_use.items():
+        require(peak_occupancy(intervals) <= spaces[sid]["examCapacity"], "exam seating capacity exceeded")
     suggested = set()
     for group in result["suggestions"]:
         require(isinstance(group, dict), "suggestion group")

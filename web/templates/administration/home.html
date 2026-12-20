@@ -1,36 +1,56 @@
-{% extends 'service_base.html' %}
+{% extends 'dashboard_base.html' %}
+{% from 'components/_workspace_metrics.html' import metric %}
 {% from 'components/ui.html' import icon %}
 {% from 'components/services.html' import status %}
 {% block title %}Administration Home | Campus Space{% endblock %}
 {% block page_heading %}Administration Home{% endblock %}
-{% block service_eyebrow %}Overview{% endblock %}
-{% block service_intro %}Welcome, {{ home.name|person_name }}.{% endblock %}
-{% block service_actions %}<a class="service-button" href="{{ url_for('administration.reports', domain='allocation', run_page=1) }}">Allocation run history</a>{% if group_meetings_enabled %}<a class="service-button" href="{{ url_for('group_meetings.index') }}">{{ 'Meetings' if unified_meetings_enabled else 'Group meetings' }}</a>{% endif %}{% endblock %}
-{% block service_content %}
-{% include "components/_workspace_actions.html" %}
-{% set labels={'academic':'Academic eligibility','rooms':'Room decisions','equipment':'Equipment decisions','waiting':'Waiting-list reviews','issues':'Open resource issues'} %}
+{% block dashboard_actions %}<a class="service-button" href="{{ url_for('administration.reports', domain='allocation', run_page=1) }}">Allocation run history</a>{% endblock %}
+{% set labels = {'academic':'Academic eligibility','rooms':'Room decisions','equipment':'Equipment decisions','waiting':'Waiting-list reviews','issues':'Open resource issues'} %}
+{% block dashboard_metrics %}
+<nav class="home-dashboard-metrics" aria-label="Action queue totals">
+  {% set symbols = {'academic':'check','rooms':'room','equipment':'equipment','waiting':'clock','issues':'info'} %}
+  {% for key, queue in home.queues.items() %}
+    {{ metric(url_for('administration.home', queue=key, _anchor='action-queues'), labels[key], queue.count, symbols[key]) }}
+  {% endfor %}
+</nav>
+{% endblock %}
+{% block dashboard_content %}
 {% if home.legacyOutstanding %}<p class="service-notice" role="alert"><strong>{{ home.legacyOutstanding }} legacy review(s) outstanding.</strong> Replacement allocation is blocked. Existing published reservations remain in force. <a href="{{ url_for('eligibility.index') }}">Review legacy requests</a>.</p>{% endif %}
-<section class="panel"><h2>Your action queues</h2><p>Academic eligibility is an administrator responsibility. Operational queues show only the faculties where you are currently designated.</p>
-<div class="admin-metrics">{% for key,queue in home.queues.items() %}<a href="{{ url_for('administration.home',queue=key) }}#action-queues"><strong>{{ queue.count }}</strong><span>{{ labels[key] }}</span></a>{% endfor %}</div>
-<p class="student-card-note">Academic requests you own require another administrator. Room and equipment decisions require a current designated assignment.</p></section>
-<div class="admin-grid admin-grid-two">
+<section class="panel" id="action-queues">
+  <div class="home-section-heading"><h2>Pending actions</h2><a href="{{ url_for('eligibility.index') }}">Review eligibility</a></div>
+  <form method="get" class="home-queue-filter">
+    <label for="queue">Show queue</label>
+    <select name="queue" id="queue"><option value="all">All assigned queues</option>{% for key, label in labels.items() %}<option value="{{ key }}"{% if home.queue == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <button class="button-secondary" type="submit">Apply</button>
+  </form>
+  <p class="student-card-note">Academic requests you own require another administrator. Operational decisions are limited to your assigned faculties.</p>
+  {% for key, queue in home.queues.items() if home.queue in ['all', key] and queue['items'] %}
+  <section class="home-queue" aria-label="{{ labels[key] }}">
+    <h3>{{ labels[key] }} <span class="admin-count">{{ queue.count }}</span></h3>
+    <div class="service-list">
+      {% for item in queue['items'] %}
+      <article class="service-row"><span class="service-row-icon">{{ icon('clock', 18) }}</span>
+        <div><h4><a href="{{ url_for(queue.endpoint, **{queue.parameter: item.id}) }}">#{{ item.id }} · {{ item.title or labels[key] }}</a></h4></div>{{ status(item.status) }}
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% else %}<p class="service-empty">No pending actions in the selected queues.</p>
+  {% endfor %}
+</section>
+<div class="home-dashboard-grid">
   <section class="panel" aria-labelledby="waiting-follow-up"><h2 id="waiting-follow-up">Waiting-list offers · {{ home.followUp.offerCount }}</h2>
-    <p>Live holds in your designated room or custody scope.</p>
     <ul>{% for item in home.followUp.offers %}<li><a href="{{ url_for('waiting.detail', entry_id=item.id) }}">{{ item.title }}</a> · Confirm by {{ item.due|university_time }}</li>{% else %}<li>No live offers in your scope.</li>{% endfor %}</ul>
     <a href="{{ url_for('waiting.index') }}">Open waiting lists</a>
   </section>
   <section class="panel" aria-labelledby="overdue-follow-up"><h2 id="overdue-follow-up">Overdue equipment requests · {{ home.followUp.overdueCount }}</h2>
-    <p>Requests with physically checked-out units past their due time in your custody faculties.</p>
     <ul>{% for item in home.followUp.overdue %}<li><a href="{{ url_for('equipment.detail', request_id=item.id) }}">{{ item.title }}</a> · {{ item.units }} overdue · Since {{ item.due|university_time }}</li>{% else %}<li>No overdue equipment in your scope.</li>{% endfor %}</ul>
     <a href="{{ url_for('equipment.index') }}">Open equipment desk</a>
   </section>
 </div>
-<section class="panel" id="action-queues"><h2>Pending actions</h2><form method="get" class="workspace-inline-form"><label for="queue">Show queue</label><select name="queue" id="queue"><option value="all">All assigned queues</option>{% for key,label in labels.items() %}<option value="{{ key }}"{% if home.queue==key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select><button type="submit">Refresh queues</button></form>
-
-{% for key,queue in home.queues.items() if home.queue in ['all',key] %}<section class="admin-queue" aria-label="{{ labels[key] }}"><h3>{{ labels[key] }} <span class="admin-count">{{ queue.count }}</span></h3><div class="service-list">{% for item in queue['items'] %}<article class="service-row"><span class="service-row-icon">{{ icon('clock',18) }}</span><div><h4><a href="{{ url_for(queue.endpoint,**{queue.parameter:item.id}) }}">#{{ item.id }} · {{ item.title or labels[key] }}</a></h4></div>{{ status(item.status) }}</article>{% else %}<p class="service-empty">No actions await you in this queue.</p>{% endfor %}</div></section>{% endfor %}</section>
-<div class="admin-grid admin-grid-two"><section class="panel"><h2>Current academic allocation</h2>{% if home.activeRun %}<p>Effective version {{ home.effectiveVersion }} · Ordinary run #{{ home.activeRun.id }} · {{ home.activeRun.created|university_time }}</p><p>Strategy: {{ home.activeRun.strategy }}</p><div class="service-metrics"><div><strong>{{ home.allocationStates.get('Approved',0) }}</strong><span>Engine-approved requests</span></div><div><strong>{{ home.allocationStates.get('Rejected',0) }}</strong><span>Unallocated requests</span></div></div>{% if home.activeRun.inputsChanged %}<p class="service-notice">Academic inputs or eligibility have changed. Existing allocation results remain active until an authorized replacement.</p>{% endif %}{% else %}<p>No academic allocation has been published.</p>{% endif %}<p>{{ home.publicDated }} active allocation requests have public calendar visibility and a dated binding.</p><a href="{{ url_for('allocation_summary') }}">Inspect allocation results</a></section>
-<section class="panel"><h2>Your service updates</h2><p><strong>{{ home.unread }}</strong> unread notification(s), addressed to your account.</p><a href="{{ url_for('notifications.index') }}">Open Inbox</a><p>Use the academic eligibility queue to find decisions awaiting your review.</p><div class="service-metrics"><div><strong>{{ home.resources }}</strong><span>Campus space records</span></div><div><strong>{{ home.equipmentUnits }}</strong><span>Units in your custody faculties</span></div></div><p class="student-card-note">Inventory counts do not imply current availability or physical possession.</p></section></div>
-<section class="panel" id="recent-runs"><h2>Recent allocation runs</h2><p>Latest five attempts, including unsuccessful runs. Current assignments come from the active effective publication.</p><div class="service-list">{% for run in home.runs %}<article class="service-row"><span class="service-row-icon">{{ icon('book',18) }}</span><div><h3><a href="{{ url_for('administration.run',run_id=run.id) }}">Run #{{ run.id }} · {{ run.strategy }}</a></h3><p>{{ run.created|university_time }}</p></div>{{ status(run.status) }}</article>{% else %}<p class="service-empty">No allocation attempts recorded.</p>{% endfor %}</div></section>
+<div class="home-dashboard-grid"><section class="panel"><h2>Current academic allocation</h2>{% if home.activeRun %}<p>Effective version {{ home.effectiveVersion }} · Ordinary run #{{ home.activeRun.id }} · {{ home.activeRun.created|university_time }}</p><p>Strategy: {{ home.activeRun.strategy }}</p><dl class="home-dashboard-counts"><div><dt>Engine-approved requests</dt><dd>{{ home.allocationStates.get('Approved',0) }}</dd></div><div><dt>Unallocated requests</dt><dd>{{ home.allocationStates.get('Rejected',0) }}</dd></div></dl>{% if home.activeRun.inputsChanged %}<p class="service-notice">Academic inputs or eligibility have changed. Existing allocation results remain active until an authorized replacement.</p>{% endif %}{% else %}<p>No academic allocation has been published.</p>{% endif %}<p>{{ home.publicDated }} active allocation requests have public calendar visibility and a dated binding.</p><a href="{{ url_for('allocation_summary') }}">Inspect allocation results</a></section>
+<section class="panel"><h2>Your service updates</h2><p><strong>{{ home.unread }}</strong> unread notification(s), addressed to your account.</p><a href="{{ url_for('notifications.index') }}">Open Inbox</a><dl class="home-dashboard-counts"><div><dt>Campus space records</dt><dd>{{ home.resources }}</dd></div><div><dt>Units in your custody faculties</dt><dd>{{ home.equipmentUnits }}</dd></div></dl><p class="student-card-note">Inventory counts do not imply current availability or physical possession.</p></section></div>
+<section class="panel" id="recent-runs"><h2>Recent allocation runs</h2><div class="service-list">{% for run in home.runs %}<article class="service-row"><span class="service-row-icon">{{ icon('book',18) }}</span><div><h3><a href="{{ url_for('administration.run',run_id=run.id) }}">Run #{{ run.id }} · {{ run.strategy }}</a></h3><p>{{ run.created|university_time }}</p></div>{{ status(run.status) }}</article>{% else %}<p class="service-empty">No allocation attempts recorded.</p>{% endfor %}</div></section>
 <section class="panel"><h2>Configuration gaps</h2>
 <ul>
   <li><a href="{{ url_for('administration.academic', tab='unresolved') }}">{{ home.unresolved }} academic records without dated bindings</a></li>
@@ -41,5 +61,5 @@
 </ul>
 <div class="service-actions"><a href="{{ url_for('rooms.index') }}">Room service</a><a href="{{ url_for('feedback.index', scope='managed') }}">Assigned resource issues</a></div>
 {% if home.inventories %}<h3>Your faculty inventory desks</h3><div class="service-actions">{% for faculty in home.inventories %}<a href="{{ url_for('equipment.inventory',faculty_id=faculty.id) }}">{{ faculty.name }}</a>{% endfor %}</div><p class="student-card-note">Up to 20 assigned faculty desks. The equipment service lists all authorized desks.</p>{% endif %}
-<h3>Personal planning</h3><div class="service-actions">{% if not unified_meetings_enabled %}<a href="{{ url_for('appointments.index') }}">My appointments</a>{% endif %}<a href="{{ url_for('appointments.calendar') }}">My schedule &amp; blocks</a>{% if g.principal.role=='Instructor' %}<a href="{{ url_for('professor.home') }}">Professor services</a><a href="{{ url_for('appointments.availability') }}">Office hours</a>{% elif g.principal.role=='Student' %}<a href="{{ url_for('student.home') }}">Student services</a>{% endif %}</div><p class="student-card-note">Account provisioning remains a trusted operator task. Unrestricted resource editing and exports are not available.</p></section>
+<h3>Personal planning</h3><div class="service-actions">{% if not unified_meetings_enabled %}<a href="{{ url_for('appointments.index') }}">My appointments</a>{% endif %}<a href="{{ url_for('appointments.calendar') }}">My schedule &amp; blocks</a>{% if g.principal.role=='Instructor' %}<a href="{{ url_for('professor.home') }}">Professor services</a><a href="{{ url_for('appointments.availability') }}">Office hours</a>{% elif g.principal.role=='Student' %}<a href="{{ url_for('student.home') }}">Student services</a>{% endif %}</div></section>
 {% endblock %}

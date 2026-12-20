@@ -73,6 +73,7 @@ Json slotJson(const TimeSlot& value) {
 
 Json envelope(const std::string& runId, const std::string& strategy, const std::string& status) {
     return {{"protocolVersion", JsonEngineProtocol::Version}, {"engineVersion", engineVersion},
+            {"examCapacitySupported", true},
             {"runId", runId}, {"strategy", strategy}, {"status", status},
             {"requestResults", Json::array()}, {"allocations", Json::array()},
             {"suggestions", Json::array()}, {"errors", Json::array()}};
@@ -131,6 +132,10 @@ Json executeValidated(const Json& input) {
             number(value, "capacity", 1), flag(features, "projector"), flag(features, "whiteboard"),
             flag(features, "computers"), flag(value, "available"), text(value, "building")));
         require(domain.spaces.back() != nullptr, "space type");
+        if (value.contains("examCapacity")) {
+            domain.spaces.back()->setExamCapacity(number(value, "examCapacity", 0,
+                                                        domain.spaces.back()->getCapacity()));
+        }
         spaces[id] = domain.spaces.back().get();
         domain.data.spaces.push_back(spaces[id]);
     }
@@ -223,6 +228,7 @@ Json executeValidated(const Json& input) {
         output["allocations"].push_back({{"allocationId", allocation.getId()}, {"requestId", allocation.getRequestId()},
             {"spaceId", space->getId()}, {"spaceName", space->getName()}, {"spaceType", space->getType()},
             {"building", space->getBuilding()}, {"spaceCapacity", space->getCapacity()},
+            {"spaceExamCapacity", space->getExamCapacity()},
             {"slot", slotJson(allocation.getTimeSlot())}, {"assignedParticipants", allocation.getAssignedParticipants()},
             {"requiredParticipantIds", allocation.getRequiredParticipantIds()}});
     }

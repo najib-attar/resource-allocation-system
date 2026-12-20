@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
+from .role_access import student_role
 from .calendar_service import (COMMITMENT_MODELS, CalendarError, assert_commitments_compatible, aware, calendar_snapshot,
                                epoch, expand_weekly, university_zone)
 from .persistence.models import (AcademicPeriod, Appointment, AppointmentCommitment, AppointmentEvent,
@@ -34,8 +35,8 @@ def find_student_invitee(session, organizer, identity, eligible_ids=None):
     if not identity or len(identity) > 254:
         return None
     identifier = func.lower(User.email) == identity.lower() if "@" in identity else User.student_no == identity
-    query = select(User.id, User.name).join(Role, Role.id == User.primary_role_id).where(
-        identifier, User.id != organizer, Role.name == "Student", func.lower(User.status) == "active")
+    query = select(User.id, User.name).where(
+        identifier, User.id != organizer, student_role(), func.lower(User.status) == "active")
     if eligible_ids is not None:
         query = query.where(User.id.in_(eligible_ids))
     matches = session.execute(query.limit(2)).all()
@@ -58,9 +59,10 @@ class AppointmentService:
             faculties = [item for item in units if item.unit_type == "Faculty"]
             roles = {item.id: item.name for item in session.scalars(select(Role))}
             professors, students = [], []
-            for user in session.scalars(select(User).where(func.lower(User.status) == "active").order_by(User.name, User.id)):
+            for user, student in session.execute(select(User, student_role()).where(
+                    func.lower(User.status) == "active").order_by(User.name, User.id)):
                 role = roles[user.primary_role_id]
-                if role == "Student" and include_students:
+                if student and include_students:
                     students.append({"id": user.id, "name": user.name, "unit": unit_names.get(user.primary_unit_id, "")})
                 if role != "Instructor":
                     continue
@@ -79,10 +81,12 @@ class AppointmentService:
         if any(type(item) is not int or item <= 0 for item in ids) or len(set(ids)) != len(ids):
             raise AppointmentError("Participants must be distinct existing university users.")
         roles = {item.id: item.name for item in session.scalars(select(Role))}
-        users = {item.id: item for item in session.scalars(select(User).where(User.id.in_(ids)))}
+        people = {user.id: (user, student) for user, student in session.execute(
+            select(User, student_role()).where(User.id.in_(ids)))}
         for pid in ids:
-            expected = "Instructor" if pid in professors else "Student"
-            if pid not in users or users[pid].status.casefold() != "active" or roles[users[pid].primary_role_id] != expected:
+            user, student = people.get(pid, (None, False))
+            if user is None or user.status.casefold() != "active" or not (
+                    roles[user.primary_role_id] == "Instructor" if pid in professors else student):
                 raise AppointmentError("Select active students and professors with the appropriate university roles.")
         if faculty is not None:
             unit = session.get(OrganizationUnit, faculty)
@@ -91,7 +95,7 @@ class AppointmentService:
             parents = {item.id: item.parent_id for item in session.scalars(select(OrganizationUnit))}
             validate_unit_hierarchy(parents)
             for pid in professors:
-                ancestor = users[pid].primary_unit_id
+                ancestor = people[pid][0].primary_unit_id
                 while ancestor is not None and ancestor != faculty:
                     ancestor = parents[ancestor]
                 if ancestor is None:
@@ -136,7 +140,10 @@ class AppointmentService:
         if state.calendar_revision != revision:
             raise AppointmentError("Calendar availability changed during evaluation. Please retry with current times.")
 
-    def submit(self, organizer, professors, invitees, purpose, duration, start, faculty=None):
+    def submit(self, organizer, professors, invitees, purpose, duration, start, faculty=None, *,
+               deduplicate=False, supervision_id=None):
+        from .supervision_service import meeting_link
+
         start = aware(start)
         if type(duration) is not int or not 1 <= duration <= 1440:
             raise AppointmentError("Appointment duration must be 1-1440 minutes.")
@@ -150,7 +157,20 @@ class AppointmentService:
         with self.database.transaction() as session:
             self._current(state_row(session, True), revision)
             self.validate_participants(session, organizer, professors, invitees, faculty)
-            record = Appointment(organizer_id=organizer, purpose=purpose.strip(), duration_minutes=duration, start_at=start, end_at=end)
+            meeting_link(session, organizer, "student", supervision_id, [*professors, *invitees])
+            if deduplicate:
+                previous = session.scalars(select(Appointment).where(
+                    Appointment.organizer_id == organizer, Appointment.start_at == start,
+                    Appointment.supervision_id == supervision_id,
+                    Appointment.end_at == end, Appointment.purpose == purpose.strip(),
+                    Appointment.status.in_(("Pending Approval", "Confirmed"))))
+                for match in previous:
+                    required = set(session.scalars(select(AppointmentProfessor.user_id).where(AppointmentProfessor.appointment_id == match.id)))
+                    optional = set(session.scalars(select(AppointmentInvitation.user_id).where(AppointmentInvitation.appointment_id == match.id)))
+                    if required == set(professors) and optional == set(invitees):
+                        return match.id
+            record = Appointment(organizer_id=organizer, purpose=purpose.strip(), duration_minutes=duration,
+                                 start_at=start, end_at=end, supervision_id=supervision_id)
             session.add(record)
             session.flush()
             session.add_all(AppointmentProfessor(appointment_id=record.id, user_id=pid, revision=1) for pid in professors)

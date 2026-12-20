@@ -11,7 +11,7 @@
 <button type="submit">Find equipment</button>
 </form></section>
 {% if searched %}
-<form method="post" action="{{ url_for('equipment.catalog') }}" id="equipment-borrow-form" data-equipment-basket>
+<form method="post" action="{{ url_for('equipment.catalog') }}" id="equipment-borrow-form" data-equipment-basket data-draft="equipment" data-draft-fields="faculty start due reservationMode academicPeriod recurrenceStart recurrenceEnd recurrenceTime recurrenceDays approvalMode qty_*"{% if request.method == 'POST' %} data-draft-server-values{% endif %}>
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="submission_key" value="{{ submission_key }}">
 {% if preview_token %}<input type="hidden" name="previewToken" value="{{ preview_token }}">{% endif %}
 <input type="hidden" name="catalogSearch" value="{{ search }}"><input type="hidden" name="catalogFaculty" value="{{ faculty_filter or '' }}">

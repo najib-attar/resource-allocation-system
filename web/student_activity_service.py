@@ -4,12 +4,13 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import DateTime, and_, case, cast, false, func, literal, or_, select, union_all
 
+from .role_access import student_role
 from .calendar_service import CalendarError, aware, university_zone
 from .persistence.models import (
     Appointment, AppointmentInvitation, BorrowItem, BorrowRequest, EquipmentReservation,
     GroupMeeting, GroupMeetingCommitment, GroupMeetingConsent, GroupMeetingParticipant, GroupMeetingReschedule,
     GroupMeetingRescheduleDecision, LoginAccount, ReservationOccurrence, ReservationSeries,
-    Role, RoomInvitation, StudentRoomRequest, User, WaitingListEntry, WaitingOffer,
+    RoomInvitation, StudentRoomRequest, User, WaitingListEntry, WaitingOffer,
 )
 from .persistence.repository import state_row
 from .recurring_records import dated_occurrences
@@ -28,9 +29,9 @@ DETAILS = {'appointment': ('appointments.detail', 'appointment_id'), 'meeting': 
 def student_identity(session, actor):
     if type(actor) is not int or actor <= 0:
         raise PermissionError('Student access required.')
-    student = session.scalar(select(User).join(Role, Role.id == User.primary_role_id)
+    student = session.scalar(select(User)
         .join(LoginAccount, LoginAccount.user_id == User.id).where(User.id == actor,
-            User.status.ilike('active'), Role.name == 'Student', LoginAccount.enabled.is_(True)))
+            User.status.ilike('active'), student_role(), LoginAccount.enabled.is_(True)))
     if student is None:
         raise PermissionError('Student access required.')
     return student

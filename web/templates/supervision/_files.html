@@ -1,0 +1,35 @@
+{% from 'components/ui.html' import icon %}
+{% from 'components/_pagination.html' import pages %}
+<div class="supervision-section-heading">
+  <h2>Shared files</h2>
+  {% if record.status == 'Active' %}
+  <details>
+    <summary class="supervision-inline-action">{{ icon('arrow', 16) }} Upload file</summary>
+    <form class="panel" method="post" enctype="multipart/form-data" action="{{ url_for(request.blueprint ~ '.supervision_upload', key=record.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>PDF or TXT, up to 2 MiB <input type="file" name="attachment" accept=".pdf,.txt" required></label>
+      <button class="button-primary" type="submit">Upload file</button>
+    </form>
+  </details>
+  {% endif %}
+</div>
+<section class="panel{% if not shared_files %} supervision-empty{% endif %}">
+  {% for file in shared_files %}
+  <article class="service-person">
+    <div><a href="{{ url_for(request.blueprint ~ '.supervision_file', key=record.id, file_id=file.id) }}">{{ file.filename }}</a>
+    <p>{{ file.name|person_name }} · {{ file.created_at|university_time }}</p></div>
+  </article>
+  {% else %}{{ icon('book', 27) }}<p>No shared files yet.</p>{% endfor %}
+</section>
+{% if files %}
+<section class="panel">
+  <h2>Task attachments</h2>
+  {% for task_id, title, event_id, filename in files %}
+  <article class="service-person">
+    <a href="{{ url_for(request.blueprint ~ '.supervision_attachment', task_id=task_id, event_id=event_id) }}">{{ filename }}</a>
+    <a href="{{ url_for(task_endpoint, task_id=task_id) }}">{{ title }}</a>
+  </article>
+  {% endfor %}
+</section>
+{% endif %}
+{{ pages(page, has_next, detail_endpoint, {'key': record.id, 'section': 'files'}) }}

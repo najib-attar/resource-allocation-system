@@ -50,10 +50,16 @@ def person_busy(session, actor, start, end, active_run=None, exclude_request=Non
     return values, not unresolved
 
 
-def room_usage_intervals(session, room_ids, start, end, active_run_id=None, exclude_request=None):
+def room_usage_intervals(session, room_ids, start, end, active_run_id=None, exclude_request=None, *, include_exams=True):
     """One anonymous occupied-interval projection for scheduling and room pages."""
     busy, unresolved = academic_room_intervals(session, room_ids, start, end)
     busy.extend(teaching_room_intervals(session, room_ids, start, end))
+    if include_exams and room_ids:
+        from .examination_service import approved_exams
+        allowed = set(room_ids)
+        busy.extend({"resourceId": room["id"], "start": epoch(exam.start_at), "end": epoch(exam.end_at)}
+                    for exam in session.scalars(approved_exams(start, end))
+                    for room in exam.rooms if room["id"] in allowed)
     for model in (RoomClosure, RoomReservation):
         query = select(model).where(model.resource_id.in_(room_ids), model.start_at < end, model.end_at > start)
         if model is RoomReservation and exclude_request is not None:
@@ -114,6 +120,15 @@ def assert_room_publication(session, run_id=None):
                  for model in (RoomReservation, RoomClosure) for row in session.scalars(select(model))]
     protected.extend((row.room_id, row.start_at, row.end_at) for row in session.scalars(
         select(WaitingResourceHold).where(WaitingResourceHold.room_id.is_not(None))))
+    from datetime import datetime, timezone
+    from .persistence.models import ExamSitting
+    exams = session.scalars(select(ExamSitting).where(ExamSitting.status == "Approved",
+        ExamSitting.end_at > datetime.now(timezone.utc))).all()
+    for exam in exams:
+        protected.extend((room["id"], exam.start_at, exam.end_at) for room in exam.rooms)
+        busy, unresolved = legacy_intervals(session, exam.people, exam.start_at, exam.end_at, include_exams=False)
+        if busy or unresolved:
+            raise CalendarError("Academic allocation conflicts with a confirmed dated examination.")
     if protected:
         values, unresolved = academic_room_intervals(session, {rid for rid, _, _ in protected},
             min(start for _, start, _ in protected), max(end for _, _, end in protected))

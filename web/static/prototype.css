@@ -5,16 +5,9 @@
 .portal-prototype h3 { font-size: 15px; font-weight: 600; line-height: 1.45; }
 .portal-prototype p { line-height: 1.6; }
 .portal-prototype a { text-underline-offset: 3px; }
-.ui-card { min-width: 0; padding: 24px; background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: var(--ui-radius); box-shadow: var(--ui-shadow); }
 .ui-section-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
 .ui-section-heading h2 { margin: 0; }
 .ui-note { color: var(--ui-muted); font-size: 12px; margin-bottom: 16px; }
-.ui-button { display: inline-flex; justify-content: center; align-items: center; gap: 9px; padding: 12px 16px; min-height: 44px; border: 1px solid transparent; border-radius: var(--ui-radius-sm); font: inherit; font-size: 12px; font-weight: 600; text-decoration: none; cursor: pointer; line-height: 1.5; }
-.ui-button--primary { color: white; background: var(--ui-primary); border-color: var(--ui-primary); }
-.ui-button--primary:hover { background: var(--ui-primary-hover); }
-.ui-button--secondary { color: var(--ui-ink); background: white; border-color: var(--ui-control-line); }
-.ui-button--secondary:hover { background: #f1f5f4; border-color: var(--ui-primary); }
-.ui-button:disabled { opacity: .55; cursor: not-allowed; }
 .ui-icon-tile { width: 40px; height: 40px; display: inline-grid; place-items: center; border-radius: 10px; background: var(--ui-primary-soft); color: var(--ui-primary); flex-shrink: 0; }
 .ui-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; font-size: 10px; line-height: 1.4; font-weight: 600; border-radius: 5px; color: var(--ui-muted); background: #edf1f5; }
 .ui-status-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
@@ -87,7 +80,6 @@
 @media (max-width: 1150px) { .booking-layout { grid-template-columns: minmax(0, 1fr); } .booking-guide { position: static; } .booking-guide ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; } }
 @media (max-width: 600px) {
     .portal-prototype { gap: 18px; }
-    .ui-card { padding: 20px; }
     .ui-section-heading h2 { font-size: 16px; }
     .booking-prototype .participant-picker-grid, .booking-fields-row { grid-template-columns: minmax(0, 1fr); }
     .booking-prototype .ui-field input, .booking-prototype .ui-field select, .booking-prototype .ui-field textarea, .booking-prototype .picker-search { font-size: 16px; }

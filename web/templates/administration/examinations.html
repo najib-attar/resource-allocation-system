@@ -1,0 +1,46 @@
+{% extends 'service_base.html' %}
+{% block page_heading %}Examinations{% endblock %}
+{% block service_eyebrow %}Academic Management / Examinations{% endblock %}
+{% block service_content %}
+<section class="panel">
+  <h2>Professor examination requests</h2>
+  {% for exam, course in requests %}
+  <div class="service-row">
+    <div><strong><a href="{{ url_for('administration.exam_detail', identity=exam.id) }}">{{ course.code }} · {{ exam.exam_type }}</a></strong><p>{{ exam.start_at|university_range(exam.end_at) }} · {{ exam.rooms|map(attribute='name')|join(', ') }} · {{ exam.status }}</p></div>
+    {% if exam.status == 'Pending' %}
+    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="sitting" value="{{ exam.id }}">
+      <button class="button-primary" name="action" value="approve">Approve and publish</button><button class="button-secondary" name="action" value="reject">Reject</button>
+    </form>
+    {% endif %}
+  </div>
+  {% else %}<p>No professor examination requests.</p>{% endfor %}
+</section>
+<section class="panel"><h2>Faculty timetables</h2>
+  {% for plan in plans %}<p><a href="{{ url_for('administration.examination_plan', identity=plan.id) }}">{{ plan.title }}</a> · {{ 'Published' if plan.published else 'Draft' }}</p>
+  {% else %}<p>No examination timetables yet.</p>{% endfor %}
+</section>
+<section class="panel">
+  <h2>Define an examination period</h2>
+  <form method="get"><label>Faculty <select name="faculty">{% for row in faculties %}<option value="{{ row.id }}"{% if row.id == faculty %} selected{% endif %}>{{ row.name }}</option>{% endfor %}</select></label><button class="button-secondary">Load faculty sections</button></form>
+  {% if faculty %}
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="faculty" value="{{ faculty }}">
+    <label>Timetable name <input name="title" required maxlength="160"></label>
+    <div class="appointment-grid">
+      <label>First examination date <input type="date" name="first" required></label>
+      <label>Last examination date <input type="date" name="last" required></label>
+      <label>Exam type <select name="examType">{% for kind in types %}<option>{{ kind }}</option>{% endfor %}</select></label>
+      <label>Duration in minutes <input name="duration" type="number" min="15" max="240" step="15" value="90" required></label>
+    </div>
+    <label>Excluded dates (YYYY-MM-DD, comma-separated)<input name="excludedDates"></label>
+    <label>Excluded classroom IDs (comma-separated)<input name="excludedRooms"></label>
+    <label class="check-label"><input type="checkbox" name="shared" value="yes">Permit exams to share a classroom at the same time</label>
+    <fieldset><legend>Course sections</legend>
+      {% for course, section, term in sections %}<label class="check-label"><input type="checkbox" name="sectionIds" value="{{ section.id }}"> {{ course.code }} · {{ course.title }} · CRN {{ section.crn }} · {{ term }}</label>
+      {% else %}<p>No assigned course sections are recorded for this faculty.</p>{% endfor %}
+    </fieldset>
+    <button class="button-primary" name="action" value="create">Create timetable</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

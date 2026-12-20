@@ -6,7 +6,11 @@
 {% block service_intro %}Declare your activity for administrative eligibility review. Submission and eligibility approval do not reserve a resource.{% endblock %}
 {% block service_actions %}<a class="service-button" href="{{ url_for('professor.pages') }}">My academic requests</a>{% endblock %}
 {% block service_content %}
-{% if not course %}<nav class="service-tabs" aria-label="Academic request types">{% for choice in ['Exam','OneTime','Recurring','CommitteeMeeting'] %}<a href="{{ url_for('professor.form',request_id=item.id,type=choice) if item else url_for('professor.form',type=choice) }}"{% if choice==kind %} aria-current="page"{% endif %}>{{ academic_type(choice) }}</a>{% endfor %}</nav>{% endif %}
+{% if not course %}<nav class="service-tabs" aria-label="Academic request types">
+{% for choice in ['Exam','OneTime','Recurring','CommitteeMeeting'] %}
+  {% if choice == 'Exam' and not item %}<a href="{{ url_for('professor.examinations') }}">Schedule an examination</a>
+  {% else %}<a href="{{ url_for('professor.form',request_id=item.id if item else none,type=choice) }}"{% if choice==kind %} aria-current="page"{% endif %}>{{ academic_type(choice) }}</a>{% endif %}
+{% endfor %}</nav>{% endif %}
 {% if error %}<section class="panel service-notice" role="alert"><h2>Check your declaration</h2><p>{{ error }}</p>{% if item %}<a class="service-button" href="{{ url_for('professor.form',request_id=item.id) }}">Reload saved declaration</a><p>Reload to review the current saved values before retrying a stale revision.</p>{% endif %}</section>{% endif %}
 {% if item %}<p class="service-notice">Saving a revision invalidates the previous eligibility decision and returns this request to Pending Eligibility Review.</p>{% endif %}
 <form method="post" data-academic-form>
@@ -15,15 +19,20 @@
   <section class="panel"><h2>{{ course.code }} · {{ course.title }}</h2>
     {% for section in course.sectionIds %}<input type="hidden" name="sectionIds" value="{{ section }}">{% endfor %}
     <ul>{% for section in course.sections %}<li>CRN {{ section.crn }} · {{ 'Enrollment records unavailable' if section.enrollment is none else section.enrollment ~ ' enrolled participants recorded' }}{% if section.quota is not none %} · Published quota {{ section.quota }}{% endif %}</li>{% endfor %}</ul>
+    {% if enrollment_exam %}
+    <p><strong>{{ course.recordedParticipants or 0 }}</strong> enrolled students will be used for exam capacity. Students enrolled in multiple selected sections count once.</p>
+    {% if not course.recordedParticipants %}<p role="status">Select sections with recorded enrollments to request an exam.</p>{% endif %}
+    {% else %}
     {% if course.recordedParticipants is not none %}<p>Distinct participants across available enrollment records: {{ course.recordedParticipants }}.</p>{% endif %}
     <p>Confirm the expected attendance for this activity. The allocation engine uses your declared count.</p>
+    {% endif %}
   </section>
   {% endif %}
   {% include 'components/_academic_request_fields.html' %}
   <section class="panel"><h2>Submit for eligibility review</h2><p>Administration reviews your declaration before it can enter allocation. Academic dates are confirmed separately.</p>
     <details class="workspace-disclosure"><summary>How declaration details are recorded</summary><p>Your declaration is linked to your signed-in account. {% if course %}The selected sections come from your teaching assignments.{% else %}Course, faculty and activity details come from this form.{% endif %}</p></details>
     {% if not directory.resources %}<p role="status">No campus resources are configured. Contact university administration before submitting.</p>{% endif %}
-    <button class="button-primary" type="submit"{% if not directory.resources %} disabled{% endif %}>{{ 'Save revision for review' if item else 'Submit for eligibility review' }}</button>
+    <button class="button-primary" type="submit"{% if not directory.resources or (enrollment_exam and not course.recordedParticipants) %} disabled{% endif %}>{{ 'Save revision for review' if item else 'Submit for eligibility review' }}</button>
   </section>
 </form>
 <script src="{{ url_for('static',filename='academic-requests.js') }}" defer></script>

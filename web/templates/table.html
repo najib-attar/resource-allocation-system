@@ -1,4 +1,5 @@
 {% extends "service_base.html" %}
+{% from 'components/services.html' import table_region %}
 
 {% block title %}{{ title }} | Resource Allocation System{% endblock %}
 {% block page_heading %}{{ title }}{% endblock %}
@@ -26,7 +27,7 @@
         <div class="table-summary">
             <p>{{ table.rows|length }} row(s) loaded from the database.</p>
         </div>
-        <div class="table-wrap">
+        {% call table_region('Data records') %}
             <table>
                 <thead>
                     <tr>
@@ -45,7 +46,7 @@
                     {% endfor %}
                 </tbody>
             </table>
-        </div>
+        {% endcall %}
     {% endif %}
 </section>
 {% endblock %}

@@ -8,7 +8,8 @@ from collections import defaultdict
 
 from sqlalchemy import func, select, text, update
 
-from .models import ApplicationState, BusySlot, ExamDetails, OrganizationUnit, RequestHistory, RequestParticipant, RequestSlot, Resource, ResourceRequest, Role, User, UserRole
+from .models import ApplicationState, BusySlot, ClassroomSeating, ExamDetails, OrganizationUnit, RequestHistory, RequestParticipant, RequestSlot, Resource, ResourceRequest, Role, User, UserRole
+from ..classroom_seating import exam_capacity
 from .models import Allocation, AllocationParticipant, AllocationRun, MeetingSuggestion, RequestDecision, SuggestionGroup
 from .models import RequestEligibility, AllocationEligibility, Notification
 from ..engine_gateway import validate_result
@@ -113,10 +114,14 @@ def snapshot_from_session(session, strategy, run_id=None, *, for_allocation=True
         users.append({"id": item.id, "name": item.name, "role": roles[item.primary_role_id],
                       "primaryUnit": units.get(item.primary_unit_id, ""), "assignedRoles": assignments[item.id],
                       **{key: getattr(item, column) for key, column in PROFILE_FIELDS.items()}})
-    resources = [{"id": item.id, "name": item.name, "type": item.type, "capacity": item.capacity,
-                  "building": item.building, "available": item.available,
-                  "features": {key: getattr(item, key) for key in ("projector", "whiteboard", "computers")}}
-                 for item in session.scalars(select(Resource).order_by(Resource.source_order))]
+    resources = []
+    for item, layout in session.execute(select(Resource, ClassroomSeating).outerjoin(
+            ClassroomSeating, ClassroomSeating.resource_id == Resource.id).order_by(Resource.source_order)):
+        room = {"id": item.id, "name": item.name, "type": item.type, "capacity": item.capacity,
+                "building": item.building, "available": item.available,
+                "features": {key: getattr(item, key) for key in ("projector", "whiteboard", "computers")}}
+        room["examCapacity"] = exam_capacity(item.capacity, layout) if item.type == "Classroom" else 0
+        resources.append(room)
     query = select(ResourceRequest).order_by(ResourceRequest.submission_order)
     if for_allocation:
         from ..effective_publication import retirements
@@ -227,7 +232,7 @@ class Repository:
 
     def set_strategy(self, strategy):
         from .models import STRATEGIES
-        if strategy not in STRATEGIES:
+        if strategy not in STRATEGIES or strategy == "multi_room_exam_greedy":
             raise PersistenceError("Unknown allocation strategy.")
         with self.database.transaction() as session:
             state = state_row(session, lock=True)
@@ -364,12 +369,16 @@ def effective_result_view(snapshot, ordinary_result, effective):
     requests = [item["request"] for item in items]
     ordinary_ids = [fragment["allocationId"] for item in items if item["nativeRun"] for fragment in item["fragments"]]
     next_id = max(ordinary_ids, default=0) + 1
+    exam_capacities = {row["allocationId"]: row["spaceExamCapacity"]
+                       for row in ordinary_result["allocations"] if "spaceExamCapacity" in row}
     fragments = []
     for item in items:
         for fragment in item["fragments"]:
             if item["candidate"]:
                 fragments.append(dict(fragment, allocationId=next_id))
                 next_id += 1
+            elif fragment["allocationId"] in exam_capacities:
+                fragments.append(dict(fragment, spaceExamCapacity=exam_capacities[fragment["allocationId"]]))
             else:
                 fragments.append(fragment)
     fragments.sort(key=lambda fragment: fragment["allocationId"])
@@ -397,6 +406,7 @@ def assert_effective_protection(session):
 
 def result_from_session(session, run):
     spaces = {item["id"]: item for item in run.snapshot["spaces"]}
+    configured = any("examCapacity" in item for item in spaces.values())
     allocations = list(session.scalars(select(Allocation).where(Allocation.run_id == run.id).order_by(Allocation.engine_id)))
     participants = defaultdict(list)
     if allocations:
@@ -410,6 +420,8 @@ def result_from_session(session, run):
                                    "spaceName": space["name"], "spaceType": space["type"], "building": space["building"],
                                    "spaceCapacity": space["capacity"], "slot": slot_dict(item),
                                    "assignedParticipants": item.assigned_participants, "requiredParticipantIds": participants[item.id]})
+        if "examCapacity" in space:
+            allocation_results[-1]["spaceExamCapacity"] = space["examCapacity"]
     suggestions = defaultdict(list)
     for item in session.scalars(select(MeetingSuggestion).where(MeetingSuggestion.run_id == run.id)
                                .order_by(MeetingSuggestion.request_id, MeetingSuggestion.rank)):
@@ -422,6 +434,7 @@ def result_from_session(session, run):
            or item.payload.get("rejectionReason") != item.reason for item in decisions):
         raise PersistenceError("Stored decision projections are inconsistent; refusing publication view.")
     return {"protocolVersion": 1, "engineVersion": run.engine_version, "runId": run.correlation_id, "strategy": run.strategy,
+            **({"examCapacitySupported": True} if configured else {}),
             "status": "success", "errors": [], "allocations": allocation_results,
             "requestResults": [item.payload for item in decisions],
             "suggestions": [{"requestId": group.request_id, "items": suggestions[group.request_id]} for group in groups]}

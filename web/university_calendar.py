@@ -8,6 +8,8 @@ from sqlalchemy import and_, or_, select
 from .calendar_service import CalendarError, aware, expand_weekly, local_instant, university_zone
 from .equipment_access import custodian_faculties
 from .personal_schedule_service import group_meeting_entries
+from .supervision_tasks import deadlines
+from .role_access import has_role
 from .persistence.models import (AcademicPeriod, Appointment, AppointmentInvitation,
     AppointmentProfessor, BorrowItem, BorrowRequest, BusySlot, CalendarBlock, EquipmentReservation,
     EquipmentUnit, LegacyCalendarBinding, LoginAccount, RequestHistory,
@@ -19,7 +21,7 @@ from .teaching_calendar import teaching_occurrences
 
 
 CATEGORIES = {'academic': 'Academic / university', 'appointment': 'Appointments', 'room': 'Room activities',
-              'equipment': 'Equipment reminders', 'personal': 'Personal blocks'}
+              'equipment': 'Equipment reminders', 'personal': 'Personal blocks', 'task': 'Academic task deadlines'}
 STATES = {'pending': 'Pending', 'confirmed': 'Confirmed', 'completed': 'Completed', 'cancelled': 'Cancelled',
           'rejected': 'Declined / rejected', 'overdue': 'Overdue'}
 SCOPES = {'relevant': 'My activities and assigned responsibilities', 'personal': 'My activities only',
@@ -148,8 +150,31 @@ class UniversityCalendarService:
 
         if 'academic' in categories:
             self._academic(session, actor, start, end, scope == 'published', add, warnings)
+            if scope != 'published':
+                from .examination_service import approved_exams
+                from .persistence.models import Course, ExamSeat, ExamSitting, Resource
+                student_portal = has_role(session, actor, 'Student')
+                for exam, course, seat, room in session.execute(approved_exams(start, end).where(
+                        ExamSitting.people.contains([actor])).add_columns(Course, ExamSeat, Resource)
+                        .join(Course, Course.id == ExamSitting.course_id)
+                        .outerjoin(ExamSeat, (ExamSeat.sitting_id == ExamSitting.id) & (ExamSeat.student_id == actor))
+                        .outerjoin(Resource, Resource.id == ExamSeat.resource_id)):
+                    location = (f"{room.building} · {room.name} · Row {seat.row_label}, seat {seat.seat_number}"
+                                if seat else ", ".join(room["name"] for room in exam.rooms))
+                    url = f"/student/examinations/{exam.id}" if seat and student_portal else (
+                        f"/professor/examinations/sittings/{exam.id}" if seat is None else None)
+                    add(f"exam:{exam.id}", "academic", f"{course.code} · {exam.exam_type} examination",
+                        exam.start_at, exam.end_at, "Confirmed", url, busy=True, location=location)
         if scope == 'published':
             return events, warnings
+        if 'task' in categories:
+            workspace = 'professor' if session.scalar(select(Role.name).join(
+                User, User.primary_role_id == Role.id).where(User.id == actor)) == 'Instructor' else (
+                    'student' if has_role(session, actor, 'Student') else 'research-assistant')
+            for task in deadlines(session, actor, start.astimezone(zone).date(), end.astimezone(zone).date()):
+                add(f'academic-task:{task.id}', 'task', task.title,
+                    local_instant(datetime.combine(task.due_date, time()), zone, check_range=False), None,
+                    task.status, f'/{workspace}/supervision/tasks/{task.id}', state='pending')
         if 'appointment' in categories:
             permitted = or_(Appointment.organizer_id == actor,
                 Appointment.id.in_(select(AppointmentProfessor.appointment_id).where(AppointmentProfessor.user_id == actor)),

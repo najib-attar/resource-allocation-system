@@ -1,4 +1,5 @@
 {% extends 'service_base.html' %}
+{% from 'components/_pagination.html' import pages %}
 {% block title %}Published academic changes | Campus Space{% endblock %}
 {% block page_heading %}Published change proposals{% endblock %}
 {% block service_eyebrow %}Academic Management{% endblock %}
@@ -11,9 +12,6 @@
     <li><a href="{{ url_for('administration.academic_change', key=row.id) }}">#{{ row.id }} · {{ row.title }}</a>
       <p>{{ 'Cancellation' if row.kind == 'cancel' else 'Replacement' }} · {{ 'Stale publication' if row.stale else row.status }}</p></li>
     {% else %}<li>No proposals have been submitted.</li>{% endfor %}</ul>
-  {% if page > 1 or has_next %}<nav class="service-actions" aria-label="Proposal pages">
-    {% if page > 1 %}<a href="{{ url_for('administration.academic_changes', page=page-1) }}">Previous page</a>{% endif %}
-    {% if has_next %}<a href="{{ url_for('administration.academic_changes', page=page+1) }}">Next page</a>{% endif %}
-  </nav>{% endif %}
+  {{ pages(page, has_next, 'administration.academic_changes', {}, 'Proposal pages') }}
 </section>
 {% endblock %}

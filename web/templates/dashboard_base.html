@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% set workspace_dashboard = true %}
+{% set workspace_service = true %}
+{% block content %}
+<section class="workspace-surface home-dashboard{% block dashboard_class %}{% endblock %}">
+  <header class="service-heading home-dashboard-heading">
+    <div>
+      <h1>Welcome, {{ home.name|default(home.profile.name if home.profile is defined else '')|person_name }}</h1>
+      {% set dashboard_date = home.today if home.today is defined else home.now.date() %}
+      <p class="service-intro"><time datetime="{{ dashboard_date.isoformat() }}">{{ dashboard_date.strftime('%A, %d %b %Y') }}</time></p>
+    </div>
+    {% block dashboard_actions %}{% endblock %}
+  </header>
+  {% block dashboard_metrics %}{% endblock %}
+  {% block dashboard_content %}{% endblock %}
+</section>
+{% endblock %}

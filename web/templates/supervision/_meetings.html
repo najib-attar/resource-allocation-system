@@ -1,0 +1,27 @@
+{% from 'components/ui.html' import icon %}
+{% from 'components/services.html' import status %}
+{% macro meeting_list(items, empty) %}
+<section class="panel{% if not items %} supervision-empty{% endif %}">
+  {% for item, kind in items %}
+  <article class="service-person">
+    <div>
+      <a href="{{ url_for('group_meetings.detail', meeting_id=item.id) if kind == 'group' else url_for('appointments.detail', appointment_id=item.id) }}">{{ item.purpose }}</a>
+      <p>{{ item.start_at|university_time }}</p>
+    </div>
+    {{ status(item.status) }}
+  </article>
+  {% else %}{{ icon('calendar', 27) }}<p>{{ empty }}</p>{% endfor %}
+</section>
+{% endmacro %}
+<div class="supervision-section-heading">
+  <h2>Upcoming meetings</h2>
+  {% if record.status == 'Active' and (side == 'student' or group_meetings_enabled) %}
+  <a class="supervision-inline-action" href="{{ url_for('appointments.schedule', supervision=record.id) if side == 'student' else url_for('group_meetings.new', supervision=record.id) }}">{{ icon('plus', 15) }} Schedule meeting</a>
+  {% endif %}
+</div>
+{% if record.status == 'Active' and side != 'student' and not group_meetings_enabled %}
+<p>Supervised students can request an appointment from this workspace.</p>
+{% endif %}
+{{ meeting_list(upcoming, 'No upcoming meetings for this supervision.') }}
+<div class="supervision-section-heading"><h2>Previous meetings</h2></div>
+{{ meeting_list(previous, 'No previous meetings for this supervision.') }}

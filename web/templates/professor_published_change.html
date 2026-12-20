@@ -16,7 +16,7 @@
     <div class="appointment-grid">
       <label>Weekly slots <input name="timeData" placeholder="1-10:00-11:00" maxlength="2000"><small>Use weekday 1–7 and 24-hour times. Separate recurring slots with semicolons.</small></label>
       <label>Requested resource <select name="spaceId"><option value="">Keep current resource</option>{% for room in resources %}<option value="{{ room.id }}">{{ room.name }} · {{ room.building }}</option>{% endfor %}</select></label>
-      <label>Participant count <input type="number" name="participantCount" min="1" max="2147483647"></label>
+      {% if item.type == 'Exam' and item.linkedSections %}<p>The replacement exam uses the current enrollments in its linked sections.</p>{% else %}<label>Participant count <input type="number" name="participantCount" min="1" max="2147483647"></label>{% endif %}
       <label>From <input type="date" name="first"></label>
       <label>Through <input type="date" name="last"></label>
     </div>

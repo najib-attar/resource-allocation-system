@@ -13,7 +13,7 @@ def create_feedback_blueprint(database_provider):
         return FeedbackService(database_provider())
 
     def student_portal():
-        return g.principal.role == 'Student' and not g.principal.administrator
+        return g.principal.student and not g.principal.administrator
 
     @blueprint.after_request
     def private_response(response):
@@ -37,11 +37,27 @@ def create_feedback_blueprint(database_provider):
     def invalid(error):
         return render_template('appointment_error.html', message=str(error)), 409
 
-    @blueprint.get('/')
+    @blueprint.route('/', methods=['GET', 'POST'])
     def index():
         current, actor = service(), g.principal.user_id
         if student_portal():
-            return render_template('student_resource_reports.html', reports=current.receipts(actor))
+            error = None
+            if request.method == 'POST':
+                try:
+                    kind, booking_id, resource_id = request.form.get('selection', '').split(':')
+                    key = current.submit(actor, kind, integer(booking_id), integer(resource_id),
+                        request.form.get('category'), request.form.get('description'), request.form.get('urgent') == 'yes',
+                        request.form.get('submission_key'))
+                except (ValueError, CalendarError) as failure:
+                    error = str(failure) if isinstance(failure, CalendarError) else 'Choose an eligible reservation or loan.'
+                else:
+                    return redirect(url_for('feedback.index', submitted=key))
+            receipt = current.receipt(integer(request.args['submitted']), actor) if request.args.get('submitted') else None
+            return render_template('student_resource_reports.html', reports=current.receipts(actor),
+                bookings=current.eligible_bookings(actor), submitted=receipt, error=error,
+                submission_key=request.form.get('submission_key') or uuid.uuid4().hex), 409 if error else 200
+        if request.method == 'POST':
+            return '', 405
         managed = current.can_manage(actor)
         scope = request.args.get('scope', 'managed' if managed else 'mine')
         filters = {key:request.args.get(key, '') for key in ('status','category','kind','resource')}

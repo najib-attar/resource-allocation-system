@@ -1,31 +1,45 @@
 {% extends 'service_base.html' %}
-{% from 'components/ui.html' import icon %}
-{% block page_heading %}{{ 'Report submitted' if receipt else 'Resource issue reports' }}{% endblock %}
-{% block service_intro %}Report a problem from a room reservation or equipment loan you used.{% endblock %}
+{% from 'components/services.html' import status %}
+{% block page_heading %}{{ 'Report submitted' if receipt else 'Report a Problem' }}{% endblock %}
 {% block service_content %}
 {% if receipt %}
 <section class="panel">
   <h2>Your report about {{ receipt.resource }}</h2>
   <p role="status">Your report was sent to the responsible staff.</p>
-  <p>{{ receipt.category|capitalize }} · {{ receipt.created|university_time }}</p>
+  <p>{{ receipt.category|capitalize }} · {{ receipt.created|university_time }} · {{ status(receipt.status) }}</p>
   <p class="feedback-text">{{ receipt.description }}</p>
-  <div class="service-actions">
-    <a class="button-secondary" href="{{ url_for('rooms.detail' if receipt.kind == 'room' else 'equipment.detail', request_id=receipt.bookingId) }}">Related reservation or loan</a>
-    <a class="button-secondary" href="{{ url_for('feedback.index') }}">My submitted reports</a>
-  </div>
+  <a class="button-secondary" href="{{ url_for('rooms.detail' if receipt.kind == 'room' else 'equipment.detail', request_id=receipt.bookingId) }}">Related reservation or loan</a>
+  <a class="button-secondary" href="{{ url_for('feedback.index') }}">My submitted reports</a>
 </section>
 {% else %}
+{% if submitted %}<p class="service-notice" role="status">Your report about {{ submitted.resource }} was sent to the responsible staff.</p>{% endif %}
+{% if error %}<p class="service-notice" role="alert">{{ error }}</p>{% endif %}
 <section class="panel">
-  <h2>Report a problem</h2>
-  <p>Open an eligible booking, then select Report issue / Give feedback.</p>
-  <div class="service-actions"><a class="button-secondary" href="{{ url_for('student.activity', kind='room') }}">Find a room reservation</a><a class="button-secondary" href="{{ url_for('student.activity', kind='equipment') }}">Find an equipment loan</a></div>
-</section>
-<section class="panel">
-  <h2>My submitted reports</h2>
-  <div class="service-list">
-    {% for report in reports %}<article class="service-row"><span class="service-row-icon">{{ icon('info',18) }}</span><div><h3><a href="{{ url_for('feedback.detail', report_id=report.id) }}">{{ report.resource }}</a></h3><p>{{ report.category|capitalize }} · {{ report.created|university_time }}</p></div></article>
-    {% else %}<p class="service-empty">No reports submitted.</p>{% endfor %}
+{% if bookings %}
+<form id="feedback-form" method="post" action="{{ url_for('feedback.index') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="submission_key" value="{{ submission_key }}">
+  <div class="workspace-filter-grid">
+    <label>Resource <select name="selection" required><option value="">Choose a reservation or loan</option>
+    {% for booking in bookings %}{% for resource in booking.resources %}
+      {% set key = booking.kind ~ ':' ~ booking.bookingId ~ ':' ~ resource.id %}
+      <option value="{{ key }}" data-completed="{{ 'true' if resource.completed else 'false' }}"{% if request.form.get('selection') == key %} selected{% endif %}>{{ resource.name }} · {{ booking.title }} #{{ booking.bookingId }}</option>
+    {% endfor %}{% endfor %}
+    </select></label>
+    <label>Category <select name="category" required>{% for key,label in [('problem','Report a problem'),('improvement','Suggest an improvement'),('general','General feedback')] %}<option value="{{ key }}"{% if request.form.get('category') == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
   </div>
+  <p id="feedback-eligibility" class="student-card-note" role="status">Improvements and general feedback require completed use or verified return.</p>
+  <label>Description <textarea name="description" rows="4" maxlength="4000" required>{{ request.form.get('description','') }}</textarea></label>
+  <label class="check-label"><input type="checkbox" name="urgent" value="yes"{% if request.form.get('urgent') == 'yes' %} checked{% endif %}>Urgent safety concern</label>
+  <p class="student-card-note">For immediate safety concerns, stop using the resource and contact university staff.</p>
+  <button class="button-primary">Submit private report</button>
+</form>
+<script src="{{ url_for('static',filename='feedback.js') }}" defer></script>
+{% else %}<p class="service-empty">No eligible reservations or loans. Reports become available after a confirmed room booking starts or equipment is handed over.</p>{% endif %}
+</section>
+<section class="panel"><h2>My submitted reports</h2>
+  {% for report in reports %}<article class="service-person"><div><a href="{{ url_for('feedback.detail', report_id=report.id) }}">{{ report.resource }}</a>
+    <p>{{ report.category|capitalize }} · {{ report.created|university_time }}</p></div>{{ status(report.status) }}</article>
+  {% else %}<p class="service-empty">No reports submitted.</p>{% endfor %}
 </section>
 {% endif %}
 {% endblock %}

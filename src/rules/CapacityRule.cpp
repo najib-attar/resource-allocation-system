@@ -6,7 +6,9 @@ RuleEvaluationResult CapacityRule::evaluate(Request& request) const {
         return RuleEvaluationResult(false, "Requested space missing");
     }
 
-    if (requestedSpace->getCapacity() >= request.getParticipantCount()) {
+    const int capacity = request.getRequestType() == "Exam"
+        ? requestedSpace->getExamCapacity() : requestedSpace->getCapacity();
+    if (capacity >= request.getParticipantCount()) {
         return RuleEvaluationResult(true, "");
     }
 

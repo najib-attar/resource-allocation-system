@@ -1,0 +1,26 @@
+{% extends 'service_base.html' %}
+{% from 'components/services.html' import table_region %}
+{% block title %}Section roster | Campus Space{% endblock %}
+{% block page_heading %}{{ course.code }} · {{ course.title }}{% endblock %}
+{% block service_eyebrow %}My Courses / Section roster{% endblock %}
+{% block service_intro %}{{ term }} · CRN {{ section.crn }}{% endblock %}
+{% block service_actions %}
+<a class="service-button" href="{{ url_for('courses.detail', course_id=course.id, _anchor='section-' ~ section.id) }}">Course details</a>
+<a class="service-button" href="{{ url_for('courses.mine', _anchor='teaching-assignments') }}">My Courses</a>
+{% if students %}<a class="button-primary" href="{{ url_for('professor.examinations', sectionIds=section.id) }}">Schedule exam</a>{% endif %}
+{% endblock %}
+{% block service_content %}
+<section class="panel">
+    <h2>Enrolled students ({{ students|length }})</h2>
+    {% if students %}
+    {% call table_region('Enrolled students') %}
+    <table>
+        <thead><tr><th scope="col">Student name</th><th scope="col">Student ID</th></tr></thead>
+        <tbody>{% for student in students %}
+            <tr><td>{{ student.name|person_name }}</td><td>{{ student.student_no or 'Unavailable' }}</td></tr>
+        {% endfor %}</tbody>
+    </table>
+    {% endcall %}
+    {% else %}<p>No enrollments are recorded for this section.</p>{% endif %}
+</section>
+{% endblock %}

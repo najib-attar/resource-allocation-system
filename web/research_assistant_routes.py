@@ -11,11 +11,13 @@ from .professor_availability import read_availability
 from .research_assistant_portal import ResearchAssistantPortal, board_selection
 from .research_assistant_service import ResearchAssistantService, ResearchTaskError, task_selection
 from .research_delegation_routes import register_delegation_routes
+from .supervision_routes import register_supervision_routes
 
 
 def create_research_assistant_blueprint(database_provider):
     blueprint = Blueprint("research_assistant", __name__, url_prefix="/research-assistant")
     register_delegation_routes(blueprint, database_provider, "assistant")
+    register_supervision_routes(blueprint, database_provider, "researcher")
 
     def service():
         return ResearchAssistantService(database_provider())
@@ -59,7 +61,7 @@ def create_research_assistant_blueprint(database_provider):
         status = error.status if isinstance(error, ResearchTaskError) else 403 if isinstance(error, PermissionError) else 400
         delegated = request.endpoint in ("research_assistant.delegated_tasks", "research_assistant.delegated_task")
         return render_template("workspace_error.html", message=str(error), status=status,
-            recovery=("research_assistant.tasks", "Research Tasks") if delegated
+            recovery=("research_assistant.delegated_tasks", "Delegated Tasks") if delegated
                      else ("research_assistant.home", "Research Assistant Home")), status
 
     @blueprint.get("/")
@@ -96,6 +98,7 @@ def create_research_assistant_blueprint(database_provider):
         return render_template("professor_availability.html", availability_section=section, overview=overview)
 
     @blueprint.get("/tasks")
+    @blueprint.get("/supervision/research-tasks")
     def tasks():
         return render_board(selection(request.args))
 
@@ -107,7 +110,7 @@ def create_research_assistant_blueprint(database_provider):
             service().create(g.principal.user_id, request.form.get("submission_key", ""), **values)
         except ResearchTaskError as error:
             return render_board(view, message=str(error), form_values=values), error.status
-        return redirect(url_for("research_assistant.tasks"), code=303)
+        return redirect(url_for("research_assistant.tasks", **view), code=303)
 
     @blueprint.post("/tasks/<uuid:task_id>/edit")
     def edit(task_id):

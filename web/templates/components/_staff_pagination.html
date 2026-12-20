@@ -1,9 +1,0 @@
-{% macro pages(view, filters) %}
-{% if view.page > 1 or view.has_next %}
-<nav class="service-actions" aria-label="Results pages">
-  {% if view.page > 1 %}<a class="button-secondary" href="{{ url_for(request.endpoint, page=view.page-1, **filters) }}">Previous page</a>{% endif %}
-  <span>Page {{ view.page }}</span>
-  {% if view.has_next %}<a class="button-secondary" href="{{ url_for(request.endpoint, page=view.page+1, **filters) }}">Next page</a>{% endif %}
-</nav>
-{% endif %}
-{% endmacro %}

@@ -1,0 +1,39 @@
+{% extends 'service_base.html' %}
+{% block styles %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='exam-seating.css') }}">{% endblock %}
+{% block page_heading %}{{ course.code }} · {{ exam.exam_type }}{% endblock %}
+{% block service_intro %}{{ course.title }} · {{ faculty.name }}{% endblock %}
+{% block service_content %}
+<section class="panel">
+{% if exam.status == 'Cancelled' %}
+  <h2>Examination cancelled</h2>
+{% elif seat %}
+  <h2>Your examination seat</h2>
+  <p>{{ exam.start_at|university_range(exam.end_at) }}</p>
+  <p>{{ room.building }} · {{ room.name }}</p>
+  <p class="exam-desk">Row {{ seat.row_label }} · Seat {{ seat.seat_number }}</p>
+{% else %}
+  <h2>You no longer have a seat assigned for this examination</h2>
+{% endif %}
+</section>
+{% if rows %}
+<section class="panel exam-room"><h2>Your classroom seating map</h2>
+  <p class="exam-desk">Lecturer's desk</p>
+  <div class="exam-room-chart" tabindex="0" role="region" aria-label="{{ room.name }} seat map">
+  {% for row in rows %}
+    <div class="exam-seat-row"><strong>{{ row.label }}</strong>
+    {% for block in row.blocks %}
+      {% if not loop.first %}<span class="exam-aisle">Aisle</span>{% endif %}
+      {% for number in block %}
+        {% set own = row.label == seat.row_label and number == seat.seat_number %}
+        <div class="exam-seat{{ ' exam-seat-assigned' if own else ' exam-seat-unavailable' if number.endswith('*') else '' }}">
+          <strong>{{ row.label }} {{ number.rstrip('*') }}</strong>
+          {% if own %}<span>Your seat</span>{% elif number.endswith('*') %}<span>Unavailable</span>{% endif %}
+        </div>
+      {% endfor %}
+    {% endfor %}
+    </div>
+  {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

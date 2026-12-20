@@ -1,4 +1,5 @@
 {% extends "service_base.html" %}
+{% from 'components/services.html' import table_region %}
 
 {% block title %}Allocation Summary | Resource Allocation System{% endblock %}
 {% block page_heading %}Allocation Summary{% endblock %}
@@ -162,7 +163,7 @@
         {% if item.assigned_rooms %}
         <div class="assigned-rooms">
             <h3>Related Allocations</h3>
-            <div class="table-wrap">
+            {% call table_region('Allocation results') %}
                 <table>
                     <thead>
                         <tr>
@@ -180,7 +181,7 @@
                             <td>{{ room.name }} ({{ room.space_id }})</td>
                             <td>{{ room.type }}</td>
                             <td>{{ room.building }}</td>
-                            <td>{{ room.capacity_display }}</td>
+                            <td>{% if room.exam_capacity|default(none) is not none %}{{ room.exam_capacity }} exam · {{ room.normal_capacity }} normal{% else %}{{ room.capacity_display }}{% endif %}</td>
                             <td>{{ room.assigned }}</td>
                             <td>
                                 {{ room.time }}
@@ -191,7 +192,7 @@
                         {% endfor %}
                     </tbody>
                 </table>
-            </div>
+            {% endcall %}
         </div>
         {% else %}
         <p class="no-rooms">No allocation rows are available for this request.</p>

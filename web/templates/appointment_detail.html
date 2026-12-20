@@ -10,7 +10,7 @@
 {% endblock %}
 {% block service_content %}<section class="panel"><h2>{{ item.purpose }}</h2><p>{{ item.start|university_range(item.end) }}</p>
 <p>Organizer: {{ item.organizerName|person_name }}</p>{{ status(item.status) }}
-{% if g.principal.role == 'Student' and g.principal.user_id != item.organizerId %}<p class="service-notice">You are an optional invitee. The meeting status is the organizer's; your invitation does not reserve your time.</p>{% endif %}
+{% if g.principal.student and g.principal.user_id != item.organizerId %}<p class="service-notice">You are an optional invitee. The meeting status is the organizer's; your invitation does not reserve your time.</p>{% endif %}
 {% set approved = item.professors|selectattr('decision','equalto','Approved')|list|length %}
 <div class="service-metrics"><div><span>Required professors</span><strong>{{ item.professors|length }}</strong></div><div><span>Approved this revision</span><strong>{{ approved }}</strong></div><div><span>Revision</span><strong>{{ item.revision }}</strong></div></div>
 <h3 id="approval-progress">Required professors: {{ approved }} of {{ item.professors|length }} approved</h3>
@@ -27,7 +27,7 @@
 <form method="post" action="{{ url_for('appointments.decision', appointment_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="revision" value="{{ item.revision }}">
 {% if own_professor.decision=='Approved' %}<p class="service-notice">You approved this revision. The request still awaits the other required professors. You may decline while it remains pending.</p>{% elif now is defined and item.start<=now %}<p class="service-notice">The proposed time has passed. Approval is unavailable; the student must propose a new time.</p>{% else %}<button class="button-primary" name="decision" value="approve">Approve this revision</button>{% endif %} <button class="service-danger" name="decision" value="decline">Decline request</button></form>{% endif %}
 <div class="workspace-appointment-actions">
-{% if item.status in ['Pending Approval','Confirmed'] and g.principal.role == 'Student' and g.principal.user_id == item.organizerId %}
+{% if item.status in ['Pending Approval','Confirmed'] and g.principal.student and g.principal.user_id == item.organizerId %}
 <details class="workspace-reschedule">
   <summary class="button-secondary">Reschedule</summary>
   <form method="post" action="{{ url_for('appointments.reschedule', appointment_id=item.id) }}" class="booking-prototype" aria-describedby="reschedule-warning">
@@ -52,7 +52,7 @@
 </form>
 {% endif %}
 </div>
-{% if g.principal.role == 'Student' and g.principal.user_id in item.invitations|map(attribute='id')|list %}
+{% if g.principal.student and g.principal.user_id in item.invitations|map(attribute='id')|list %}
 <form method="post" action="{{ url_for('appointments.decline', appointment_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Decline my invitation</button></form><p>Unanswered or declined invitations do not block professor confirmation.</p>{% endif %}
 </section>{% with history_heading='Appointment history', history_collapsed=true %}{% include 'components/_activity_history.html' %}{% endwith %}
 <script src="{{ url_for('static', filename='appointment-slots.js') }}" defer></script>

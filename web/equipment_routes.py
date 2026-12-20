@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import json
 import uuid
 
-from flask import Blueprint, current_app, g, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, g, jsonify, redirect, render_template, request, session, url_for
 from itsdangerous import BadSignature,URLSafeSerializer
 from .calendar_service import CalendarError, local_instant, university_zone
 from .equipment_service import EquipmentError, EquipmentService
@@ -93,11 +93,13 @@ def create_equipment_blueprint(database_provider, gateway_provider):
                     period['endAt']=datetime.fromtimestamp(period['end'],timezone.utc)
             elif action == 'submit':
                 key = service().submit(actor(), faculty, items, start, due, source.get('purpose', ''), source.get('notes', ''), source.get('submission_key'),recurring)
+                session["student_draft_completed"] = "equipment"
                 return redirect(url_for('equipment.detail', request_id=key))
             elif source.get('action') == 'wait':
                 if recurring:raise EquipmentError('A recurring series cannot join independent waiting lists. Review unavailable dates and revise the whole proposal.')
                 key = waiting().join_equipment(actor(), faculty, items, start, due, source.get('purpose', ''), source.get('notes', ''),
                     source.get('policyVersion'), source.get('acceptWaiting') == 'yes', source.get('submission_key'))
+                session["student_draft_completed"] = "equipment"
                 return redirect(url_for('waiting.detail', entry_id=key))
             else:
                 raise EquipmentError('Choose check availability or submit.')

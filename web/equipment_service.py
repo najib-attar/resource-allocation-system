@@ -8,6 +8,7 @@ import uuid
 
 from sqlalchemy import or_, select
 
+from .role_access import has_role
 from .calendar_service import CalendarError, aware, epoch
 from .notification_service import event_history, publish_event
 from .equipment_access import custodian_faculties, valid_custodians
@@ -43,7 +44,7 @@ class EquipmentService:
         if not user or user.status.casefold() != 'active' or not account or not account.enabled:
             raise PermissionError('An active signed-in university account is required.')
         role = session.get(Role, user.primary_role_id).name
-        if student and role != 'Student':
+        if student and role != 'Student' and not has_role(session, actor, 'Student'):
             raise PermissionError('Only students can borrow equipment.')
         return user, account, role
 

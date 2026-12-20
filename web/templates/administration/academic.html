@@ -12,6 +12,7 @@
 {% block page_heading %}Academic Management{% endblock %}
 {% block service_intro %}Inspect recorded teaching, periods and calendar dates. Use the existing academic actions to review eligibility, allocation and publication.{% endblock %}
 {% block service_actions %}
+<a class="service-button" href="{{ url_for('administration.examinations') }}">Examination timetables</a>
 <a class="service-button" href="{{ url_for('eligibility.index') }}">Eligibility review</a>
 <a class="service-button" href="{{ url_for('administration.academic_changes') }}">Published change proposals</a>
 <a class="service-button" href="{{ url_for('index') }}">Allocation workspace</a>

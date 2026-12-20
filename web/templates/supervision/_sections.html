@@ -1,0 +1,11 @@
+{% macro supervision_sections(role, current) %}
+{% if role in ('professor', 'research_assistant') %}
+<nav class="service-tabs" aria-label="Supervision sections">
+  <a href="{{ url_for(role ~ '.supervisions') }}"{% if current == 'workspaces' %} aria-current="page"{% endif %}>Supervisions</a>
+  <a href="{{ url_for(role ~ '.delegated_tasks') if role == 'professor' else url_for('research_assistant.tasks', source='assigned') }}"{% if current == 'delegated' %} aria-current="page"{% endif %}>Delegated Tasks</a>
+  {% if role == 'research_assistant' %}
+  <a href="{{ url_for('research_assistant.tasks', source='personal') }}"{% if current == 'personal' %} aria-current="page"{% endif %}>Private Tasks</a>
+  {% endif %}
+</nav>
+{% endif %}
+{% endmacro %}

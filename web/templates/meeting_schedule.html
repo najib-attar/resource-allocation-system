@@ -1,11 +1,31 @@
 {% extends 'service_base.html' %}
-{% from 'components/_workspace_card.html' import service_card %}
+{% block title %}Schedule a meeting | Campus Space{% endblock %}
 {% block page_heading %}Schedule a meeting{% endblock %}
+{% block service_actions %}<a class="service-button" href="{{ url_for('group_meetings.index') }}">Meetings</a>{% endblock %}
 {% block service_content %}
-<div class="workspace-actions">
-  {{ service_card(url_for('appointments.new'), 'Academic consultation', 'Meet one or more professors during their published office hours.', 'book') }}
-  {% if group_meetings_enabled %}
-  {{ service_card(url_for('group_meetings.new'), 'General meeting', 'Find a time when everyone required can attend.', 'users') }}
-  {% endif %}
-</div>
+<section class="panel workspace-student-meeting">
+<form method="post" data-student-meeting data-compact-meeting-picker data-lookup-url="{{ url_for('appointments.meeting_lookup') }}" data-draft="meeting" data-draft-context="{{ supervision_id if supervision_id else '' }}" data-initial-guests="{{ initial_guests|default([])|tojson }}" data-draft-fields="title purpose date duration period horizon requiredIds optionalIds role faculty department">
+  {% if supervision_id %}<input type="hidden" name="supervision" value="{{ supervision_id }}">{% endif %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% set picker_roles = [('Instructor', 'Professor', 'book'), ('Student', 'Student', 'users')] %}
+  {% include 'components/_compact_meeting_picker.html' %}
+  <fieldset class="workspace-meeting-details"><legend>Meeting details</legend>
+    <label>Meeting title <input name="title" required maxlength="120" value="{{ request.form.get('title', initial_title|default('')) }}"></label>
+    <label>Description (optional) <textarea name="purpose" rows="4" maxlength="1850" data-meeting-description>{{ request.form.get('purpose','') }}</textarea></label>
+    <div class="workspace-meeting-timing">
+    <label>Preferred date <input type="date" name="date" required min="{{ first }}" max="{{ last }}" value="{{ request.form.get('date',first) }}"></label>
+    <label>Duration <select name="duration">{% for minutes in range(15,121,15) %}<option value="{{ minutes }}"{% if request.form.get('duration','30') == minutes|string %} selected{% endif %}>{{ minutes }} minutes</option>{% endfor %}</select></label>
+    <label>Preferred time of day <select name="period">{% for key,label in [('any','Any time'),('morning','Morning'),('afternoon','Afternoon')] %}<option value="{{ key }}"{% if request.form.get('period') == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label>If needed, look ahead <select name="horizon">{% for days in [7,14,30] %}<option value="{{ days }}"{% if request.form.get('horizon') == days|string %} selected{% endif %}>{{ days }} days</option>{% endfor %}</select></label>
+    </div>
+  </fieldset>
+  <div class="service-actions">
+    <button class="button-primary" type="submit">Find available times</button>
+    <button class="button-secondary" type="reset">Reset form</button>
+    <span role="status" data-meeting-loading hidden>Checking availability…</span>
+  </div>
+</form>
+</section>
+<div data-meeting-results>{% include 'components/_student_meeting_results.html' %}</div>
+<script src="{{ url_for('static', filename='student-meetings.js') }}" defer></script>
 {% endblock %}

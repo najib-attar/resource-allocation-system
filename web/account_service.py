@@ -6,12 +6,13 @@ import hashlib
 import re
 import secrets
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from .persistence.models import LoggedOutSession, LoginAccount, Role, User
+from .persistence.models import ACADEMIC_LEVELS, LoggedOutSession, LoginAccount, Role, User, UserAcademicProfile, UserRole
 from .persistence.repository import PersistenceError
+from .role_access import research_assistant_role, student_role
 
 
 DUMMY_HASH = generate_password_hash(secrets.token_urlsafe(32), method="scrypt")
@@ -31,11 +32,61 @@ class Principal:
     administrator: bool
     session_version: int
     research_assistant: bool = False
+    student_number: str = ""
+    additional_student_role: bool = False
+    academic_level: str | None = None
+
+    @property
+    def student(self):
+        return self.role == "Student" or self.additional_student_role
+
+    @property
+    def dual_academic_portals(self):
+        return self.student and self.research_assistant and not self.administrator
 
 
 class AccountService:
     def __init__(self, database):
         self.database = database
+
+    def set_academic_level(self, user_id, level):
+        if level is not None and level not in ACADEMIC_LEVELS:
+            raise PersistenceError("Choose Undergraduate, Master's, PhD, or an unspecified level.")
+        with self.database.transaction() as session:
+            user = session.get(User, user_id, with_for_update=True)
+            if user is None:
+                raise PersistenceError("Academic classification requires an existing university identity.")
+            profile = session.get(UserAcademicProfile, user_id)
+            if level is None:
+                if profile is not None:
+                    session.delete(profile)
+            elif profile is None:
+                session.add(UserAcademicProfile(user_id=user_id, academic_level=level))
+            else:
+                profile.academic_level = level
+
+    def set_secondary_academic_role(self, user_id, role, *, granted):
+        """Trusted operator action for a previously authorized role decision."""
+        counterpart = {"Student": "TeachingAssistant", "TeachingAssistant": "Student"}.get(role)
+        if counterpart is None:
+            raise PersistenceError("Only secondary Student and Research Assistant access can be managed here.")
+        with self.database.transaction() as session:
+            user = session.get(User, user_id, with_for_update=True)
+            role_id = session.scalar(select(Role.id).where(Role.name == role))
+            if user is None or role_id is None:
+                raise PersistenceError("Choose an existing university identity and role.")
+            assignment = session.get(UserRole, (user_id, role_id))
+            if not granted:
+                if assignment is not None:
+                    session.delete(assignment)
+                return
+            primary = session.get(Role, user.primary_role_id).name
+            if primary != counterpart or (role == "TeachingAssistant"
+                    and not is_research_assistant(role, user.assistant_type)):
+                raise PersistenceError("The identity must already have the matching primary role and research profile.")
+            if assignment is None:
+                ordinal = session.scalar(select(func.max(UserRole.ordinal)).where(UserRole.user_id == user_id)) or 0
+                session.add(UserRole(user_id=user_id, role_id=role_id, ordinal=ordinal + 1))
 
     def provision(self, user_id, username, password, administrator=False, reset=False):
         username = username.strip().casefold() if isinstance(username, str) else ""
@@ -67,9 +118,14 @@ class AccountService:
         if not account.enabled or user is None or user.status.casefold() != "active":
             return None
         role = session.get(Role, user.primary_role_id, populate_existing=refresh)
+        student, research_assistant, academic_level = session.execute(
+            select(student_role(), research_assistant_role(), UserAcademicProfile.academic_level).select_from(User)
+            .outerjoin(UserAcademicProfile, UserAcademicProfile.user_id == User.id)
+            .where(User.id == user.id)).one()
         return Principal(user.id, user.name, role.name,
                          account.administrator or role.name == "Administrator", account.session_version,
-                         is_research_assistant(role.name, user.assistant_type))
+                         research_assistant, student_number=user.student_no if student else "",
+                         additional_student_role=student and role.name != "Student", academic_level=academic_level)
 
     def authenticate(self, username, password):
         username = username.strip().casefold() if isinstance(username, str) else ""

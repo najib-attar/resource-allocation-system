@@ -1,4 +1,5 @@
 {% extends 'service_base.html' %}
+{% from 'components/services.html' import empty_state %}
 {% from 'components/ui.html' import icon %}
 {% from 'components/services.html' import status %}
 {% block title %}Equipment Borrowing{% endblock %}
@@ -10,7 +11,7 @@
     <p class="eyebrow">University equipment desk</p><h2>Your requests and loans</h2>
     <p>Pending requests reserve nothing. Collect and return equipment through the faculty custodian.</p>
     <div class="equipment-actions">
-        {% if g.principal.role == 'Student' %}<a class="button-primary" href="{{ url_for('equipment.catalog') }}">Browse and borrow</a>{% endif %}
+        {% if g.principal.student %}<a class="button-primary" href="{{ url_for('equipment.catalog') }}">Browse and borrow</a>{% endif %}
         {% for faculty in directory.faculties if faculty.custodianId == g.principal.user_id %}<a class="button-secondary" href="{{ url_for('equipment.inventory',faculty_id=faculty.id) }}">{{ faculty.name }} inventory</a>{% endfor %}
         {% if directory.isAdmin %}<a class="button-secondary" href="{{ url_for('equipment.custodians') }}">Assign custodians</a>{% endif %}
     </div>
@@ -21,6 +22,6 @@
         <p>Pickup {{ item.start|university_time }} &middot; Due {{ item.due|university_time }}</p>
         <p>{% for line in item['items'] %}{{ line.quantity }} &times; {{ line.name }}{% if not loop.last %}; {% endif %}{% endfor %}</p></div>
         <div class="service-row-state">{{ status(item.recurrence.summary if item.recurrence else item.status) }}{% if item.overdue %}<p class="equipment-warning" role="status">Overdue: physical return required</p>{% endif %}</div></article>
-    {% else %}<div class="service-empty"><h3>No borrowing requests yet.</h3><p>{{ 'Choose equipment from the catalog to start a request.' if g.principal.role=='Student' else 'No loans or decisions are visible under your current assignments. Physical custody requires a designated faculty custodian.' }}</p></div>{% endfor %}</div>
+    {% else %}{{ empty_state('No borrowing requests yet.', 'Choose equipment from the catalog to start a request.' if g.principal.student else 'No loans or decisions are visible under your current assignments. Physical custody requires a designated faculty custodian.') }}{% endfor %}</div>
 </section>
 {% endblock %}

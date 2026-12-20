@@ -10,7 +10,7 @@
 {% endblock %}
 {% block service_content %}
 {% if not campus_shell %}<div class="service-actions">{{ self.service_actions() }}</div>{% endif %}
-{% set student_booking = g.principal.role == 'Student' %}
+{% set student_booking = portal_role == 'Student' %}
 <div class="workspace-actions workspace-meeting-services">
     {% if student_booking %}
     {{ service_card(url_for('appointments.schedule'), 'Schedule a meeting', 'Choose an office-hour consultation or a general meeting.', 'meeting') }}
@@ -21,7 +21,7 @@
 <nav class="workspace-shortcuts workspace-secondary-services" aria-label="Meeting history">
     <a href="{{ url_for('appointments.index') }}">Appointment requests and history</a>
     <a href="#meeting-history">Recent meeting activity</a>
-    {% if g.principal.role == 'Instructor' %}<a href="{{ url_for('appointments.availability') }}">Office hours</a>{% endif %}
+    {% if portal_role == 'Instructor' %}<a href="{{ url_for('appointments.availability') }}">Office hours</a>{% endif %}
 </nav>
 <div class="appointment-grid workspace-meeting-overview">
     <section class="panel" aria-labelledby="meeting-actions">

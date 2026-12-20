@@ -3,7 +3,7 @@
 from datetime import date, datetime, time, timedelta, timezone
 from uuid import NAMESPACE_URL, uuid5
 
-from flask import Blueprint, Response, abort, current_app, g, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, Response, abort, current_app, g, jsonify, redirect, render_template, request, session, url_for
 from sqlalchemy import select
 
 from .appointment_service import AppointmentError, AppointmentService, REASONS, find_student_invitee
@@ -13,6 +13,8 @@ from .cdmcs_runtime import MAX_SEARCH_DATES, RUNTIME_EXTENSION
 from .personal_schedule_service import PersonalScheduleService
 from .presentation import person_name
 from .persistence.models import LegacyCalendarBinding, AcademicPeriod, BusySlot, ResourceRequest
+from .research_delegation_routes import form_number
+from .supervision_service import SupervisionService
 
 
 def _appointment_ics(item):
@@ -57,7 +59,7 @@ def create_appointment_blueprint(database_provider, gateway_provider):
             raise AppointmentError("Choose a time within the meeting period.")
 
     def student():
-        if g.principal.role != "Student":
+        if not g.principal.student:
             abort(403, description="Only students may organize appointments.")
         return g.principal.user_id
 
@@ -135,15 +137,30 @@ def create_appointment_blueprint(database_provider, gateway_provider):
     def index():
         return render_template("appointments.html", items=service().list_for(g.principal.user_id), zone=university_zone().key)
 
-    @blueprint.get("/schedule")
+    @blueprint.route("/schedule", methods=["GET", "POST"])
     def schedule():
         student()
-        return render_template("meeting_schedule.html")
+        runtime = meeting_runtime()
+        if runtime is None:
+            return redirect(url_for("appointments.new", supervision=request.args.get("supervision")))
+        from .student_meeting_routes import schedule as student_schedule
+        return student_schedule(runtime, service())
+
+    @blueprint.post("/schedule/lookup")
+    def meeting_lookup():
+        student()
+        runtime = meeting_runtime()
+        if runtime is None:
+            abort(404)
+        from .student_meeting_routes import lookup
+        return lookup(runtime)
 
     @blueprint.route("/new", methods=["GET", "POST"])
     def new():
         actor = student()
         runtime = meeting_runtime()
+        if request.method in {"GET", "HEAD"} and runtime:
+            return redirect(url_for("appointments.schedule", supervision=request.args.get("supervision")))
         if request.method == "POST":
             proposed = local_instant(request.form.get("start"))
             if "appointmentDate" in request.form and proposed.astimezone(university_zone()).date() != day(request.form.get("appointmentDate")):
@@ -158,15 +175,31 @@ def create_appointment_blueprint(database_provider, gateway_provider):
                     appointment_scope(runtime, actor, professors, invitees, proposed,
                                       proposed + timedelta(minutes=duration), roster)
             appointment_id = service().submit(actor, professors, invitees, request.form.get("purpose", ""),
-                duration, proposed, integer(request.form.get("facultyId")))
+                duration, proposed, integer(request.form.get("facultyId")),
+                supervision_id=form_number(request.form, "supervision", 0) or None)
+            session["student_draft_completed"] = "appointment"
             return redirect(url_for("appointments.detail", appointment_id=appointment_id))
         directory = service().directory(include_students=False)
-        if runtime:
-            from .group_meeting_access import group_session
-            with group_session(runtime) as (_, _, roster):
-                directory["professors"] = [user for user in directory["professors"] if user["id"] in roster]
+        supervision_title, supervision_faculty, supervisors = "", None, set()
+        if request.args.get("supervision"):
+            try:
+                key = form_number(request.args, "supervision")
+                supervision = SupervisionService(database_provider()).meeting_context(actor, "student", key)
+            except ValueError as error:
+                raise AppointmentError(str(error)) from error
+            except LookupError as error:
+                abort(404, description=str(error))
+            supervision_title = supervision["record"].title
+            supervisors = {member.user_id for member in supervision["supervisors"]}
+            faculties = {professor["facultyId"] for professor in directory["professors"]
+                         if professor["id"] in supervisors}
+            if len(faculties) == 1:
+                supervision_faculty = next(iter(faculties))
         return render_template("appointment_new.html", directory=directory, zone=university_zone().key,
-                               today=datetime.now(university_zone()).date().isoformat())
+                               today=datetime.now(university_zone()).date().isoformat(),
+                               supervision_title=supervision_title, supervision_faculty=supervision_faculty,
+                               supervision_id=key if supervision_title else None,
+                               supervision_professors=supervisors)
 
     @blueprint.post("/invitee-lookup")
     def invitee_lookup():

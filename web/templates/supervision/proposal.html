@@ -1,0 +1,44 @@
+{% extends 'service_base.html' %}
+{% from 'components/services.html' import status %}
+{% block page_heading %}{{ proposal.payload.title }}{% endblock %}
+{% block service_actions %}
+<a class="service-button" href="{{ url_for(proposals_endpoint) }}">Supervision proposals</a>
+{% if proposal.status == 'Approved' and proposal.supervision_id and
+      (side == 'administration' or g.principal.user_id in proposal.payload.student or
+       g.principal.user_id in proposal.payload.supervisor) %}
+<a class="service-button" href="{{ url_for(request.blueprint ~ '.supervision_detail', key=proposal.supervision_id) }}">{{ 'Open workspace' if proposal.payload.collaboration else 'Open supervision record' }}</a>
+{% endif %}
+{% endblock %}
+{% block service_content %}
+<section class="panel">
+  <h2>{{ proposal.action|capitalize }} proposal</h2>
+  {{ status(proposal.status) }}
+  {% for field, label in [('student', 'Students and researchers' if proposal.payload.collaboration else 'Students'), ('supervisor', 'Supervisors')] %}
+  <h3>{{ label }}</h3>
+  <ul>{% for uid in proposal.payload[field] %}
+    <li>{{ names[uid]|person_name }}
+        {% if uid in proposal.payload.consent %} · {{ 'Accepted' if uid in accepted else 'Acceptance pending' }}{% endif %}</li>
+  {% endfor %}</ul>
+  {% endfor %}
+  {% if proposal.status == 'Pending' %}
+    {% if (side == 'administration' and not proposal.payload.collaboration) or (side != 'administration' and g.principal.user_id in proposal.payload.consent and g.principal.user_id not in accepted) %}
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if side == 'administration' %}
+      <button class="button-primary" name="action" value="approve"
+              {% if proposal.payload.consent|reject('in', accepted)|list %}disabled{% endif %}>Approve</button>
+      <button class="button-secondary" name="action" value="reject">Reject</button>
+      {% else %}
+      <button class="button-primary" name="action" value="accept">Accept</button>
+      <button class="button-secondary" name="action" value="decline">Decline</button>
+      {% endif %}
+    </form>
+    {% endif %}
+  {% endif %}
+</section>
+<section class="panel"><h2>Decision history</h2>
+  {% for event, name in history %}
+  <p>{{ event.action }} · {{ name|person_name }} · {{ event.created_at|university_time }}</p>
+  {% endfor %}
+</section>
+{% endblock %}

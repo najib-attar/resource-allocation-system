@@ -6,7 +6,7 @@
 {% block service_actions %}<a class="service-button" href="{{ url_for('rooms.detail',request_id=item.id) if item else url_for('rooms.index') }}">{{ 'Back to request' if item else 'Back to rooms' }}</a>{% endblock %}
 {% block service_content %}
 <p class="student-card-note">One room &middot; Pending requests do not hold a room</p>
-<form method="post" id="room-request-form" data-url="{{ url_for('rooms.candidates') }}" data-availability-url="{{ url_for('rooms.availability',room_id=0) }}">
+<form method="post" id="room-request-form"{% if not item %} data-draft="room" data-draft-context="{{ catalog_room.id if catalog_room else '' }}" data-draft-fields="category count start duration reservationMode academicPeriod recurrenceStart recurrenceEnd recurrenceTime recurrenceDays approvalMode features faculty building professorIds participantIds"{% endif %} data-url="{{ url_for('rooms.candidates') }}" data-availability-url="{{ url_for('rooms.availability',room_id=0) }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if item %}<input type="hidden" name="revision" value="{{ item.revision }}">{% endif %}
 {% if not item %}<input type="hidden" name="submission_key" value="{{ submission_key }}">{% endif %}
 {% if catalog_room %}<input type="hidden" name="catalogRoom" value="{{ catalog_room.id }}"><p class="service-notice">Requesting {{ catalog_room.name }} · <a href="{{ url_for('rooms.new', date=today) }}">Search all eligible rooms</a></p>{% endif %}

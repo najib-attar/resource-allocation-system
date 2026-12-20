@@ -8,9 +8,10 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, or_, select
 
 from .persistence.models import (AcademicPeriod, AcademicRequestSection, Course, CourseSection, CourseSession,
-                                 Enrollment, Resource, ResourceRequest, TeachingAssignment)
+                                 Enrollment, Resource, ResourceRequest, TeachingAssignment, User)
 from .course_request_scope import enrollment_counts
 from .room_request_service import room_availability, room_availability_query
+from .role_access import has_role
 from .teaching_calendar import teaching_occurrences
 from .university_calendar import selection
 
@@ -66,6 +67,7 @@ def _details(session, query, allowed_rooms):
         location, room_id = _location(meeting, room, allowed_rooms)
         meetings[meeting.section_id].append({"day": meeting.published_day, "start": meeting.published_start,
             "end": meeting.published_end, "location": location, "room_id": room_id,
+            "weekday": meeting.day, "start_minutes": meeting.start_minutes, "end_minutes": meeting.end_minutes,
             "capacity": room.capacity if room_id is not None else None, "external": meeting.building_code == "MDB"})
     return [{"id": section.id, "course": course, "title": section.published_title, "crn": section.crn,
              "term": period.name, "period_id": period.id, "branch": section.branch, "level": section.academic_level,
@@ -130,7 +132,7 @@ def _teaching_groups(session, actor, sections):
     for section in sections:
         course = section["course"]
         group = groups.setdefault((course.id, section["period_id"]), dict(
-            code=course.code, title=course.title, term=section["term"], sections=[], related={}))
+            id=course.id, code=course.code, title=course.title, term=section["term"], sections=[], related={}))
         section["enrollment"] = enrollment.get(section["id"])
         group["sections"].append(section)
         section_groups[section["id"]] = group
@@ -159,10 +161,32 @@ class CourseService:
         with self.database.transaction(read_only=True) as session:
             return list(session.execute(query))
 
-    def detail(self, actor, course_id):
+    def detail(self, actor, course_id, *, show_roster_links=False):
         query = select(CourseSection, Course, AcademicPeriod).where(CourseSection.course_id == course_id)
         with self.database.transaction(read_only=True) as session:
-            return _details(session, query, _room_ids(session, actor))
+            rows = _details(session, query, _room_ids(session, actor))
+            if show_roster_links and has_role(session, actor, "Instructor"):
+                assigned = set(session.scalars(select(TeachingAssignment.section_id).where(
+                    TeachingAssignment.user_id == actor,
+                    TeachingAssignment.section_id.in_([row["id"] for row in rows]))))
+                for row in rows:
+                    row["can_view_roster"] = row["id"] in assigned
+            return rows
+
+    def roster(self, actor, section_id):
+        with self.database.transaction(read_only=True) as session:
+            if not has_role(session, actor, "Instructor"):
+                raise PermissionError("Course rosters are available to assigned instructors.")
+            section = session.get(CourseSection, section_id)
+            if section is None or not session.scalar(select(TeachingAssignment.section_id).where(
+                    TeachingAssignment.section_id == section_id, TeachingAssignment.user_id == actor).limit(1)):
+                raise PermissionError("This section is unavailable to your teaching account.")
+            course = session.get(Course, section.course_id)
+            term = session.get(AcademicPeriod, section.academic_period_id)
+            students = session.execute(select(User.name, User.student_no).join(Enrollment,
+                Enrollment.user_id == User.id).where(Enrollment.section_id == section_id)
+                .order_by(func.lower(User.name), User.student_no, User.id)).all()
+            return course, section, term.name, students
 
     def personal(self, actor, role, date):
         if role == "Student":
@@ -174,6 +198,8 @@ class CourseService:
         week = selection("week", date)
         query = select(CourseSection, Course, AcademicPeriod).where(CourseSection.id.in_(owned))
         with self.database.transaction(read_only=True) as session:
+            if not has_role(session, actor, role):
+                raise PermissionError("My Courses is available to students and instructors.")
             allowed_rooms = _room_ids(session, actor)
             sections = _details(session, query, allowed_rooms)
             days = _weekly_classes(session, week, allowed_rooms, section_ids=[row["id"] for row in sections])
