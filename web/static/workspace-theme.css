@@ -121,6 +121,10 @@
 .workspace-service-page :is(.service-row,.service-person) { padding-block: 10px; }
 .workspace-service-page :is(.service-row,.service-person) > * { min-width: 0; }
 .workspace-service-page :is(.service-row,.service-person):last-child { border-bottom: 0; }
+.workspace-service-page .exam-option-row { grid-template-columns: minmax(0, 1fr) auto; gap: 12px 18px; width: 100%; }
+.workspace-service-page .exam-option-row > .exam-option-details { min-width: 0; grid-column: 1; }
+.workspace-service-page .exam-option-row > form { grid-column: 2; margin: 0; }
+.workspace-service-page .exam-option-row h3 .service-status { margin-inline-start: 6px; vertical-align: middle; }
 .workspace-service-page :is(.workspace-filter-grid,.calendar-filter-row,.booking-fields-row,.appointment-grid) { gap: 8px 14px; }
 .workspace-service-page .workspace-filter-grid > label { margin-block: 0; }
 .campus-service .workspace-service-page .panel form.workspace-filter-grid { display: grid; }
@@ -167,6 +171,10 @@
 
 @media (max-width: 600px) {
     .app-content .workspace-service-page { padding: 12px; }
+    .workspace-service-page .exam-option-row { grid-template-columns: minmax(0, 1fr); }
+    .workspace-service-page .exam-option-row > .exam-option-details,
+    .workspace-service-page .exam-option-row > form { grid-column: 1; }
+    .workspace-service-page .exam-option-row > form { justify-self: end; }
     .workspace-service-page > .service-heading { gap: 10px; }
     .workspace-service-page :is(.service-tabs,.service-actions) { gap: 6px 12px; }
     .workspace-service-page .service-tabs { padding-bottom: 8px; margin-bottom: 14px; }

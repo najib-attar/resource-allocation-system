@@ -45,10 +45,10 @@
 <section class="panel">
   <h2>Available examination options</h2>
   {% for option in options %}
-  <article class="service-row">
-    <div><h3>{{ option.start|university_range(option.end) }}</h3>
-    <p>{{ option.rooms|map(attribute='name')|join(' + ') }} · {{ option.rooms|length }} rooms · {{ option.spare }} unused exam seats</p>
-    {% if loop.first %}<span class="service-status service-status-success">Recommended</span>{% endif %}</div>
+  <article class="service-row exam-option-row">
+    <div class="exam-option-details"><h3>{{ option.start|university_range(option.end) }}{% if loop.first %} <span class="service-status service-status-success">Recommended</span>{% endif %}</h3>
+    <p>{{ option.rooms|map(attribute='name')|join(' + ') }} · {{ option.rooms|length }} rooms</p>
+    <p>{{ option.spare }} unused exam seats</p></div>
     <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="option" value="{{ option.ticket }}"><button class="button-secondary" name="action" value="submit">Submit for approval</button></form>
   </article>
   {% else %}<p>No conflict-free classrooms fit this enrollment and time preference.</p>{% endfor %}
