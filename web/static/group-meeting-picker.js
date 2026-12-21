@@ -1,4 +1,6 @@
 (() => {
+    const t = (value) => window.CampusFlowI18n?.t(value) ?? value;
+    const format = (value, params) => window.CampusFlowI18n?.format(value, params) ?? value;
     const controls = document.querySelector('[data-participant-controls]');
     if (!controls) return;
 
@@ -16,16 +18,19 @@
 
     for (const [filter, field] of [[role, 'role'], [unit, 'unit']]) {
         const values = new Set(choices.map(({label}) => label.dataset[field]).filter(Boolean));
-        for (const value of [...values].sort((a, b) => a.localeCompare(b))) filter.add(new Option(value, value));
+        const locale = window.CampusFlowI18n?.locale === 'tr' ? 'tr-TR' : undefined;
+        for (const value of [...values].sort((a, b) => a.localeCompare(b, locale))) filter.add(new Option(t(value), value));
     }
 
-    const normalize = value => value.toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+    const normalize = value => window.CampusFlowI18n?.normalizeSearch(value)
+        ?? value.toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
     function updateSelection() {
         const checked = choices.filter(({checkbox}) => checkbox.checked);
         const selected = new Set(checked.map(({checkbox}) => checkbox.value));
         const total = checked.length + 1;
-        status.textContent = `${total} of 8 participants, including you.${total >= 8 ? ' Remove someone to add another person.' : ''}`;
+        status.textContent = format("{count} of 8 participants, including you.", {count: total})
+            + (total >= 8 ? t(" Remove someone to add another person.") : "");
         for (const {checkbox} of choices) {
             checkbox.disabled = !checkbox.checked && (total >= 8 || selected.has(checkbox.value));
         }
@@ -34,8 +39,10 @@
             const remove = document.createElement('button');
             remove.type = 'button';
             remove.className = 'button-secondary';
-            remove.textContent = 'Remove';
-            remove.setAttribute('aria-label', `Remove ${label.dataset.name} from ${section.dataset.participantSection}`);
+            remove.textContent = t('Remove');
+            remove.setAttribute('aria-label', format('Remove {name} from {section}', {
+                name: label.dataset.name, section: t(section.dataset.participantSection)
+            }));
             remove.onclick = () => {
                 checkbox.checked = false;
                 updateSelection();
@@ -46,8 +53,9 @@
         }));
         for (const section of sections) {
             const count = checked.filter(choice => choice.section === section).length;
-            section.querySelector('summary').textContent =
-                `Choose ${section.dataset.participantSection.toLowerCase()} (${count} selected)`;
+            section.querySelector('summary').textContent = format('Choose {section} ({count} selected)', {
+                section: t(section.dataset.participantSection).toLocaleLowerCase(), count
+            });
         }
     }
 
@@ -66,7 +74,7 @@
         }
         for (const section of sections) section.querySelector('[data-no-participants]').hidden = visible.has(section);
         filterStatus.textContent = query || role.value || unit.value
-            ? `${matches.size} matching ${matches.size === 1 ? 'person' : 'people'}.` : '';
+            ? format(matches.size === 1 ? '{count} matching person.' : '{count} matching people.', {count: matches.size}) : '';
     }
 
     for (const {checkbox} of choices) checkbox.addEventListener('change', updateSelection);

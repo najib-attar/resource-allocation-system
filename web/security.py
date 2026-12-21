@@ -51,7 +51,7 @@ def init_security(app, database_provider):
     def authenticate_request():
         if request.endpoint and request.endpoint.endswith(".supervision_task") and request.method == "POST":
             request.max_content_length = 2 * 1024 * 1024 + 65536
-        if request.endpoint == "static":
+        if request.endpoint in {"static", "select_language", "translation_catalog"}:
             return None
         if RUNTIME_EXTENSION in current_app.extensions and request.remote_addr != "127.0.0.1":
             abort(403)

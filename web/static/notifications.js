@@ -1,5 +1,8 @@
 "use strict";
 (() => {
+    const t = (value) => window.CampusFlowI18n?.t(value) ?? value;
+    const format = (value, params) => window.CampusFlowI18n?.format(value, params) ?? value;
+    const number = (value) => window.CampusFlowI18n?.formatNumber(value) ?? String(value);
     const root = document.querySelector("[data-notifications]");
     if (!root) return;
     const toggle = root.querySelector(".notification-toggle");
@@ -20,22 +23,22 @@
             // Same-origin fragment uses the shared, autoescaped Jinja notification partial.
             content.innerHTML = data.html;
             boundary = data.throughId;
-            badge.textContent = data.unreadCount > 99 ? "99+" : String(data.unreadCount);
+            badge.textContent = data.unreadCount > 99 ? "99+" : number(data.unreadCount);
             badge.hidden = data.unreadCount === 0;
-            toggle.setAttribute("aria-label", `Notifications, ${data.unreadCount} unread`);
-            status.textContent = data.unreadCount ? `${data.unreadCount} unread updates` : "You are all caught up.";
+            toggle.setAttribute("aria-label", format("Notifications, {count} unread", {count: number(data.unreadCount)}));
+            status.textContent = data.unreadCount ? format("{count} unread updates", {count: number(data.unreadCount)}) : t("You are all caught up.");
             markAll.disabled = data.unreadCount === 0;
         } catch {
-            status.textContent = "Notifications are temporarily unavailable. Refresh to retry.";
+            status.textContent = t("Notifications are temporarily unavailable. Refresh to retry.");
             badge.hidden = true;
             markAll.disabled = true;
-            toggle.setAttribute("aria-label", "Notifications temporarily unavailable");
+            toggle.setAttribute("aria-label", t("Notifications temporarily unavailable"));
         } finally { loading = false; }
     }
     async function read(values) {
         const response = await fetch(root.dataset.readUrl, {method: "POST", body: new URLSearchParams(values),
             headers: {Accept: "application/json", "X-CSRF-Token": root.dataset.csrf}});
-        if (!response.ok) throw new Error("Could not save notification read status.");
+        if (!response.ok) throw new Error(t("Could not save notification read status."));
     }
     toggle.addEventListener("click", () => {
         panel.hidden = !panel.hidden;

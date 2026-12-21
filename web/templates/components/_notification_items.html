@@ -2,7 +2,7 @@
 {% for item in inbox['items'] %}
     <li class="notification-item{% if not item.read_at %} is-unread{% endif %}">
         <a class="workspace-notification-link" href="{{ item.url }}" data-notification-id="{{ item.id }}">
-            <span class="notification-kind">{{ {'appointment': 'Appointment update', 'room': 'Room request update', 'equipment': 'Equipment update', 'feedback':'Private resource report', 'eligibility':'Academic eligibility decision', 'academic':'Academic allocation publication', 'delegation':'Research task update', 'group_meeting': 'Group meeting update', 'exam': item.message}.get(item.kind, 'Academic update') }} <span class="notification-read-state">{{ 'Read' if item.read_at else 'Unread' }}</span>{% if not item.read_at %}<span class="unread-dot" aria-hidden="true"></span>{% endif %}</span>
+            <span class="notification-kind">{{ {'appointment': 'Appointment update', 'room': 'Room request update', 'equipment': 'Equipment update', 'feedback':'Private resource report', 'eligibility':'Academic eligibility decision', 'academic':'Academic allocation publication', 'delegation':'Research task update', 'group_meeting': 'Group meeting update', 'exam': item.message}.get(item.kind, 'Academic update')|translate_label }} <span class="notification-read-state">{{ ('Read' if item.read_at else 'Unread')|translate_label }}</span>{% if not item.read_at %}<span class="unread-dot" aria-hidden="true"></span>{% endif %}</span>
             <strong>{{ item.subject }}</strong>
             {% if item.exam_details %}
             <span>{{ item.exam_details.faculty }}</span>
@@ -26,6 +26,6 @@
             {% endif %}
     </li>
 {% else %}
-    <li class="notification-empty">{{ notification_empty|default('No updates yet. Decisions and invitations will appear here.') }}</li>
+    <li class="notification-empty">{{ notification_empty|default('No updates yet. Decisions and invitations will appear here.')|translate_label }}</li>
 {% endfor %}
 </ul>

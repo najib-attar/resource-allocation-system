@@ -1,5 +1,7 @@
 "use strict";
 
+const appointmentSlotText = (value) => window.CampusFlowI18n?.t(value) ?? value;
+
 for (const picker of document.querySelectorAll("[data-appointment-slots]")) {
     const form = picker.closest("form");
     const step = picker.closest("[data-guide-step]");
@@ -60,29 +62,29 @@ for (const picker of document.querySelectorAll("[data-appointment-slots]")) {
         }
         if (step?.hidden || (disclosure && !disclosure.open)) return;
         if (!date.value || !date.validity.valid) {
-            feedback("Choose a date to see available times.");
+            feedback(appointmentSlotText("Choose a date to see available times."));
             return;
         }
         if (loaded || controller) return;
         const request = new AbortController();
         controller = request;
         choices.setAttribute("aria-busy", "true");
-        feedback("Checking availability…");
+        feedback(appointmentSlotText("Checking availability…"));
         inputs.set("csrf_token", form.elements.csrf_token.value);
         try {
             const response = await fetch(picker.dataset.appointmentSlots, {
                 method: "POST", body: inputs, signal: request.signal
             });
             if (!response.headers.get("content-type")?.includes("application/json")) {
-                throw new Error("Availability could not be loaded. Check your sign-in and try again.");
+                throw new Error(appointmentSlotText("Availability could not be loaded. Check your sign-in and try again."));
             }
             const result = await response.json();
             if (controller !== request) return;
-            if (!response.ok) throw new Error(result.error || "Availability could not be checked.");
+            if (!response.ok) throw new Error(result.error || appointmentSlotText("Availability could not be checked."));
             loaded = true;
             feedback(result.items.length
-                ? "Select an available time. Best matches are listed first."
-                : result.reason || "No times are available on this date. Try another date.");
+                ? appointmentSlotText("Select an available time. Best matches are listed first.")
+                : result.reason || appointmentSlotText("No times are available on this date. Try another date."));
             for (const item of result.items) {
                 const button = document.createElement("button");
                 button.type = "button";
@@ -90,12 +92,12 @@ for (const picker of document.querySelectorAll("[data-appointment-slots]")) {
                 button.setAttribute("aria-pressed", String(start.value === item.localStart));
                 button.textContent = item.timeLabel;
                 button.addEventListener("click", () => {
-                    setSelection(item.localStart, `Selected ${item.timeLabel}`, button);
+                    setSelection(item.localStart, `${appointmentSlotText("Selected")} ${item.timeLabel}`, button);
                 });
                 choices.append(button);
             }
         } catch (error) {
-            if (controller === request) feedback(error.message || "Availability could not be checked.", true);
+            if (controller === request) feedback(appointmentSlotText(error.message || "Availability could not be checked."), true);
         } finally {
             if (controller === request) {
                 choices.setAttribute("aria-busy", "false");

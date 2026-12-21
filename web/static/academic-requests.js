@@ -1,5 +1,7 @@
 "use strict";
 (() => {
+    const t = (value) => window.CampusFlowI18n?.t(value) ?? value;
+    const format = (value, params) => window.CampusFlowI18n?.format(value, params) ?? value;
     const form = document.querySelector("[data-academic-form]");
     if (!form) return;
     const resource = form.querySelector("[data-resource-select]");
@@ -9,9 +11,9 @@
         summary.hidden = !option?.value;
         if (!option?.value) return;
         const data = option.dataset;
-        const capacity = data.examCapacity === undefined ? `Capacity ${data.capacity}`
-            : `Normal capacity ${data.capacity} · Exam capacity ${data.examCapacity}`;
-        summary.textContent = `${data.name} · ${data.type} · ${capacity} · Building: ${data.building || "Not specified"} · Facilities: ${data.features || "None recorded"} · ${data.available === "true" ? "In service" : "Out of service"}. This is not a reservation.`;
+        const capacity = data.examCapacity === undefined ? `${t("Capacity")} ${data.capacity}`
+            : `${t("Normal capacity")} ${data.capacity} · ${t("Exam capacity")} ${data.examCapacity}`;
+        summary.textContent = `${data.name} · ${t(data.type)} · ${capacity} · ${t("Building")}: ${data.building || t("Not specified")} · ${t("Facilities")}: ${data.features || t("None recorded")} · ${t(data.available === "true" ? "In service" : "Out of service")}. ${t("This is not a reservation.")}`;
     }
     resource.addEventListener("change", showResource); showResource();
     const helper = form.querySelector("[data-weekly-helper]");
@@ -22,10 +24,10 @@
             const start = helper.querySelector("[data-slot-start]").value;
             const end = helper.querySelector("[data-slot-end]").value.trim();
             const status = helper.querySelector("[data-slot-status]");
-            if (!start || !end) { status.textContent = "Choose a weekday, start and end time before adding a slot."; return; }
+            if (!start || !end) { status.textContent = t("Choose a weekday, start and end time before adding a slot."); return; }
             const field = form.elements.timeData;
             field.value = [field.value.trim(),`${day}-${start}-${end}`].filter(Boolean).join(";");
-            status.textContent = "Weekly slot added. Review the list before submitting; scheduling constraints are checked by the service.";
+            status.textContent = t("Weekly slot added. Review the list before submitting; scheduling constraints are checked by the service.");
             field.dispatchEvent(new Event("input", {bubbles:true}));
         });
     }
@@ -51,14 +53,14 @@
         async function load() {
             const current = ++sequence;
             if (!faculty.value && search.value.trim().length < 2) {
-                results.textContent = "Choose a faculty or enter at least two characters.";
+                results.textContent = t("Choose a faculty or enter at least two characters.");
                 previous.hidden = next.hidden = true;
                 return;
             }
             const url = new URL(picker.dataset.lookupUrl, location.href);
             for (const [key, value] of Object.entries({faculty: faculty.value, department: department.value,
                     role: role.value, query: search.value.trim(), page: String(page)})) if (value) url.searchParams.set(key, value);
-            results.textContent = "Searching…";
+            results.textContent = t("Searching…");
             try {
                 const response = await fetch(url, {headers: {Accept: "application/json"}, cache: "no-store"});
                 if (!response.ok) throw new Error();
@@ -69,7 +71,7 @@
                     const button = document.createElement("button");
                     button.type = "button";
                     button.className = "academic-committee-result";
-                    button.textContent = `${person.name} · ${person.role}`;
+                    button.textContent = `${person.name} · ${t(person.role)}`;
                     button.disabled = Boolean(selected.querySelector(`[data-selected-id="${person.id}"]`));
                     button.addEventListener("click", () => {
                         const row = document.createElement("div");
@@ -91,9 +93,9 @@
                     });
                     results.append(button);
                 }
-                if (!data.people.length) results.textContent = "No eligible participants match these filters.";
+                if (!data.people.length) results.textContent = t("No eligible participants match these filters.");
                 previous.hidden = page <= 1; next.hidden = !data.hasNext;
-            } catch { if (current === sequence) results.textContent = "Participant search is unavailable. Retry."; }
+            } catch { if (current === sequence) results.textContent = t("Participant search is unavailable. Retry."); }
         }
         faculty.addEventListener("change", () => { updateDepartments(); page = 1; load(); });
         department.addEventListener("change", () => { page = 1; load(); });

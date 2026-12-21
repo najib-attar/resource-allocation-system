@@ -18,6 +18,7 @@ from .persistence.models import ProfessorAvailability
 from .research_delegation_routes import form_number
 from .supervision_service import SupervisionService
 from .professor_availability import read_availability
+from .i18n import localized_strftime
 
 
 def _appointment_ics(item):
@@ -27,7 +28,7 @@ def _appointment_ics(item):
     return "\r\n".join([
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
-        "PRODID:-//Campus Space//Appointments//EN",
+        "PRODID:-//CampusFlow//Appointments//EN",
         "BEGIN:VEVENT",
         f"UID:{uid}",
         f"DTSTAMP:{ics_timestamp(item['confirmed'])}",
@@ -106,25 +107,26 @@ def create_appointment_blueprint(database_provider, gateway_provider):
 
     @blueprint.app_template_filter("university_time")
     def university_time(value, seconds=False):
-        return value.astimezone(university_zone()).strftime("%d %b %Y, %H:%M:%S" if seconds else "%d %b %Y, %H:%M")
+        return localized_strftime(value.astimezone(university_zone()),
+                                  "%d %b %Y, %H:%M:%S" if seconds else "%d %b %Y, %H:%M")
 
     @blueprint.app_template_filter("university_input_time")
     def university_input_time(value):
         return value.astimezone(university_zone()).strftime("%Y-%m-%dT%H:%M")
 
     def time_range(start, end):
-        close = end.strftime("%H:%M" if end.date() == start.date() else "%d %b %Y, %H:%M")
-        return f"{start:%H:%M}–{close}"
+        close = localized_strftime(end, "%H:%M" if end.date() == start.date() else "%d %b %Y, %H:%M")
+        return f"{localized_strftime(start, '%H:%M')}–{close}"
 
     @blueprint.app_template_filter("university_range")
     def university_range(start, end):
         zone = university_zone()
         begins = start.astimezone(zone)
-        return f"{begins:%d %b %Y}, {time_range(begins, end.astimezone(zone))}"
+        return f"{localized_strftime(begins, '%d %b %Y')}, {time_range(begins, end.astimezone(zone))}"
 
     @blueprint.app_template_filter("university_display_time")
     def university_display_time(value):
-        return value.astimezone(university_zone()).strftime("%a, %d %b %Y · %H:%M")
+        return localized_strftime(value.astimezone(university_zone()), "%a, %d %b %Y · %H:%M")
 
     @blueprint.errorhandler(PermissionError)
     def unauthorized(error):
@@ -320,7 +322,7 @@ def create_appointment_blueprint(database_provider, gateway_provider):
     def download_calendar(appointment_id):
         item = service().calendar_export(appointment_id, g.principal.user_id)
         return Response(_appointment_ics(item), content_type="text/calendar; charset=utf-8",
-                        headers={"Content-Disposition": 'attachment; filename="campus-space-appointment.ics"'})
+                        headers={"Content-Disposition": 'attachment; filename="campusflow-appointment.ics"'})
 
     @blueprint.after_request
     def private_appointment_response(response):

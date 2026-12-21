@@ -33,6 +33,8 @@ from .backend_result_adapter import (
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 app = Flask(__name__)
+from web.i18n import init_i18n
+init_i18n(app)
 from web.presentation import person_name
 app.jinja_env.filters["person_name"] = person_name
 from datetime import timedelta

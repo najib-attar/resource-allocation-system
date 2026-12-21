@@ -1,5 +1,10 @@
 "use strict";
 
+const appointmentText = (value) => window.CampusFlowI18n?.t(value) ?? value;
+const appointmentFormat = (value, params) => window.CampusFlowI18n?.format(value, params) ?? value;
+const appointmentNormalize = (value) => window.CampusFlowI18n?.normalizeSearch(value)
+    ?? String(value).toLocaleLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+
 const form = document.getElementById("appointment-form");
 const faculty = document.getElementById("faculty");
 const validation = document.getElementById("appointment-validation");
@@ -26,20 +31,20 @@ function showValidation() {
 
 function updatePickers() {
     form.querySelectorAll('[data-picker="professorIds"]').forEach(picker => {
-        const query = picker.querySelector(".picker-search").value.trim().toLocaleLowerCase();
+    const query = appointmentNormalize(picker.querySelector(".picker-search").value.trim());
         const choices = [...picker.querySelectorAll(".picker-option")];
         choices.forEach(option => {
             const input = option.querySelector("input");
             const eligible = !option.dataset.faculty || option.dataset.faculty === faculty.value;
             input.disabled = !eligible;
             if (!eligible) input.checked = false;
-            option.hidden = !eligible || !option.textContent.toLocaleLowerCase().includes(query);
+            option.hidden = !eligible || !appointmentNormalize(option.textContent).includes(query);
         });
         const chosen = choices.filter(option => option.querySelector("input").checked);
-        picker.querySelector(".picker-count").textContent = `${chosen.length} selected`;
+        picker.querySelector(".picker-count").textContent = appointmentFormat("{count} selected", {count: chosen.length});
         picker.querySelector(".picker-hint").textContent = picker.dataset.picker === "professorIds" && !faculty.value ?
-            "Select a faculty first." : choices.some(option => !option.hidden) ?
-                "" : "No eligible professors match this search.";
+            appointmentText("Select a faculty first.") : choices.some(option => !option.hidden) ?
+                "" : appointmentText("No eligible professors match this search.");
         const chips = form.querySelector(`[data-selected="${picker.dataset.picker}"]`);
         chips.replaceChildren();
         chosen.forEach(option => {
@@ -48,7 +53,7 @@ function updatePickers() {
             button.className = "participant-chip";
             const name = option.querySelector("strong").textContent;
             button.textContent = `${name} \u00d7`;
-            button.setAttribute("aria-label", `Remove ${name}`);
+            button.setAttribute("aria-label", appointmentFormat("Remove {name}", {name}));
             button.addEventListener("click", () => {
                 option.querySelector("input").checked = false;
                 changed();
@@ -69,12 +74,12 @@ form.querySelector(".picker-search").addEventListener("input", updatePickers);
 findStudent.addEventListener("click", async () => {
     const query = identity.value.trim();
     if (!query) {
-        lookupMessage.textContent = "Enter a full institutional ID or university email.";
+        lookupMessage.textContent = appointmentText("Enter a full institutional ID or university email.");
         identity.focus();
         return;
     }
     findStudent.disabled = true;
-    lookupMessage.textContent = "Finding studentâ€¦";
+    lookupMessage.textContent = appointmentText("Finding student…");
     try {
         const response = await fetch(lookup.dataset.inviteeLookup, {
             method: "POST",
@@ -83,16 +88,16 @@ findStudent.addEventListener("click", async () => {
         if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) throw new Error();
         const {student} = await response.json();
         if (identity.value.trim() !== query) {
-            lookupMessage.textContent = "Select Find student to check the updated ID or email.";
+            lookupMessage.textContent = appointmentText("Select Find student to check the updated ID or email.");
             return;
         }
         if (!student) {
-            lookupMessage.textContent = "No eligible student matches that ID or email.";
+            lookupMessage.textContent = appointmentText("No eligible student matches that ID or email.");
             return;
         }
         const existing = [...invitees.querySelectorAll("input")].find(input => input.value === String(student.id));
         if (existing?.checked) {
-            lookupMessage.textContent = "That student is already selected.";
+            lookupMessage.textContent = appointmentText("That student is already selected.");
             return;
         }
         const row = lookup.querySelector("[data-invitee-row]").content.firstElementChild.cloneNode(true);
@@ -103,10 +108,10 @@ findStudent.addEventListener("click", async () => {
         existing?.closest("label").remove();
         invitees.append(row);
         identity.value = "";
-        lookupMessage.textContent = "Student added. Clear their checkbox to remove them.";
+        lookupMessage.textContent = appointmentText("Student added. Clear their checkbox to remove them.");
         changed();
     } catch {
-        lookupMessage.textContent = "Student lookup is unavailable. Try again shortly.";
+        lookupMessage.textContent = appointmentText("Student lookup is unavailable. Try again shortly.");
     } finally {
         findStudent.disabled = false;
     }
