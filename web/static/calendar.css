@@ -47,3 +47,22 @@
 .calendar-event.is-compact>span:not(.calendar-event-time):not(.calendar-state) {font-size:.7rem}
 @media(max-width:900px) {.calendar-day{padding:.3rem}.calendar-event{padding:.35rem;font-size:.74rem}}
 @media(max-width:620px) {.calendar-intro{display:block}.calendar-intro h2{font-size:1.6rem}.calendar-actions{margin-top:.8rem}.calendar-toolbar{gap:1rem}.calendar-weekdays{display:none}.calendar-month-days{grid-template-columns:1fr}.calendar-day{min-height:75px;border-right:0;padding:.8rem}.calendar-day.outside-month:has(.calendar-date:last-child){display:none}.calendar-mobile-weekday{display:inline}.calendar-event{font-size:.85rem}.calendar-filter-row{align-items:stretch;flex-direction:column}.calendar-filter-row label{min-width:0}.calendar-table-scroll{max-width:100%}}
+.continuous-timetable { display: grid; grid-template-columns: 4.5rem repeat(5, minmax(10rem, 1fr)); min-width: 58rem; position: relative; background: #fff; border: 1px solid var(--border, #dbe3e8); }
+.continuous-time-axis { position: relative; height: 780px; border-right: 1px solid var(--border, #dbe3e8); background: repeating-linear-gradient(to bottom, transparent 0, transparent 59px, #e7edf0 60px); }
+.continuous-time-axis span { position: absolute; right: .45rem; transform: translateY(-50%); color: #667784; font-size: .75rem; }
+.continuous-day { min-width: 0; border-right: 1px solid var(--border, #dbe3e8); }
+.continuous-day header { height: 3.4rem; padding: .55rem .65rem; border-bottom: 1px solid var(--border, #dbe3e8); display: grid; gap: .1rem; }
+.continuous-day header span, .continuous-day header small { color: #667784; font-size: .75rem; }
+.continuous-day-body { height: 780px; position: relative; background: repeating-linear-gradient(to bottom, transparent 0, transparent 59px, #e7edf0 60px); }
+.continuous-event { position: absolute; left: .3rem; right: .3rem; overflow: hidden; z-index: 1; padding: .35rem; border-radius: .4rem; background: #e7f1f6; border-left: 3px solid #245775; font-size: .78rem; }
+.continuous-event .calendar-event-card { margin: 0; height: 100%; overflow: hidden; }
+.continuous-event time { display: block; color: #536875; font-size: .72rem; }
+.personal-timetable .continuous-timetable { grid-template-columns: 4.5rem repeat(5, minmax(10rem, 1fr)); }
+.personal-timetable .continuous-event { background: #edf5f7; }
+.calendar-timetable-scroll { overflow-x: auto; max-width: 100%; }
+.university-continuous-timetable { grid-template-columns: 4.5rem repeat(var(--calendar-days), minmax(9rem, 1fr)); min-width: max(100%, calc(4.5rem + var(--calendar-days) * 9rem)); }
+.university-continuous-timetable .continuous-day-body { overflow: hidden; }
+.university-continuous-timetable .continuous-event { box-sizing: border-box; }
+.university-continuous-timetable .continuous-event .calendar-event { display: block; height: 100%; overflow: hidden; }
+.calendar-reminders { display: grid; gap: .5rem; margin-top: 1rem; }
+.calendar-reminders > div { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }

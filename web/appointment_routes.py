@@ -11,10 +11,13 @@ from .calendar_files import ics_timestamp
 from .calendar_service import CalendarError, local_instant, university_zone
 from .cdmcs_runtime import MAX_SEARCH_DATES, RUNTIME_EXTENSION
 from .personal_schedule_service import PersonalScheduleService
+from .university_calendar import UniversityCalendarService
 from .presentation import person_name
 from .persistence.models import LegacyCalendarBinding, AcademicPeriod, BusySlot, ResourceRequest
+from .persistence.models import ProfessorAvailability
 from .research_delegation_routes import form_number
 from .supervision_service import SupervisionService
+from .professor_availability import read_availability
 
 
 def _appointment_ics(item):
@@ -135,7 +138,19 @@ def create_appointment_blueprint(database_provider, gateway_provider):
 
     @blueprint.get("/")
     def index():
-        return render_template("appointments.html", items=service().list_for(g.principal.user_id), zone=university_zone().key)
+        items = service().list_for(g.principal.user_id)
+        tab = request.args.get('tab', 'upcoming')
+        now = datetime.now(timezone.utc)
+        def bucket(item):
+            if item['status'] == 'Pending Approval' and item['start'] > now:
+                return 'pending'
+            if item['status'] == 'Confirmed' and item['start'] > now:
+                return 'upcoming'
+            return 'history'
+        counts = {key: sum(bucket(item) == key for item in items) for key in ('upcoming','pending','history')}
+        visible = [item for item in items if bucket(item) == tab] if tab in counts else items
+        return render_template("appointments.html", items=visible, counts=counts, tab=tab,
+                               zone=university_zone().key)
 
     @blueprint.route("/schedule", methods=["GET", "POST"])
     def schedule():
@@ -381,29 +396,83 @@ def create_appointment_blueprint(database_provider, gateway_provider):
     @blueprint.route("/calendar", methods=["GET", "POST"])
     def calendar():
         actor = g.principal.user_id
-        personal_tab = request.args.get("section") == "blocks"
+        section = request.args.get("section", "calendar")
+        personal_tab = section == "blocks"
         if personal_tab and not (g.principal.research_assistant and not g.principal.administrator):
             professor()
         error = None
         if request.method == "POST":
             try:
                 action = request.form.get("action")
-                if action == "block":
+                if action == "hours":
+                    professor()
+                    selected_days = [integer(value) for value in request.form.getlist("days")] or [integer(request.form.get("day"))]
+                    values = (minutes(request.form.get("startTime")), minutes(request.form.get("endTime")),
+                              day(request.form.get("validFrom")), day(request.form.get("validUntil")), excluded())
+                    edit_id = integer(request.form.get("editId")) if request.form.get("editId") else None
+                    if edit_id:
+                        if len(selected_days) != 1:
+                            raise AppointmentError("Choose one weekday when editing an existing pattern.")
+                        service().update_hours(actor, edit_id, selected_days[0], *values)
+                    else:
+                        for weekday in selected_days:
+                            service().publish_hours(actor, weekday, *values)
+                elif action == "remove-hours":
+                    professor()
+                    service().remove_hours(actor, integer(request.form.get("id")))
+                elif action == "block":
                     service().block(actor, local_instant(request.form.get("start")), local_instant(request.form.get("end")), request.form.get("reason", ""))
                 elif action == "unblock":
                     service().unblock(actor, integer(request.form.get("id")))
                 else:
                     raise AppointmentError("Unknown calendar action.")
-                return redirect(url_for("appointments.calendar", section="blocks" if personal_tab else None))
+                return redirect(url_for("appointments.calendar", section=section))
             except CalendarError as failure:
                 if not personal_tab:
                     raise
                 error = str(failure)
         schedule = PersonalScheduleService(database_provider()).load(actor, month=request.args.get("month"),
             week=request.args.get("week", request.args.get("from")))
+        calendar_values = None
+        calendar_link = None
+        if section == 'calendar':
+            filtered = request.args.get('filtered') == '1'
+            calendar_values = UniversityCalendarService(database_provider()).load(
+                actor, request.args.get('view', 'month'), request.args.get('date'),
+                request.args.getlist('category') if filtered else None,
+                request.args.getlist('state') if filtered else None,
+                request.args.get('scope', 'relevant'))
+            def calendar_link(view=None, day=None):
+                return url_for('appointments.calendar', section='calendar', view=view or calendar_values['view'],
+                    date=day or calendar_values['date'], filtered='1',
+                    category=sorted(calendar_values['categories']), state=sorted(calendar_values['states']),
+                    scope=calendar_values['scope'])
+        overview = None
+        hours = None
+        availability_defaults = None
+        edit_record = None
+        if section == "weekly":
+            from .role_access import has_role
+            is_instructor = g.principal.role == "Instructor"
+            is_research = has_role(session, actor, "Research Assistant") if False else g.principal.research_assistant
+            if is_instructor or is_research:
+                with database_provider().transaction(read_only=True) as db_session:
+                    overview = read_availability(db_session, actor, request.args.get("week"),
+                        meeting_settings=current_app.jinja_env.globals.get("group_meetings_enabled", False),
+                        office_hours=is_instructor)
+                    period = db_session.scalar(select(AcademicPeriod).where(AcademicPeriod.is_semester.is_(True),
+                        AcademicPeriod.start_date <= date.today(), AcademicPeriod.end_date >= date.today())
+                        .order_by(AcademicPeriod.start_date.desc()))
+                    if period:
+                        availability_defaults = (period.start_date.isoformat(), period.end_date.isoformat())
+                hours = service().availability_for(actor) if is_instructor else None
+                if hours and request.args.get("edit"):
+                    edit_record = next((row for row in hours["hours"] if row["id"] == int(request.args["edit"])), None)
         return render_template("appointment_calendar.html", schedule=schedule, zone=schedule["zone"],
-            availability_section="blocks" if personal_tab else None, block_error=error,
-            block_form=request.form if error else {}), 409 if error else 200
+            block_error=error, block_form=request.form if error else {},
+            availability_overview=overview, office_hours=hours, availability_defaults=availability_defaults,
+            schedule_section=section, edit_hour=request.args.get("edit"), edit_record=edit_record,
+            calendar=calendar_values, calendar_link=calendar_link), 409 if error else 200
 
     @blueprint.route("/calendar-setup", methods=["GET", "POST"])
     def bindings():

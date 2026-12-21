@@ -1,0 +1,10 @@
+{% from 'components/ui.html' import icon %}
+{% macro counters(values) -%}
+<div class="resource-counters">
+  {% for label, count in values %}<div class="resource-counter"><span>{{ label }}</span><strong>{{ count }}</strong></div>{% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro empty(symbol, title, description) -%}
+<div class="resource-empty" role="status">{{ icon(symbol, 32) }}<h2>{{ title }}</h2><p>{{ description }}</p></div>
+{%- endmacro %}

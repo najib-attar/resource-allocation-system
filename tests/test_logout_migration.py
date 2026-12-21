@@ -48,7 +48,8 @@ class LogoutMigrationTests(PostgresTestCase):
         self.migrate('head')
         self.migrate('0051a', downgrade=True)
         self.assertNotIn('logged_out_session', inspect(self.database.engine).get_table_names())
-        self.assertIsNotNone(AccountService(self.database).identity(2, 1))
+        with self.database.transaction(read_only=True) as session:
+            self.assertEqual(session.get(LoginAccount, 2).session_version, 1)
         self.migrate('head')
         self.assertIsNotNone(AccountService(self.database).identity(2, 1, session_token=self.token))
 

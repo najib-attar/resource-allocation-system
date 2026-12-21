@@ -2,65 +2,14 @@
 {% from 'courses/_timetable.html' import week_controls, class_rows, section_cards %}
 {% block title %}My Courses | Campus Space{% endblock %}
 {% block page_heading %}My Courses{% endblock %}
-{% block service_eyebrow %}Courses / {{ 'Teaching' if teaching else 'Weekly schedule' }}{% endblock %}
-{% block service_intro %}{{ 'See the published teaching assignments linked to your account.' if teaching else 'See the sections in your demo enrolment and their weekly meeting times.' }}{% endblock %}
-{% block service_actions %}
-
-
-{% endblock %}
+{% block service_intro %}{{ 'Your assigned courses and sections.' if teaching else 'Your enrolled sections and teaching times.' }}{% endblock %}
 {% block service_content %}
-{{ week_controls(schedule.week, 'courses.mine') }}
-<section class="panel" aria-labelledby="my-course-week">
-    <h2 id="my-course-week">{{ 'Weekly teaching schedule' if teaching else 'Weekly course schedule' }}</h2>
-    {% if schedule.classes %}
-        <a class="service-button" href="{{ url_for('courses.download_week', date=schedule.week.date) }}">Download this week (.ics)</a>
-    {% endif %}
-    {% if schedule.classes %}
-        <div class="workspace-course-week" aria-labelledby="my-course-week">
-        {% for day in schedule.week.dates if day in schedule.classes or day.weekday() < 5 %}
-            <section class="workspace-course-day">
-                <h3><time datetime="{{ day }}">{{ day.strftime('%a, %d %b %Y') }}</time></h3>
-                {{ class_rows(schedule.classes.get(day, ())) }}
-            </section>
-        {% endfor %}
-        </div>
-    {% else %}<p>No published classes in the selected week.</p>{% endif %}
-</section>
-{% if teaching and schedule.teaching %}
-    <h2 id="teaching-assignments">Teaching assignments</h2>
-    {% for group in schedule.teaching %}
-    {% set group_index = loop.index %}
-    <section class="panel">
-        <h3><a href="{{ url_for('courses.detail', course_id=group.id) }}">{{ group.code }} · {{ group.title }}</a></h3>
-        <p>{{ group.term }}</p>
-        <form action="{{ url_for('professor.form') }}" method="get">
-            <fieldset><legend>Choose one or more sections</legend>
-                {% for section in group.sections %}
-                <label class="check-label"><input type="checkbox" name="sectionIds" value="{{ section.id }}"{% if loop.length == 1 %} checked{% endif %}>
-                    CRN {{ section.crn }} · {{ 'Enrollment records unavailable' if section.enrollment is none else section.enrollment ~ ' enrolled participants recorded' }}
-                    {% if section.quota is not none %} · Published quota {{ section.quota }}{% endif %}
-                </label>
-                <a href="{{ url_for('professor.section_roster', section_id=section.id) }}">View roster for CRN {{ section.crn }}</a>
-                {% for meeting in section.meetings %}
-                    <p>{{ meeting.day }} · {{ meeting.start }}–{{ meeting.end }} · {{ meeting.location }}</p>
-                {% else %}<p>No published weekly teaching time.</p>{% endfor %}
-                {% endfor %}
-            </fieldset>
-            <div class="service-actions">
-                <button class="button-secondary" formaction="{{ url_for('professor.examinations') }}">Schedule exam</button>
-                <button class="button-secondary" name="courseAction" value="lecture">Request additional lecture</button>
-                <button class="button-secondary" name="courseAction" value="lab">Request laboratory session</button>
-                <a href="#related-{{ group_index }}">View related academic requests</a>
-            </div>
-        </form>
-        <h3 id="related-{{ group_index }}">Related academic requests</h3>
-        {% if group.related %}<ul>{% for key, title in group.related.items() %}<li><a href="{{ url_for('professor.page', request_id=key) }}">{{ title }}</a></li>{% endfor %}</ul>
-        {% else %}<p>No requests are linked to these sections.</p>{% endif %}
-    </section>
-    {% endfor %}
-{% elif schedule.sections %}
-    {{ section_cards(schedule.sections, true) }}
+{% if teaching %}
+<form class="course-filters" method="get"><label>Semester <select name="term" onchange="this.form.submit()">{% for term in terms %}<option value="{{ term }}"{% if term == selected_term %} selected{% endif %}>{{ term }}</option>{% endfor %}</select></label><label>Search courses <input type="search" name="search" value="{{ search }}" placeholder="Code or title"></label><button class="button-secondary">Search</button></form>
+<div class="course-assignment-list">{% for group in schedule.teaching if group.term == selected_term and (not search or search|lower in group.code|lower or search|lower in group.title|lower) %}{% for section in group.sections %}<article class="workspace-card course-assignment"><div class="course-assignment-top"><strong>{{ group.code }}</strong><span class="supervision-status is-active">Active</span></div><h2><a href="{{ url_for('courses.detail',course_id=group.id) }}">{{ group.title }}</a></h2><p>CRN {{ section.crn }} · {{ section.enrollment if section.enrollment is not none else 'Enrollment unavailable' }} students{% if section.branch %} · {{ section.branch }}{% endif %}</p>{% for meeting in section.meetings %}<p>{{ meeting.day }} · {{ meeting.start }}–{{ meeting.end }} · {{ meeting.location }}</p>{% else %}<p>No published teaching time.</p>{% endfor %}<div class="course-assignment-actions"><a class="button-secondary" href="{{ url_for('professor.section_roster',section_id=section.id) }}">View roster</a><a class="button-primary" href="{{ url_for('professor.examinations',sectionIds=section.id) }}">Schedule exam</a></div></article>{% endfor %}{% else %}<div class="resource-empty"><h2>No assigned courses in this semester</h2><p>Published teaching assignments will appear here.</p></div>{% endfor %}</div>
 {% else %}
-    <section class="panel"><h2>{{ 'Teaching assignments' if teaching else 'Enrolled sections' }}</h2><p>{{ 'No published teaching assignments are linked to this account.' if teaching else 'No demo enrolments are linked to this account.' }}</p></section>
+{{ week_controls(schedule.week, 'courses.mine') }}
+<section class="panel"><h2>Weekly course schedule</h2>{% if schedule.classes %}{% for day in schedule.week.dates if day in schedule.classes %}<h3>{{ day.strftime('%a %d %b') }}</h3>{{ class_rows(schedule.classes.get(day, ())) }}{% endfor %}{% else %}<p>No published classes in the selected week.</p>{% endif %}</section>
+{{ section_cards(schedule.sections, true) }}
 {% endif %}
 {% endblock %}

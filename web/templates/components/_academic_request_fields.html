@@ -2,7 +2,7 @@
 <section class="panel"><h2>1. Activity details</h2>
   <label>Title <input name="title" maxlength="500" required value="{{ values.get('title',original.title|default('')) }}"></label>
   <label>Purpose <textarea name="purpose" maxlength="2000" rows="3" required>{{ values.get('purpose',original.purpose|default('')) }}</textarea></label>
-  <div class="appointment-grid"><label>Declared faculty or activity context <input name="facultyDeclaration" maxlength="500" value="{{ values.get('facultyDeclaration',original.facultyDeclaration|default('')) }}"></label>{% if not enrollment_exam %}<label>Expected participants <input type="number" name="participantCount" min="1" max="2147483647" required value="{{ values.get('participantCount',original.participantCount|default('')) }}"></label>{% endif %}</div>
+  <div class="appointment-grid"><label>Faculty <input name="facultyDeclaration" maxlength="500" value="{{ values.get('facultyDeclaration',original.facultyDeclaration|default(directory.facultyName)) }}"></label>{% if not enrollment_exam %}<label>Expected participants <input type="number" name="participantCount" min="1" max="2147483647" required value="{{ values.get('participantCount',original.participantCount|default(course.recordedParticipants if course and course.recordedParticipants is not none else '')) }}"></label>{% endif %}</div>
   {% if kind=='Exam' %}{% set exam=item.examDeclaration if item else {} %}
     <fieldset><legend>Examination declaration</legend><div class="appointment-grid">
       <label>Course code <input name="courseCode" maxlength="500" required value="{{ course.code if course else values.get('courseCode',exam.courseCode|default('')) }}"{% if course %} readonly{% endif %}></label><label>Course name <input name="courseName" maxlength="500" required value="{{ course.title if course else values.get('courseName',exam.courseName|default('')) }}"{% if course %} readonly{% endif %}></label>
@@ -29,8 +29,15 @@
     </div><p class="student-card-note">Choose an end after the start on this weekday. Use 24:00 for the end of the day.</p>
   {% endif %}
 </section>
-{% if kind=='CommitteeMeeting' %}<section class="panel"><h2>4. Required committee participants</h2><p>Select at least one active participant and declare their role. These are mandatory academic participants, separate from student appointment invitations.</p>
-  <details class="participant-picker" open><summary>Choose participants <span data-participant-count></span></summary><label>Search participants <input type="search" data-participant-search></label><p class="student-card-note" data-participant-status role="status"></p>
-    {% for person in directory.participants %}<div class="appointment-grid academic-person" data-participant-row><label class="check-label"><input type="checkbox" name="requiredParticipantIds" value="{{ person.id }}"{% if (request.method=='GET' and item and person.id in item.participants|map(attribute='id')|list) or (request.method=='POST' and person.id|string in request.form.getlist('requiredParticipantIds')) %} checked{% endif %}> {{ person.name|person_name }}</label><label>Role for {{ person.name|person_name }} <input name="participantRole_{{ person.id }}" maxlength="100" value="{{ values.get('participantRole_'~person.id,'Participant') }}"></label></div>{% endfor %}
-  </details>
+{% if kind=='CommitteeMeeting' %}<section class="panel academic-committee"><h2>Required committee participants</h2><p>Select active academic and staff participants. The selected people are mandatory for allocation.</p>
+  <div class="appointment-grid academic-committee-filters" data-participant-picker data-lookup-url="{{ url_for('professor.committee_candidates') }}">
+    <label>Faculty <select data-committee-faculty><option value="">Choose faculty</option>{% for unit in committee_units if unit.type == 'Faculty' %}<option value="{{ unit.id }}">{{ unit.name }}</option>{% endfor %}</select></label>
+    <label>Department <select data-committee-department><option value="">All departments</option>{% for unit in committee_units if unit.type == 'Department' %}<option value="{{ unit.id }}" data-faculty="{{ unit.parent }}">{{ unit.name }}</option>{% endfor %}</select></label>
+    <label>Role <select data-committee-role><option value="">All eligible staff</option>{% for role in ['Instructor','TeachingAssistant','Staff','Administrator'] %}<option value="{{ role }}">{{ 'Research assistant' if role == 'TeachingAssistant' else role }}</option>{% endfor %}</select></label>
+    <label>Search by name or staff ID <input type="search" data-committee-search autocomplete="off"></label>
+    <div class="academic-committee-results" data-committee-results role="status">Choose a faculty or enter a name to search.</div>
+    <div class="academic-committee-pages"><button type="button" class="button-secondary" data-committee-prev hidden>Previous</button><button type="button" class="button-secondary" data-committee-next hidden>Next</button></div>
+  </div>
+  <h3>Selected participants <span data-participant-count>({{ selected_people|length }})</span></h3>
+  <div data-committee-selected>{% for person in selected_people %}<div class="academic-person" data-selected-id="{{ person.id }}"><label><input type="checkbox" name="requiredParticipantIds" value="{{ person.id }}" checked> {{ person.name|person_name }}</label><label>Committee role <input name="participantRole_{{ person.id }}" maxlength="100" value="{{ values.get('participantRole_'~person.id,'Participant') }}"></label></div>{% endfor %}</div>
 </section>{% endif %}

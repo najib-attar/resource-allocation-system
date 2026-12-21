@@ -97,7 +97,8 @@ class ProfessorPortalTests(ProfessorFixture):
         links=tree.find('nav',**{'aria-label':'Main navigation'})[0].find('a')
         self.assertEqual([r.attrs['href'] for r in links],[
             '/professor/','/appointments/','/professor/availability','/courses/mine','/professor/requests',
-            '/professor/delegated-tasks','/professor/activity','/calendar/','/notifications/'])
+            '/professor/supervision','/professor/activity','/appointments/calendar','/rooms/',
+            '/equipment/','/waiting-lists/','/waiting-lists/policy','/feedback/','/calendar/','/notifications/'])
         self.assertEqual(len(tree.find('h1')),1)
         for path in ('/appointments/','/professor/availability','/appointments/calendar','/rooms/'):
             self.assertTrue(tree.find('a',href=path),path)

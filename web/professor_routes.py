@@ -21,6 +21,7 @@ from .academic_change_service import AcademicChangeService, ChangeError
 from .persistence.validation import DataValidationError
 from .supervision_routes import register_supervision_routes
 from .examination_routes import register_professor_examinations
+from .examination_service import ExaminationService
 
 
 def create_professor_blueprint(database_provider):
@@ -170,14 +171,29 @@ def create_professor_blueprint(database_provider):
 
     @blueprint.get('/requests')
     def pages():
-        return render_template('professor_requests.html',data=service().list_for(g.principal.user_id,
-            request.args.get('type',''),request.args.get('status',''),number('limit',50),number('offset',0)))
+        status = request.args.get('status','')
+        current = service()
+        data = current.list_for(g.principal.user_id, request.args.get('type',''), status,
+                                number('limit',50), number('offset',0))
+        counts = {key: current.list_for(g.principal.user_id, status=key, limit=1)['total']
+                  for key in ('Pending','Approved','History')}
+        return render_template('professor_requests.html', data=data, counts=counts)
 
     @blueprint.get('/requests/<int:request_id>')
     def page(request_id):
         data = service().detail(g.principal.user_id, request_id)
         changes = AcademicChangeService(database_provider()).list_for(g.principal.user_id, request_id=request_id)
         return render_template('professor_request.html', data=data, changes=changes[:25])
+
+    @blueprint.get('/requests/committee-candidates')
+    def committee_candidates():
+        def key(name):
+            value = request.args.get(name, '')
+            return integer(value, name, 1) if value else None
+        result = service().committee_candidates(g.principal.user_id, faculty=key('faculty'),
+            department=key('department'), role=request.args.get('role',''),
+            query=request.args.get('query',''), page=key('page') or 1)
+        return jsonify(result), 200, {'Cache-Control': 'private, no-store'}
 
     @blueprint.route('/requests/<int:request_id>/published-change', methods=['GET', 'POST'])
     def propose_change(request_id):
@@ -266,7 +282,13 @@ def create_professor_blueprint(database_provider):
                 return redirect(url_for('courses.mine', _anchor='teaching-assignments'))
             raise ProfessorRequestError('Select assigned course sections from My Courses to request an examination.')
         enrollment_exam = kind == 'Exam' and course is not None
-        directory = service().directory(g.principal.user_id)
+        teaching_sections = (ExaminationService(database_provider()).professor_courses(g.principal.user_id)[0]
+                             if not item and kind in {'OneTime', 'Recurring'} else [])
+        selected_ids = {int(value) for value in request.form.getlist('requiredParticipantIds') if value.isdecimal()} if request.method == 'POST' else (
+            {person['id'] for person in item['participants']} if item else set())
+        directory = service().directory(g.principal.user_id, selected_ids)
+        committee_units = service().committee_directory(g.principal.user_id) if kind == 'CommitteeMeeting' else []
+        selected_people = [person for person in directory['participants'] if person['id'] in selected_ids]
         if course_action == 'lab':
             directory['resources'] = [row for row in directory['resources'] if row['type'] == 'Laboratory']
         error=None
@@ -282,6 +304,8 @@ def create_professor_blueprint(database_provider):
                 error=str(failure)
         return render_template('professor_request_form.html',directory=directory,
             kind=kind,item=item,values=values,error=error,course=course,enrollment_exam=enrollment_exam,
+            teaching_sections=teaching_sections,
+            committee_units=committee_units, selected_people=selected_people,
             submission_key=values.get('submissionKey') or uuid.uuid4().hex),400 if error else 200
 
     return blueprint

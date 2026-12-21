@@ -13,7 +13,11 @@
 {% endfor %}</nav>{% endif %}
 {% if error %}<section class="panel service-notice" role="alert"><h2>Check your declaration</h2><p>{{ error }}</p>{% if item %}<a class="service-button" href="{{ url_for('professor.form',request_id=item.id) }}">Reload saved declaration</a><p>Reload to review the current saved values before retrying a stale revision.</p>{% endif %}</section>{% endif %}
 {% if item %}<p class="service-notice">Saving a revision invalidates the previous eligibility decision and returns this request to Pending Eligibility Review.</p>{% endif %}
-<form method="post" data-academic-form>
+{% if teaching_sections %}<label class="academic-course-picker">Assigned course section (optional)
+  <select onchange="if(this.value) location.href=this.value"><option value="">Choose a section to load course and enrollment details</option>
+    {% for course_row, section, term in teaching_sections %}<option value="{{ url_for('professor.form',type=kind,sectionIds=section.id) }}"{% if course and section.id in course.sectionIds %} selected{% endif %}>{{ course_row.code }} · {{ course_row.title }} · CRN {{ section.crn }} · {{ term }}</option>{% endfor %}
+  </select></label>{% endif %}
+<form method="post" data-academic-form class="academic-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="submissionKey" value="{{ submission_key }}"><input type="hidden" name="requestType" value="{{ kind }}">{% if item %}<input type="hidden" name="revision" value="{{ values.get('revision',item.revision) }}">{% endif %}
   {% if course %}
   <section class="panel"><h2>{{ course.code }} · {{ course.title }}</h2>

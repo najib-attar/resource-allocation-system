@@ -129,7 +129,19 @@ def _register_group_meeting_routes(app, fixture):
                 appointments = AppointmentService(fixture.database, None).list_for(actor)
                 return render_template("student_meetings.html", meetings=meetings, upcoming=confirmed,
                                        actions=actions, appointments=appointments, now=now)
-            return render_template("group_meeting_list.html", meetings=meetings, actions=actions, confirmed=confirmed)
+            tab = request.args.get('tab', 'upcoming')
+            def bucket(meeting):
+                if meeting.status == PENDING and meeting.start_at > now:
+                    return 'pending'
+                if meeting.status in ACTIVE and meeting.start_at > now:
+                    return 'upcoming'
+                return 'history'
+            counts = {key: sum(bucket(meeting) == key for meeting, _ in meetings)
+                      for key in ('upcoming', 'pending', 'history')}
+            visible = [(meeting, membership) for meeting, membership in meetings
+                       if bucket(meeting) == tab] if tab in counts else meetings
+            return render_template("group_meeting_list.html", meetings=visible, actions=actions,
+                                   confirmed=confirmed, counts=counts, tab=tab)
 
     @blueprint.post("/new/lookup")
     def lookup_people():

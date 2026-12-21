@@ -103,6 +103,7 @@ class StudentPortalTemplateTests(TestCase):
             [(a.attrs['href'], a.attrs.get('aria-label', a.text)) for a in links],
             [('/student/', 'Home'), ('/appointments/', 'Meetings'), ('/rooms/directory', 'Book a room'),
              ('/equipment/catalog', 'Borrow equipment'), ('/courses/mine', 'My Courses'),
+             ('/student/supervision', 'Supervision'),
              ('/waiting-lists/', 'Waiting Lists'), ('/feedback/', 'Report a problem'),
              ('/student/activity', 'My Activity'), ('/calendar/', 'University Calendar'),
              ('/notifications/', 'Inbox')],
@@ -111,11 +112,12 @@ class StudentPortalTemplateTests(TestCase):
 
     def test_home_offers_primary_actions_and_uses_shared_navigation_for_secondary_services(self):
         _, page = self.render()
-        services = page.find('section', **{'aria-labelledby': 'services-heading'})[0]
-        destinations = [a.attrs['href'] for a in services.find('a')]
-        self.assertEqual(destinations, ['/appointments/schedule', '/rooms/directory', '/equipment/catalog'])
+        content = page.find('main', id='main-content')[0]
+        self.assertTrue(content.find('a', href='/appointments/schedule'))
+        for path in ['/rooms/directory', '/equipment/catalog']:
+            self.assertFalse(content.find('a', href=path))
         navigation = page.find('nav', **{'aria-label': 'Main navigation'})[0].find('a')
-        for path in ['/appointments/', '/waiting-lists/', '/feedback/']:
+        for path in ['/appointments/', '/rooms/directory', '/equipment/catalog', '/waiting-lists/', '/feedback/']:
             self.assertIn(path, [a.attrs['href'] for a in navigation])
 
     def test_empty_dashboard_is_honest_and_has_no_mock_search_or_filters(self):

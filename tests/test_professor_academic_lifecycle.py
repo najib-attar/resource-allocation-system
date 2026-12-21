@@ -114,8 +114,8 @@ class ProfessorAcademicLifecycleTests(ProfessorFixture):
         sections = f"&sectionIds={first}&sectionIds={second}"
         exam = self.client.get("/professor/requests/new?courseAction=exam" + sections)
         self.assertEqual(exam.status_code, 200, exam.data)
-        self.assertIn(b'Distinct participants across available enrollment records: 3', exam.data)
-        self.assertIn(b'name="participantCount" min="1" max="2147483647" required value="3"', exam.data)
+        self.assertIn(b'<strong>3</strong> enrolled students', exam.data)
+        self.assertNotIn(b'name="participantCount"', exam.data)
         lecture = self.client.get(f"/professor/requests/new?courseAction=lecture&sectionIds={missing}")
         self.assertIn(b'Enrollment records unavailable', lecture.data)
         self.assertIn(b'name="participantCount" min="1" max="2147483647" required value=""', lecture.data)
@@ -127,7 +127,7 @@ class ProfessorAcademicLifecycleTests(ProfessorFixture):
         manual = self.create("Exam")
         self.assertEqual(self.professors.detail(2, manual)["item"]["linkedSections"], [])
         detail = self.professors.detail(2, linked)["item"]
-        self.assertEqual(detail["participantCount"], 7)
+        self.assertEqual(detail["participantCount"], 3)
         self.assertEqual(detail["examDeclaration"]["courseCode"], "FIC 201")
         self.assertEqual([section["id"] for section in detail["linkedSections"]], [first, second])
         course_page = self.client.get("/courses/mine?date=2030-01-07").data

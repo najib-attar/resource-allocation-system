@@ -1,68 +1,15 @@
 {% extends 'service_base.html' %}
 {% from 'components/ui.html' import icon %}
 {% from 'components/services.html' import status %}
-{% from 'components/_workspace_card.html' import service_card %}
-{% block title %}{{ 'Meetings' if unified_meetings_enabled else 'Group meetings' }} | Campus Space{% endblock %}
-{% block page_heading %}{{ 'Meetings' if unified_meetings_enabled else 'Group meetings' }}{% endblock %}
-{% block service_intro %}Review your upcoming meetings and decisions.{% endblock %}
-{% block service_actions %}
-<a class="button-secondary" href="{{ url_for('research_assistant.availability') if research_assistant_shell else url_for('professor.availability', section='preferences') if professor_shell else url_for('group_meeting_preferences.index') }}">Availability and preferences</a>
-{% endblock %}
+{% from 'components/_resource_overview.html' import counters, empty %}
+{% block title %}Meetings | Campus Space{% endblock %}
+{% block page_heading %}Meetings{% endblock %}
+{% block service_intro %}Your meeting requests and confirmed meetings.{% endblock %}
+{% block service_actions %}<a class="button-primary" href="{{ url_for('group_meetings.new') }}">{{ icon('plus',14) }} New meeting</a>{% endblock %}
 {% block service_content %}
-{% if not campus_shell %}<div class="service-actions">{{ self.service_actions() }}</div>{% endif %}
-{% set student_booking = portal_role == 'Student' %}
-<div class="workspace-actions workspace-meeting-services">
-    {% if student_booking %}
-    {{ service_card(url_for('appointments.schedule'), 'Schedule a meeting', 'Choose an office-hour consultation or a general meeting.', 'meeting') }}
-    {% else %}
-    {{ service_card(url_for('group_meetings.new'), 'Organize a Meeting', 'Find a time that works for your group.', 'users') }}
-    {% endif %}
-</div>
-<nav class="workspace-shortcuts workspace-secondary-services" aria-label="Meeting history">
-    <a href="{{ url_for('appointments.index') }}">Appointment requests and history</a>
-    <a href="#meeting-history">Recent meeting activity</a>
-    {% if portal_role == 'Instructor' %}<a href="{{ url_for('appointments.availability') }}">Office hours</a>{% endif %}
-</nav>
-<div class="appointment-grid workspace-meeting-overview">
-    <section class="panel" aria-labelledby="meeting-actions">
-        <h2 id="meeting-actions">Needs your response</h2>
-        {% if actions %}<ul>
-            {% for meeting, label, link in actions %}
-            <li><a href="{{ link }}">{{ label }} · {{ meeting.purpose }}</a><br>
-                <time datetime="{{ meeting.start_at.isoformat() }}">{{ meeting.start_at|university_display_time }}</time></li>
-            {% endfor %}
-        </ul>{% else %}<p class="service-empty">No meeting decisions are waiting for you.</p>{% endif %}
-        <a href="{{ url_for('notifications.index') }}">Open Inbox</a>
-    </section>
-    <section class="panel" aria-labelledby="upcoming-meetings">
-        <h2 id="upcoming-meetings">Upcoming confirmed meetings</h2>
-        {% if confirmed %}<ul>
-            {% for meeting in confirmed %}
-            <li><a href="{{ url_for('group_meetings.detail', meeting_id=meeting.id) }}">{{ meeting.purpose }}</a><br>
-                <time datetime="{{ meeting.start_at.isoformat() }}">{{ meeting.start_at|university_display_time }}</time> · {{ meeting.location_mode|capitalize }}</li>
-            {% endfor %}
-        </ul>{% else %}<p class="service-empty">No upcoming confirmed group meetings.</p>{% endif %}
-        <a href="{{ url_for('calendar.index') }}">Open my calendar</a>
-    </section>
-</div>
-<section class="panel" id="meeting-history">
-    <h2>Recent meeting activity</h2>
-    <div class="service-list">
-        {% for meeting, membership in meetings %}
-        <article class="service-row">
-            <span class="service-row-icon" aria-hidden="true">{{ icon('meeting', 17) }}</span>
-            <div>
-                <h3><a href="{{ url_for('group_meetings.detail', meeting_id=meeting.id) }}">{{ meeting.purpose }}</a></h3>
-                <p><time datetime="{{ meeting.start_at.isoformat() }}">{{ meeting.start_at|university_display_time }}</time> · {{ meeting.location_mode|capitalize }}</p>
-                {% if meeting.organizer_id == g.principal.user_id %}
-                <p>You organized this meeting.</p>
-                {% elif membership.decision == 'Approved' and meeting.status == 'Pending Approval' %}
-                <p>You approved. The meeting still needs confirmation.</p>
-                {% else %}<p>Your response · {{ membership.decision }}</p>{% endif %}
-            </div>
-            <span class="service-row-state">{{ status(meeting.status) }}</span>
-        </article>
-        {% else %}<p>No group meetings yet.</p>{% endfor %}
-    </div>
-</section>
+{{ counters([('Upcoming',counts.upcoming),('Pending',counts.pending),('Completed',counts.history)]) }}
+<nav class="service-tabs" aria-label="Meeting status"><a href="{{ url_for('group_meetings.index',tab='upcoming') }}"{% if tab == 'upcoming' %} aria-current="page"{% endif %}>Upcoming</a><a href="{{ url_for('group_meetings.index',tab='pending') }}"{% if tab == 'pending' %} aria-current="page"{% endif %}>Pending</a><a href="{{ url_for('group_meetings.index',tab='history') }}"{% if tab == 'history' %} aria-current="page"{% endif %}>History</a></nav>
+{% if actions %}<section class="meeting-decisions"><h2>Needs your response</h2>{% for meeting,label,link in actions %}<p><a href="{{ link }}">{{ label }} · {{ meeting.purpose }}</a></p>{% endfor %}</section>{% endif %}
+<div class="service-list">{% for meeting,membership in meetings %}<article class="service-row"><span class="service-row-icon">{{ icon('meeting',18) }}</span><div><h2><a href="{{ url_for('group_meetings.detail',meeting_id=meeting.id) }}">{{ meeting.purpose }}</a></h2><p><time datetime="{{ meeting.start_at.isoformat() }}">{{ meeting.start_at|university_display_time }}</time> · {{ meeting.location_mode|capitalize }}</p><p>{{ 'You organized this meeting' if meeting.organizer_id == g.principal.user_id else 'Your response: ' ~ membership.decision }}</p></div><span class="service-row-state">{{ status(meeting.status) }}</span></article>{% else %}{{ empty('users','No ' ~ ('pending' if tab == 'pending' else 'past' if tab == 'history' else 'upcoming') ~ ' meetings','Your meetings will appear here.') }}{% endfor %}</div>
+<p class="resource-management-links"><a href="{{ url_for('appointments.index') }}">Appointment requests and history</a></p>
 {% endblock %}

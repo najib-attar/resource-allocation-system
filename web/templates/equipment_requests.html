@@ -1,27 +1,14 @@
 {% extends 'service_base.html' %}
-{% from 'components/services.html' import empty_state %}
 {% from 'components/ui.html' import icon %}
 {% from 'components/services.html' import status %}
+{% from 'components/_resource_overview.html' import counters, empty %}
 {% block title %}Equipment Borrowing{% endblock %}
 {% block page_heading %}Equipment Borrowing{% endblock %}
-{% block service_eyebrow %}Equipment{% endblock %}
-{% block service_intro %}Borrow university equipment, follow approvals and keep track of collection and return.{% endblock %}
+{% block service_intro %}Manage your equipment requests and loans.{% endblock %}
+{% block service_actions %}{% if g.principal.student or g.principal.role == 'Instructor' %}<a class="button-primary" href="{{ url_for('equipment.catalog') }}">{{ icon('plus', 14) }} Borrow equipment</a>{% endif %}{% endblock %}
 {% block service_content %}
-<section class="panel">
-    <p class="eyebrow">University equipment desk</p><h2>Your requests and loans</h2>
-    <p>Pending requests reserve nothing. Collect and return equipment through the faculty custodian.</p>
-    <div class="equipment-actions">
-        {% if g.principal.student %}<a class="button-primary" href="{{ url_for('equipment.catalog') }}">Browse and borrow</a>{% endif %}
-        {% for faculty in directory.faculties if faculty.custodianId == g.principal.user_id %}<a class="button-secondary" href="{{ url_for('equipment.inventory',faculty_id=faculty.id) }}">{{ faculty.name }} inventory</a>{% endfor %}
-        {% if directory.isAdmin %}<a class="button-secondary" href="{{ url_for('equipment.custodians') }}">Assign custodians</a>{% endif %}
-    </div>
-    <div class="service-list">{% for item in items %}
-        <article class="service-row"><span class="service-row-icon service-icon-equipment">{{ icon('equipment',18) }}</span><div><small class="service-row-kind">{{ 'Faculty lending desk' if item.isCustodian else 'Your borrowing request' }}</small>
-        <h3><a href="{{ url_for('equipment.detail',request_id=item.id) }}">{{ item.purpose }}</a></h3>
-        <p>{{ item.faculty }}{% if item.isCustodian %} &middot; {{ item.borrower|person_name }}{% endif %}</p>
-        <p>Pickup {{ item.start|university_time }} &middot; Due {{ item.due|university_time }}</p>
-        <p>{% for line in item['items'] %}{{ line.quantity }} &times; {{ line.name }}{% if not loop.last %}; {% endif %}{% endfor %}</p></div>
-        <div class="service-row-state">{{ status(item.recurrence.summary if item.recurrence else item.status) }}{% if item.overdue %}<p class="equipment-warning" role="status">Overdue: physical return required</p>{% endif %}</div></article>
-    {% else %}{{ empty_state('No borrowing requests yet.', 'Choose equipment from the catalog to start a request.' if g.principal.student else 'No loans or decisions are visible under your current assignments. Physical custody requires a designated faculty custodian.') }}{% endfor %}</div>
-</section>
+{{ counters([('Active loans', counts.active), ('Pending approval', counts.pending), ('History', counts.history)]) }}
+<nav class="service-tabs" aria-label="Borrowing status"><a href="{{ url_for('equipment.index', tab='active') }}"{% if tab == 'active' %} aria-current="page"{% endif %}>Active</a><a href="{{ url_for('equipment.index', tab='pending') }}"{% if tab == 'pending' %} aria-current="page"{% endif %}>Pending</a><a href="{{ url_for('equipment.index', tab='history') }}"{% if tab == 'history' %} aria-current="page"{% endif %}>History</a></nav>
+<div class="service-list">{% for item in items %}<article class="service-row"><span class="service-row-icon service-icon-equipment">{{ icon('equipment',18) }}</span><div><small class="service-row-kind">{{ 'Faculty lending desk' if item.isCustodian else 'Your borrowing request' }}</small><h2><a href="{{ url_for('equipment.detail',request_id=item.id) }}">{{ item.purpose }}</a></h2><p>{{ item.faculty }}{% if item.isCustodian %} · {{ item.borrower|person_name }}{% endif %}</p><p>Pickup {{ item.start|university_time }} · Due {{ item.due|university_time }}</p><p>{% for line in item['items'] %}{{ line.quantity }} × {{ line.name }}{% if not loop.last %}; {% endif %}{% endfor %}</p></div><div class="service-row-state">{{ status(item.recurrence.summary if item.recurrence else item.status) }}{% if item.overdue %}<p class="equipment-warning" role="status">Overdue: physical return required</p>{% endif %}</div></article>{% else %}{{ empty('equipment', 'No ' ~ ('pending requests' if tab == 'pending' else 'past loans' if tab == 'history' else 'active loans'), 'Your equipment requests and loans will appear here.') }}{% endfor %}</div>
+{% if directory.isAdmin or directory.faculties|selectattr('custodianId','equalto',g.principal.user_id)|list %}<div class="resource-management-links">{% for faculty in directory.faculties if faculty.custodianId == g.principal.user_id %}<a href="{{ url_for('equipment.inventory',faculty_id=faculty.id) }}">{{ faculty.name }} inventory</a>{% endfor %}{% if directory.isAdmin %}<a href="{{ url_for('equipment.custodians') }}">Assign custodians</a>{% endif %}</div>{% endif %}
 {% endblock %}

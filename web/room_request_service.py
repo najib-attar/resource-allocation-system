@@ -85,7 +85,8 @@ class RoomRequestService:
         values=self._recurring_values(values)
         if values.get('expanded'):
             values={**values,'expanded':semester(session,values['expanded'],values['recurrence'])}
-        self._user(session, actor, 'Student')
+        if not (has_role(session, actor, 'Student') or has_role(session, actor, 'Instructor')):
+            raise PermissionError('Only students and professors may organize room requests.')
         if not isinstance(values, dict):
             raise RoomRequestError('Invalid room requirements.')
         duration, count = values.get('duration'), values.get('count')
@@ -858,7 +859,8 @@ class RoomRequestService:
             raise RoomRequestError('Choose a listed room category.')
         facilities = meeting_room_features(tuple(features))
         with self.database.transaction(read_only=True) as session:
-            self._user(session, actor, 'Student')
+            if not (has_role(session, actor, 'Student') or has_role(session, actor, 'Instructor')):
+                raise PermissionError('Only students and professors may browse eligible rooms.')
             users = select(RoomAccess.resource_id).where(
                 RoomAccess.resource_id == Resource.id, RoomAccess.user_id == actor).exists()
             query = (select(Resource, RoomPolicy, OrganizationUnit.name)

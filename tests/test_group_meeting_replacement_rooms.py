@@ -61,6 +61,7 @@ class ReplacementRoomRouteTests(RoomFixture):
             FileSystemLoader(ROOT / "web" / "templates"),
         ])
         app.add_template_filter(lambda value, **_: str(value), "university_time")
+        app.add_template_filter(lambda start, end: f"{start} to {end}", "university_range")
         app.add_template_filter(str, "person_name")
         init_security(app, lambda: self.database)
         app.extensions[FIXTURE_EXTENSION] = self.fixture

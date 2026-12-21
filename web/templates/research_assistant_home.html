@@ -11,7 +11,7 @@
 {% block dashboard_metrics %}
   <nav class="home-dashboard-metrics" aria-label="Research Assistant summary">
     {{ metric(url_for('research_assistant.activity', status='action'), 'Requires attention', home.actionCount, 'check') }}
-    {{ metric('#upcoming-heading', 'Upcoming commitments', home.upcomingCount, 'calendar') }}
+    {{ metric('#today-heading', 'This week', home.upcomingCount, 'calendar') }}
     {{ metric(url_for('notifications.index'), 'Unread Inbox updates', home.inbox.unreadCount, 'clock') }}
   </nav>
 {% endblock %}
@@ -47,17 +47,14 @@
     </div>
     <div class="home-dashboard-column">
       <section class="panel" aria-labelledby="today-heading">
-        <div class="home-section-heading"><h2 id="today-heading">Today's schedule</h2>
-          <a class="student-inline-link" href="{{ url_for('calendar.index', view='day', date=home.today, scope='personal') }}">Open Calendar</a>
+        <div class="home-section-heading"><h2 id="today-heading">My Schedule</h2>
+          <a class="student-inline-link" href="{{ url_for('appointments.calendar') }}">Open schedule</a>
         </div>
+        <h3>Today</h3>
         {% if home.todayCount > home.todayEvents|length %}<p class="student-caption">Showing {{ home.todayEvents|length }} of {{ home.todayCount }} entries.</p>{% endif %}
         {{ agenda(home.todayEvents, 'No dated entries today.', home.today) }}
         {% for warning in home.warnings %}<p class="student-calendar-warning">{{ warning }}</p>{% endfor %}
-      </section>
-      <section class="panel" aria-labelledby="upcoming-heading">
-        <div class="home-section-heading"><h2 id="upcoming-heading">Upcoming commitments</h2>
-          <a class="student-inline-link" href="{{ url_for('research_assistant.availability') }}">Weekly overview</a>
-        </div>
+        <h3 id="upcoming-heading">Coming up</h3>
         {% if home.upcomingCount > home.upcoming|length %}<p class="student-caption">Showing {{ home.upcoming|length }} of {{ home.upcomingCount }} commitments.</p>{% endif %}
         {{ agenda(home.upcoming, 'No upcoming commitments in this period.') }}
       </section>

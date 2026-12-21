@@ -41,7 +41,11 @@ def create_course_blueprint(database_provider):
         schedule = CourseService(database_provider()).personal(principal.user_id, role, request.args.get("date"))
         if principal.student:
             return render_template("courses/student_week.html", schedule=schedule)
-        return render_template("courses/mine.html", schedule=schedule, teaching=principal.role == "Instructor")
+        terms = list(dict.fromkeys(group['term'] for group in schedule['teaching']))
+        selected_term = request.args.get('term') or (terms[0] if terms else '')
+        search = request.args.get('search', '').strip()[:100]
+        return render_template("courses/mine.html", schedule=schedule, teaching=principal.role == "Instructor",
+            terms=terms, selected_term=selected_term, search=search)
 
     @blueprint.get("/mine/calendar.ics")
     def download_week():

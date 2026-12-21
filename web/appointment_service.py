@@ -356,6 +356,22 @@ class AppointmentService:
             session.delete(row)
             state.calendar_revision += 1
 
+    def update_hours(self, actor, pattern_id, day, start_minutes, end_minutes, valid_from, valid_until, exclusions=()):
+        if not date(1970, 1, 1) <= valid_from <= valid_until < date(2100, 1, 1) or valid_until - valid_from > timedelta(days=730):
+            raise AppointmentError("Published appointment dates must be between 1970 and 2099 and span at most two years.")
+        zone = university_zone()
+        expand_weekly(day, start_minutes, end_minutes, valid_from, valid_until, zone.key,
+                      datetime.combine(valid_from, datetime.min.time(), zone),
+                      datetime.combine(valid_until + timedelta(days=1), datetime.min.time(), zone), exclusions)
+        with self.database.transaction() as session:
+            state = state_row(session, True)
+            row = session.get(ProfessorAvailability, pattern_id)
+            if row is None or row.user_id != actor:
+                raise PermissionError("Only the publishing professor may edit these hours.")
+            row.day, row.start_minutes, row.end_minutes = day, start_minutes, end_minutes
+            row.valid_from, row.valid_until, row.excluded_dates = valid_from, valid_until, list(exclusions)
+            state.calendar_revision += 1
+
     def block(self, actor, start, end, reason=""):
         start, end = aware(start), aware(end)
         if start >= end or not isinstance(reason, str) or len(reason) > 2000:

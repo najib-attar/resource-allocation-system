@@ -1,114 +1,94 @@
 {% from 'components/ui.html' import icon %}
-{% macro nav_link(endpoint, label, symbol='calendar', group='') -%}
-{% set other = ['appointments.calendar', 'appointments.availability', 'appointments.bindings', 'rooms.configuration', 'equipment.custodians', 'calendar.publications', 'waiting.configuration'] %}
-{% set availability = availability_section|default(none) %}
-{% set meetings = endpoint == 'group_meetings.index' and not availability and request.blueprint in ['appointments', 'group_meetings', 'group_meeting_preferences', 'group_meeting_reschedule'] %}
-{% set staff_operations = endpoint == 'staff.operations' and request.blueprint in ['rooms', 'equipment', 'waiting'] %}
-{% set delegation = (endpoint == 'professor.supervisions' and request.endpoint in ['professor.delegated_tasks', 'professor.delegated_task'])
-    or (endpoint == 'research_assistant.supervisions' and request.endpoint in ['research_assistant.tasks', 'research_assistant.delegated_tasks', 'research_assistant.delegated_task']) %}
-{% set active = request.endpoint == endpoint or delegation or staff_operations or (endpoint in ['professor.availability', 'research_assistant.availability'] and availability) or ((meetings or (group and request.endpoint and request.endpoint.startswith(group))) and request.endpoint not in other) %}
-<a class="app-nav-link" href="{{ url_for(endpoint) }}"{% if active %} aria-current="page"{% endif %}>{{ icon(symbol, 19) }}<span>{{ label }}</span>{% if active %}<span class="nav-active-dot" aria-hidden="true"></span>{% endif %}</a>
+{% macro nav_link(endpoint, label, symbol, selected=false, params=none) -%}
+<a class="app-nav-link" href="{{ url_for(endpoint, **(params or {})) }}"{% if selected %} aria-current="page"{% endif %}>{{ icon(symbol, 19) }}<span>{{ label }}</span></a>
+{%- endmacro %}
+{% macro nav_group(label, links) -%}
+<p class="app-nav-label">{{ label }}</p>
+{% for endpoint, title, symbol, selected, params in links %}
+{{ nav_link(endpoint, title, symbol, selected, params) }}
+{% endfor %}
 {%- endmacro %}
 {% if g.principal %}
+{% set meeting_endpoint = 'group_meetings.index' if group_meetings_enabled else 'appointments.index' %}
+{% set meeting_active = request.blueprint in ['group_meetings', 'group_meeting_reschedule'] or request.endpoint in ['appointments.index', 'appointments.detail', 'appointments.new', 'appointments.schedule'] %}
+{% set schedule_active = request.endpoint in ['appointments.calendar', 'appointments.availability', 'group_meeting_preferences.index', 'research_assistant.availability', 'professor.availability'] %}
+{% set room_active = request.blueprint == 'rooms' and request.endpoint not in ['rooms.configuration', 'rooms.seating'] %}
+{% set equipment_active = request.blueprint == 'equipment' and request.endpoint not in ['equipment.custodians', 'equipment.inventory'] %}
 <nav class="app-navigation" aria-label="Main navigation">
-    {% if g.principal.administrator %}
-    <p class="app-nav-label">Administration</p>
-    {{ nav_link('administration.home', 'Home', 'home') }}
-    <p class="app-nav-label">Management</p>
-    {{ nav_link('administration.resources', 'Resources', 'room') }}
-    {{ nav_link('administration.directory', 'Directory', 'book', 'administration.research_associations') }}
-    {{ nav_link('administration.academic', 'Academic', 'book') }}
-    {{ nav_link('administration.supervisions', 'Supervision', 'users', 'administration.supervision') }}
-    {{ nav_link('administration.reports', 'Reports', 'book') }}
-    <details class="app-admin-navigation"{% if request.endpoint in ['eligibility.index','eligibility.detail','add_request','requests','allocation_summary','schedules','raw_data'] %} open{% endif %}><summary>{{ icon('settings',19) }}<span>Allocation &amp; records</span>{{ icon('chevron',14) }}</summary><div class="app-admin-links">
-      {{ nav_link('index','Allocation workspace','book') }}
-      {{ nav_link('eligibility.index','Eligibility review','check','eligibility.') }}
-      {{ nav_link('add_request','Add academic request','plus') }}
-      {{ nav_link('requests','Academic requests','book') }}
-      {{ nav_link('allocation_summary','Allocation results','check') }}
-      {{ nav_link('schedules','Allocation schedules','clock') }}
-      {{ nav_link('raw_data','Technical data','settings') }}
-    </div></details>
-    <p class="app-nav-label">Personal workspace</p>
-    {{ nav_link('group_meetings.index' if group_meetings_enabled else 'appointments.index', 'Meetings', 'meeting') }}
-    {% elif student_shell %}
-    <p class="app-nav-label">Your workspace</p>
-    {{ nav_link('student.home', 'Home', 'home') }}
-    <p class="app-nav-label">Services</p>
-    {{ nav_link('group_meetings.index' if unified_meetings_enabled else 'appointments.index', 'Meetings', 'meeting') }}
-    {{ nav_link('rooms.catalog', 'Book a room', 'room', 'rooms.') }}
-    {{ nav_link('equipment.catalog', 'Borrow equipment', 'equipment', 'equipment.') }}
-    {{ nav_link('courses.mine', 'My Courses', 'book', 'courses.') }}
-    {{ nav_link('student.supervisions', 'Supervision', 'users', 'student.supervision') }}
-    {{ nav_link('waiting.index', 'Waiting Lists', 'clock', 'waiting.') }}
-    {{ nav_link('feedback.index', 'Report a problem', 'info', 'feedback.') }}
-    <p class="app-nav-label">Personal workspace</p>
-    {{ nav_link('student.activity', 'My Activity', 'book') }}
-    {% elif g.principal.role == 'Instructor' and not g.principal.administrator %}
-    <p class="app-nav-label">Your workspace</p>
-    {{ nav_link('professor.home', 'Home', 'home') }}
-    <p class="app-nav-label">Teaching and research</p>
-    {% if group_meetings_enabled %}{{ nav_link('group_meetings.index', 'Meetings', 'meeting') }}
-    {% else %}{{ nav_link('appointments.index', 'Meetings', 'meeting', 'appointments.') }}{% endif %}
-    {{ nav_link('professor.availability', 'Availability', 'clock') }}
-    {{ nav_link('courses.mine', 'My Courses', 'book') }}
-    <a class="app-nav-link" href="{{ url_for('professor.pages') }}"{% if request.endpoint in ['professor.pages','professor.page','professor.form'] %} aria-current="page"{% endif %}>{{ icon('book',19) }}<span>Academic Requests</span></a>
-    {{ nav_link('professor.supervisions', 'Supervision', 'users', 'professor.supervision') }}
-    <p class="app-nav-label">Personal workspace</p>
-    {{ nav_link('professor.activity', 'My Activity', 'book') }}
-    <details class="app-admin-navigation"{% if request.blueprint in ['rooms','equipment','waiting','feedback'] or request.endpoint in ['appointments.calendar','appointments.index'] %} open{% endif %}>
-      <summary>{{ icon('room',19) }}<span>Other services</span>{{ icon('chevron',14) }}</summary>
-      <div class="app-admin-links">
-        {% if group_meetings_enabled %}{{ nav_link('appointments.index', 'Appointments', 'meeting') }}{% endif %}
-        {{ nav_link('appointments.calendar', 'My Schedule', 'clock') }}
-        {{ nav_link('rooms.index', 'Room Invitations', 'room', 'rooms.') }}
-        {{ nav_link('equipment.index', 'Equipment History', 'equipment', 'equipment.') }}
-        {{ nav_link('waiting.index', 'Waiting Lists', 'clock', 'waiting.') }}
-        {{ nav_link('waiting.policy', 'Waiting-list Policy', 'book') }}
-        {{ nav_link('feedback.index', 'Feedback & issues', 'info', 'feedback.') }}
-      </div>
-    </details>
-    {% elif research_assistant_shell %}
-    <p class="app-nav-label">Your workspace</p>
-    {{ nav_link('research_assistant.home', 'Home', 'home') }}
-    <p class="app-nav-label">Research and meetings</p>
-    {{ nav_link('research_assistant.supervisions', 'Supervision', 'users', 'research_assistant.supervision') }}
-    {% if group_meetings_enabled %}{{ nav_link('group_meetings.index', 'Meetings', 'meeting') }}
-    {% else %}{{ nav_link('appointments.index', 'Meetings', 'meeting', 'appointments.') }}{% endif %}
-    {{ nav_link('research_assistant.availability', 'Availability', 'clock') }}
-    <p class="app-nav-label">Personal workspace</p>
-    {{ nav_link('research_assistant.activity', 'My Activity', 'book') }}
-    {% elif staff_shell %}
-    <p class="app-nav-label">Your workspace</p>
-    {{ nav_link('staff.home', 'Home', 'home') }}
-    <p class="app-nav-label">Resource desk</p>
-    {{ nav_link('staff.operations', 'Operations', 'room') }}
-    {{ nav_link('staff.issues', 'Issues', 'info', 'feedback.') }}
-    <p class="app-nav-label">Personal workspace</p>
-    {% if group_meetings_enabled %}{{ nav_link('group_meetings.index', 'Meetings', 'meeting') }}
-    {% else %}{{ nav_link('appointments.index', 'Meetings', 'meeting', 'appointments.') }}{% endif %}
-    {% else %}
-    <p class="app-nav-label">Workspace</p>
-    {% if g.principal.role == 'Student' %}{{ nav_link('student.home', 'Home', 'home') }}{% endif %}
-    {{ nav_link('calendar.index', 'Calendar', 'calendar', 'calendar.') }}
-    {{ nav_link('group_meetings.index', 'Meetings', 'meeting') if unified_meetings_enabled else nav_link('appointments.index', 'Appointments', 'meeting', 'appointments.') }}
-    {{ nav_link('rooms.index', 'Room Requests', 'room', 'rooms.') }}
-    {{ nav_link('equipment.index', 'Equipment', 'equipment', 'equipment.') }}
-    {{ nav_link('waiting.index', 'Waiting Lists', 'clock', 'waiting.') }}
-    {{ nav_link('feedback.index', 'Issues & Feedback', 'book', 'feedback.') }}
-    <p class="app-nav-label">My planning</p>
-    {{ nav_link('appointments.calendar', 'My Schedule', 'clock') }}
-    {% if g.principal.role == 'Instructor' %}{{ nav_link('appointments.availability', 'Office Hours', 'calendar') }}{% endif %}
-    {% if g.principal.role == 'Instructor' %}{{ nav_link('professor.pages', 'Academic Requests', 'book', 'professor.') }}{% endif %}
-
-    {% endif %}
-    {% if campus_shell %}
-      {% if student_shell %}
-        {{ nav_link('calendar.index', 'University Calendar', 'calendar', 'calendar.') }}
-      {% else %}
-        {{ nav_link('calendar.index', 'Calendar', 'calendar', 'calendar.') }}
-      {% endif %}
-      {{ nav_link('notifications.index', 'Inbox', 'meeting', 'notifications.') }}
-    {% endif %}
+{% if admin_shell %}
+  {{ nav_group('Workspace', [
+    ('administration.home', 'Home', 'home', request.endpoint == 'administration.home', none),
+    ('calendar.index', 'Calendar', 'calendar', request.blueprint == 'calendar', none),
+    ('notifications.index', 'Inbox', 'meeting', request.blueprint == 'notifications', none)
+  ]) }}
+  {{ nav_group('Academic Management', [
+    ('administration.directory', 'Academic Structure', 'book', request.endpoint == 'administration.directory' and request.args.get('tab') == 'units', {'tab':'units'}),
+    ('administration.academic', 'Course Scheduling', 'calendar', request.endpoint == 'administration.academic', none),
+    ('administration.examinations', 'Examinations', 'check', request.endpoint and request.endpoint.startswith('administration.examination'), none),
+    ('requests', 'Academic Requests', 'book', request.endpoint == 'requests', none),
+    ('administration.supervisions', 'Supervision', 'users', request.endpoint and request.endpoint.startswith('administration.supervision'), none)
+  ]) }}
+  {{ nav_group('Resources', [
+    ('administration.resources', 'Resource Management', 'room', request.endpoint == 'administration.resources', none),
+    ('rooms.configuration', 'Room Policies', 'settings', request.endpoint in ['rooms.configuration','rooms.seating'], none),
+    ('equipment.custodians', 'Equipment Custodians', 'equipment', request.endpoint == 'equipment.custodians', none)
+  ]) }}
+  {{ nav_group('Administration', [
+    ('administration.directory', 'User Management', 'users', request.endpoint == 'administration.directory' and request.args.get('tab','people') == 'people', {'tab':'people'}),
+    ('waiting.configuration', 'Waiting-list Policies', 'settings', request.endpoint == 'waiting.configuration', none),
+    ('administration.reports', 'Reports', 'book', request.endpoint == 'administration.reports', none),
+    ('index', 'Allocation Workspace', 'check', request.endpoint == 'index', none),
+    ('eligibility.index', 'Eligibility Review', 'check', request.blueprint == 'eligibility', none),
+    ('allocation_summary', 'Allocation Results', 'check', request.endpoint == 'allocation_summary', none),
+    ('schedules', 'Allocation Schedules', 'clock', request.endpoint == 'schedules', none),
+    ('raw_data', 'Technical Data', 'settings', request.endpoint == 'raw_data', none),
+    ('add_request', 'Add Academic Request', 'plus', request.endpoint == 'add_request', none)
+  ]) }}
+  {{ nav_group('Support', [(meeting_endpoint, 'Meetings', 'meeting', meeting_active, none)]) }}
+{% else %}
+  {{ nav_group('Workspace', [
+    (workspace_home, 'Home', 'home', request.endpoint == workspace_home, none),
+    ('appointments.calendar', 'My Schedule', 'clock', schedule_active, none),
+    ('notifications.index', 'Inbox', 'meeting', request.blueprint == 'notifications', none)
+  ]) }}
+  {% if professor_shell %}
+    {{ nav_group('Teaching & Research', [
+      (meeting_endpoint, 'Meetings', 'meeting', meeting_active, none),
+      ('courses.mine', 'My Courses', 'book', request.blueprint == 'courses', none),
+      ('professor.pages', 'Academic Requests', 'book', request.endpoint and (request.endpoint.startswith('professor.page') or request.endpoint in ['professor.form','professor.examinations','professor.exam_detail']), none),
+      ('professor.supervisions', 'Supervision', 'users', request.endpoint and (request.endpoint.startswith('professor.supervision') or request.endpoint.startswith('professor.delegated')), none)
+    ]) }}
+  {% elif student_shell %}
+    {{ nav_group('Academic', [
+      (meeting_endpoint, 'Meetings', 'meeting', meeting_active, none),
+      ('courses.mine', 'My Courses', 'book', request.blueprint == 'courses', none),
+      ('student.supervisions', 'Supervision', 'users', request.endpoint and request.endpoint.startswith('student.supervision'), none)
+    ]) }}
+  {% elif research_assistant_shell %}
+    {{ nav_group('Teaching & Research', [
+      (meeting_endpoint, 'Meetings', 'meeting', meeting_active, none),
+      ('research_assistant.supervisions', 'Supervision', 'users', request.endpoint and (request.endpoint.startswith('research_assistant.supervision') or request.endpoint.startswith('research_assistant.delegated') or request.endpoint == 'research_assistant.tasks'), none)
+    ]) }}
+  {% elif staff_shell %}
+    {{ nav_group('Operations', [
+      ('staff.operations', 'Resource Operations', 'room', request.endpoint == 'staff.operations', none),
+      (meeting_endpoint, 'Meetings', 'meeting', meeting_active, none)
+    ]) }}
+  {% endif %}
+  {% if professor_shell or student_shell or (research_assistant_shell and g.principal.student) %}
+    {{ nav_group('Resources', [
+      ('rooms.index', 'Room Reservations', 'room', room_active, none),
+      ('equipment.index', 'Equipment Borrowing', 'equipment', equipment_active, none)
+    ]) }}
+  {% endif %}
+  {% if staff_shell %}
+    {{ nav_group('Support', [('staff.issues', 'Resource Issues', 'info', request.endpoint == 'staff.issues', none)]) }}
+  {% else %}
+    {{ nav_group('Support', [
+      ('student.activity' if student_shell else 'professor.activity' if professor_shell else 'research_assistant.activity', 'My Activity', 'book', request.endpoint in ['student.activity','professor.activity','research_assistant.activity'], none),
+      ('feedback.index', 'Resource Issues', 'info', request.blueprint == 'feedback', none)
+    ]) }}
+  {% endif %}
+{% endif %}
 </nav>
 {% endif %}
