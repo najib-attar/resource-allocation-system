@@ -18,13 +18,20 @@ from test_room_requests import RoomFixture
 from web.backend_executable import file_sha256
 from web.calendar_service import local_instant, university_zone
 from web.cdmcs_rehearsal import RehearsalError, RehearsalFixture, _run, _selection
-from web.cdmcs_runtime import MeetingMode, MeetingRuntime
+from web.cdmcs_runtime import MeetingMode, MeetingRuntime, bounded_search
 from web.group_meeting_planning import _search_context, plan
 from web.group_meeting_service import MeetingError, decide, submit
 from web.persistence.models import BusySlot, GroupMeeting, GroupMeetingAvailability, SchedulingPreferenceRevision
 
 
 class BoundedCivilDateTests(TestCase):
+    def test_itu_runtime_uses_bounded_search(self):
+        first = local_instant(datetime(2030, 1, 7), ZoneInfo("Europe/Istanbul"))
+        runtime = MeetingRuntime(None, None, "", (1, 2), first, first + timedelta(days=84), MeetingMode.ITU_LOCAL)
+        self.assertTrue(bounded_search(runtime))
+        self.assertEqual(_search_context(runtime, first, first + timedelta(days=1)).start.astimezone(
+            ZoneInfo("Europe/Istanbul")), datetime(2030, 1, 5, tzinfo=ZoneInfo("Europe/Istanbul")))
+
     def test_context_preserves_local_dates_across_clock_change(self):
         zone = ZoneInfo("Europe/Berlin")
         with patch.dict(os.environ, {"RESOURCE_ALLOCATION_TIMEZONE": zone.key}):

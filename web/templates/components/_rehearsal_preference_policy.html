@@ -1,5 +1,5 @@
-{% if cdmcs_faculty_enabled %}
-<p>Rankings can use initialized fictional preferences or synthetic defaults. The fallback prefers 10:00–15:00 every day and a 15-minute break. Required availability still determines which times can be offered.</p>
+{% if cdmcs_persistent_enabled %}
+<p>Rankings use saved participant preferences when available. The fallback prefers 10:00–15:00 every day and a 15-minute break. Required availability still determines which times can be offered.</p>
 {% else %}
 <p>Rehearsal rankings may use synthetic defaults when a required participant has no applicable saved preferences. The defaults prefer 10:00–15:00 every day and a 15-minute break. Required availability still determines which times can be offered.</p>
 {% endif %}

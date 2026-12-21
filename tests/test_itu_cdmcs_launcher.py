@@ -74,6 +74,25 @@ class ItuCdmcsLauncherTests(TestCase):
             self.assertEqual(launcher.main(), 0)
         self.assertEqual(serve.call_args.args[2], 5080)
 
+    def test_explicit_cdmcs_activation_binds_only_the_existing_itu_profile(self):
+        engine = self.directory / "cdmcs_i1.exe"
+        engine.write_bytes(b"reviewed engine")
+        digest = "a" * 64
+        ownership = object()
+        command = ["run_itu_cdmcs", "--state-dir", str(self.directory), "--serve", "--enable-cdmcs",
+                   "--engine", str(engine), "--engine-sha256", digest]
+        with (
+            patch("sys.argv", command),
+            patch.object(launcher, "inspect_database", return_value=launcher.required_revisions()),
+            patch.object(launcher, "file_sha256", return_value=digest),
+            patch.object(launcher, "itu_ownership", return_value=ownership),
+            patch.object(launcher, "serve") as serve,
+        ):
+            self.assertEqual(launcher.main(), 0)
+        self.assertTrue(serve.call_args.kwargs["enable_cdmcs"])
+        self.assertEqual(serve.call_args.kwargs["ownership"], ownership)
+        self.assertEqual(serve.call_args.kwargs["engine"], engine.resolve())
+
     def test_pilot_only_revision_keeps_regular_0051h_profile_compatible(self):
         command = ["run_itu_cdmcs", "--state-dir", str(self.directory), "--serve"]
         with (

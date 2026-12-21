@@ -33,6 +33,7 @@ SEARCH_CONTEXT_DAYS = 2
 # seconds each. Leave five seconds for the surrounding search work.
 SEARCH_TIMEOUT = 35
 NATIVE_TIMEOUT = 5
+MAX_ITU_RUNTIME_USERS = 250_000
 _deadline = ContextVar("cdmcs_search_deadline", default=None)
 _ADMISSION_EXTENSION = "cdmcs_search_admission"
 # Advisory lock space is local to a PostgreSQL database. Use the two-key
@@ -96,10 +97,12 @@ class MeetingMode(Enum):
     REHEARSAL = "rehearsal"
     FACULTY_TEST = "faculty_test"
     FACULTY_LOCAL = "faculty_local"
+    ITU_LOCAL = "itu_local"
 
 
 def bounded_search(fixture):
-    return getattr(fixture, "mode", None) in (MeetingMode.FACULTY_TEST, MeetingMode.FACULTY_LOCAL)
+    return getattr(fixture, "mode", None) in (MeetingMode.FACULTY_TEST, MeetingMode.FACULTY_LOCAL,
+                                                MeetingMode.ITU_LOCAL)
 
 
 @dataclass(frozen=True, repr=False)
@@ -148,11 +151,15 @@ def bind_meeting_runtime(app, runtime, ownership):
     from alembic.script import ScriptDirectory
     from .group_meeting_routes import _register_group_meeting_routes
 
-    persistent = type(runtime) is MeetingRuntime and runtime.mode is MeetingMode.FACULTY_LOCAL
-    if persistent:
+    persistent = type(runtime) is MeetingRuntime and runtime.mode in (MeetingMode.FACULTY_LOCAL, MeetingMode.ITU_LOCAL)
+    if type(runtime) is MeetingRuntime and runtime.mode is MeetingMode.FACULTY_LOCAL:
         from .cdmcs_faculty_profile import FACULTY_DATABASE, FACULTY_USER, TERM, FacultyOwnership
 
         owner_type, expected_database = FacultyOwnership, FACULTY_DATABASE
+    elif type(runtime) is MeetingRuntime and runtime.mode is MeetingMode.ITU_LOCAL:
+        from .cdmcs_itu_profile import ITU_DATABASE, ITU_USER, ItuOwnership
+
+        owner_type, expected_database = ItuOwnership, ITU_DATABASE
     else:
         owner_type, expected_database = DisposableOwnership, DISPOSABLE_DATABASE
     if (type(runtime) is not MeetingRuntime or type(ownership) is not owner_type
@@ -161,9 +168,12 @@ def bind_meeting_runtime(app, runtime, ownership):
             or runtime.flexible or RUNTIME_EXTENSION in app.extensions or app._got_first_request
             or {"group_meetings", "group_meeting_preferences", "group_meeting_reschedule"} & app.blueprints.keys()
             or runtime.database._runtime_check is not None):
-        raise DatabaseConfigurationError("Meeting runtime activation requires an unused, owned synthetic profile.")
+        raise DatabaseConfigurationError("Meeting runtime activation requires an unused, verified owned profile.")
     max_roster, max_days = (8, 3) if runtime.mode is MeetingMode.REHEARSAL else (256, 366)
-    if (not 2 <= len(runtime.people) <= max_roster or len(set(runtime.people)) != len(runtime.people)
+    valid_roster_size = (2 <= len(runtime.people) <= MAX_ITU_RUNTIME_USERS if runtime.mode is MeetingMode.ITU_LOCAL
+                         else 2 <= len(runtime.people) <= max_roster)
+    if (not valid_roster_size
+            or len(set(runtime.people)) != len(runtime.people)
             or any(type(uid) is not int or uid <= 0 for uid in runtime.people)
             or not 0 < epoch(runtime.end) - epoch(runtime.start) <= max_days * 86400
             or runtime.end - runtime.start < timedelta(days=1)):
@@ -175,7 +185,7 @@ def bind_meeting_runtime(app, runtime, ownership):
     if (url != ownership.url or url.host != "127.0.0.1" or url.database != expected_database
             or not url.port or url.query or ownership.data.name != "postgres-data"):
         raise DatabaseConfigurationError("The meeting runtime database differs from the owned synthetic cluster.")
-    if persistent:
+    if runtime.mode is MeetingMode.FACULTY_LOCAL:
         manifest = ownership.manifest
         dates = [runtime.start.astimezone(zone).date().isoformat(),
                  (runtime.end.astimezone(zone) - timedelta(days=1)).date().isoformat(), zone.key]
@@ -183,6 +193,9 @@ def bind_meeting_runtime(app, runtime, ownership):
                 or runtime.engine_sha256 != manifest["native_sha256"]
                 or runtime.people != tuple(row[0] for row in manifest["roster"])):
             raise DatabaseConfigurationError("The persistent runtime differs from its approved profile.")
+    elif runtime.mode is MeetingMode.ITU_LOCAL:
+        if url.username != ITU_USER or url.port != ownership.port:
+            raise DatabaseConfigurationError("The runtime does not match the owned ITU database profile.")
     try:
         valid_engine = secrets.compare_digest(file_sha256(runtime.engine), runtime.engine_sha256)
     except OSError:
@@ -213,8 +226,9 @@ def bind_meeting_runtime(app, runtime, ownership):
             raise DatabaseConfigurationError("The meeting database requires the current schema.")
         if persistent:
             ownership.check_database(session)
-        elif set(session.scalars(select(User.id))) != set(runtime.people):
-            raise DatabaseConfigurationError("The database roster differs from the approved fictional roster.")
+        if runtime.mode is not MeetingMode.FACULTY_LOCAL:
+            if set(session.scalars(select(User.id))) != set(runtime.people):
+                raise DatabaseConfigurationError("The database roster differs from the verified startup roster.")
         return identity
 
     ownership.check_files()
@@ -252,5 +266,5 @@ def bind_meeting_runtime(app, runtime, ownership):
     runtime.database._runtime_check = lambda session: check(session, identity)
     app.extensions[RUNTIME_EXTENSION] = runtime
     app.extensions[_ADMISSION_EXTENSION] = admit
-    app.jinja_env.globals["cdmcs_faculty_enabled"] = persistent
+    app.jinja_env.globals["cdmcs_persistent_enabled"] = persistent
     _register_group_meeting_routes(app, runtime)

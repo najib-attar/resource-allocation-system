@@ -25,13 +25,33 @@ displacement has no direct cost term. Human calibration is deferred.
 [Machine-readable summary](weight-summary.json) · [Comparison export](weight-comparison.csv) ·
 [Preliminary W0–W5 record](preliminary-w0-w5.md)
 
-## Separate regular İTÜ profile
+## CDMCS on the existing İTÜ profile
 
-The original İTÜ demonstration uses the regular scheduler and its own
-launcher. Its historical 0051h serving exception applied while the checkout
-head was 0051i. The current head is 0051k and the launcher rejects serving
-a stale 0051h schema. The walkthrough uses the separately owned fictional
-faculty profile.
+The unified `scripts/run_itu_cdmcs.py` launcher serves the existing owned
+`ras_itu_demo` database. CDMCS remains opt-in: omit `--enable-cdmcs` to serve
+the regular scheduler, or supply the reviewed native executable and its SHA-256
+to activate group meetings in the same application and database. Activation
+does not provision users, create a database, seed data or migrate the profile.
+It verifies the existing owner marker, PostgreSQL process and data directory,
+exact schema head, executable digest and the complete startup user-ID roster.
+Participant authorization is still checked on every authenticated group
+meeting action. Searches remain limited to three consecutive dates.
+
+From the unified application root, with the existing ITU profile and PostgreSQL
+tools available:
+
+~~~powershell
+$profile = 'C:\path\to\itu-bbf-fall-2026'
+$python = Join-Path $profile 'venv\Scripts\python.exe'
+$postgresBin = 'C:\path\to\postgresql-runtime\pgsql\bin'
+$engine = (Resolve-Path 'build\cdmcs-itu\cdmcs_i1.exe').Path
+$engineSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $engine).Hash.ToLowerInvariant()
+& $python -B -u scripts\run_itu_cdmcs.py --state-dir $profile --serve --postgres-bin $postgresBin `
+  --enable-cdmcs --engine $engine --engine-sha256 $engineSha256 --port 5000
+~~~
+
+The older fictional faculty profile and disposable rehearsal remain separate
+research environments; they are not used by the ITU launcher.
 
 ## Historical disposable rehearsal
 

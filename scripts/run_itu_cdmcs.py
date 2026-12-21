@@ -6,10 +6,12 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -18,7 +20,11 @@ if str(ROOT) not in sys.path:
 
 from scripts.setup_local_demo import connection_url, prepare_settings, verify_itu_owner
 from web.backend_executable import BackendExecutableError, resolve_backend_executable
+from web.backend_executable import file_sha256
+from web.cdmcs_itu_profile import ITU_DATABASE, ItuOwnership
+from web.cdmcs_runtime import MeetingMode, MeetingRuntime, bind_meeting_runtime
 from web.persistence.database import Database
+from web.persistence.models import User
 
 PROFILE = "itu-bbf-fall-2026"
 
@@ -115,7 +121,19 @@ def existing_postgres(directory, pg_bin):
             subprocess.run([*command, "-m", "fast", "-w", "-t", "20", "stop"], env=environment, timeout=25, check=True)
 
 
-def serve(database, settings, port):
+def itu_ownership(database, settings_path, settings):
+    data = settings_path.parent / "postgres-data"
+    process = tuple((data / "postmaster.pid").read_text(encoding="utf-8").splitlines()[:3])
+    if len(process) != 3:
+        raise ValueError("Cannot verify the existing ITU PostgreSQL process.")
+    with database.transaction(read_only=True) as session:
+        started = session.scalar(text("SELECT pg_postmaster_start_time()"))
+    return ItuOwnership(database.engine.url, data.resolve(), settings["postgresPort"], settings["profileId"],
+                        settings_path.resolve(), process, started)
+
+
+def serve(database, settings, port, *, enable_cdmcs=False, engine=None, engine_sha256=None,
+          ownership=None):
     backend = resolve_backend_executable(ROOT, os.environ.get("RESOURCE_ALLOCATION_BACKEND"))
     os.environ.update(RESOURCE_ALLOCATION_BACKEND=str(backend.path),
                       RESOURCE_ALLOCATION_TIMEZONE="Europe/Istanbul", FLASK_DEBUG="0")
@@ -124,20 +142,34 @@ def serve(database, settings, port):
 
     app.config.update(DATABASE_URL=database.url, SECRET_KEY=settings["sessionSecret"], DEBUG=False,
                       SESSION_COOKIE_SECURE=False, LOCAL_DEMO_DATASET="itu")
+    if enable_cdmcs:
+        zone = ZoneInfo("Europe/Istanbul")
+        start = datetime.combine(datetime.fromisoformat(settings["academicStart"]).date(), time(), zone)
+        end = datetime.combine(datetime.fromisoformat(settings["academicEnd"]).date() + timedelta(days=1), time(), zone)
+        with database.transaction(read_only=True) as session:
+            people = tuple(session.scalars(select(User.id).order_by(User.id)))
+        runtime = MeetingRuntime(database, engine, engine_sha256, people, start, end, MeetingMode.ITU_LOCAL)
+        bind_meeting_runtime(app, runtime, ownership)
     with make_server("127.0.0.1", port, app, threaded=True) as server:
-        print(f"İTÜ demo ready at http://127.0.0.1:{server.server_port}. CDMCS optimization remains disabled.", flush=True)
+        mode = "CDMCS group-meeting optimization enabled" if enable_cdmcs else "regular scheduler"
+        print(f"İTÜ application ready at http://127.0.0.1:{server.server_port}; {mode}.", flush=True)
         server.serve_forever()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state-dir", required=True, type=Path)
-    parser.add_argument("--serve", action="store_true", help="Use the regular scheduler after schema verification.")
+    parser.add_argument("--serve", action="store_true", help="Serve the verified existing profile; CDMCS is opt-in.")
     parser.add_argument("--port", type=int, default=5000)
     parser.add_argument("--postgres-bin", type=Path, help="With --serve, start the existing owned cluster if stopped.")
+    parser.add_argument("--enable-cdmcs", action="store_true", help="Enable owned ITU group-meeting optimization.")
+    parser.add_argument("--engine", type=Path, help="Reviewed standalone CDMCS executable.")
+    parser.add_argument("--engine-sha256", help="Expected SHA-256 of the standalone CDMCS executable.")
     args = parser.parse_args()
-    if not 1 <= args.port <= 65535 or (args.postgres_bin is not None and not args.serve):
-        parser.error("Use a valid web port and supply --postgres-bin only with --serve.")
+    if (not 1 <= args.port <= 65535 or (args.postgres_bin is not None and not args.serve)
+            or args.enable_cdmcs and (not args.serve or args.engine is None or args.engine_sha256 is None)
+            or not args.enable_cdmcs and (args.engine is not None or args.engine_sha256 is not None)):
+        parser.error("CDMCS requires --serve, --enable-cdmcs, --engine and --engine-sha256; --postgres-bin also requires --serve.")
     directory = args.state_dir.resolve()
     database = None
     try:
@@ -147,7 +179,19 @@ def main():
             with serving_lock(directory), existing_postgres(directory, args.postgres_bin):
                 if not can_serve(inspect_database(database, settings_path, settings)):
                     raise ValueError("The profile needs a separately approved migration before this checkout can serve it.")
-                serve(database, settings, args.port)
+                if args.enable_cdmcs:
+                    engine = args.engine.resolve(strict=True)
+                    if len(args.engine_sha256) != 64 or any(char not in "0123456789abcdef" for char in args.engine_sha256):
+                        raise ValueError("Supply the reviewed lowercase SHA-256 for the CDMCS executable.")
+                    if file_sha256(engine) != args.engine_sha256:
+                        raise ValueError("The CDMCS executable does not match its supplied SHA-256.")
+                    if settings["databaseName"] != ITU_DATABASE:
+                        raise ValueError("CDMCS requires the existing owned ITU database profile.")
+                    ownership = itu_ownership(database, settings_path, settings)
+                else:
+                    engine, args.engine_sha256, ownership = None, None, None
+                serve(database, settings, args.port, enable_cdmcs=args.enable_cdmcs,
+                      engine=engine, engine_sha256=args.engine_sha256, ownership=ownership)
         else:
             revisions = inspect_database(database, settings_path, settings)
             print(f"Verified owned İTÜ profile on PostgreSQL port 55546, schema {', '.join(sorted(revisions))}.")
