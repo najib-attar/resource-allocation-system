@@ -2781,5 +2781,9 @@
   "Cancelled tasks": "İptal edilen görevler",
   "Task attachments": "Görev ekleri",
   "Previous meetings": "Önceki toplantılar",
-  "Private Tasks": "Özel Görevler"
+  "Private Tasks": "Özel Görevler",
+  "· Recurring series": "· Tekrarlayan seri",
+  ", inclusive.": ", dahildir.",
+  "آ·": "·",
+  "آ· Page": "· Sayfa"
 }
