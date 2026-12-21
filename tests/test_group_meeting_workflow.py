@@ -6,6 +6,8 @@ from pathlib import Path
 import os
 from threading import Barrier
 from unittest import skipUnless
+from unittest.mock import patch
+from contextlib import contextmanager
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
@@ -460,3 +462,96 @@ class GroupMeetingWorkflowTests(AppointmentFixture):
             self.assertGreaterEqual(row["wait"], 0)
             self.assertIsInstance(row["gaps"], int)
         self.assertEqual(self.record(old), ("Confirmed", 1, START))
+
+    @skipUnless(NATIVE, "Requires reviewed CDMCS executable.")
+    def test_direct_student_and_consultation_searches(self):
+        from web.persistence.models import ProfessorAvailability
+        from web.student_meeting_routes import slot_search
+
+        with self.database.transaction() as session:
+            later = session.scalar(select(ProfessorAvailability).where(ProfessorAvailability.user_id == 3))
+            later.start_minutes = 11 * 60
+        with self.database.transaction(read_only=True) as session:
+            for required, optional, consultation in (
+                ([2], [], True), ([2, 3], [6], True), ([6], [], False), ([2, 6], [3], False)
+            ):
+                with self.subTest(required=required):
+                    day, slots = slot_search(session, self.fixture, 1, self.roster, required, optional,
+                                             30, FIRST, 7, "any", consultation)
+                    self.assertEqual(day, FIRST)
+                    self.assertTrue(slots)
+                    self.assertTrue(all(row["move"] is None for row in slots))
+                    if required == [2, 3]:
+                        self.assertTrue(all(row["start"] >= START + timedelta(hours=1) for row in slots))
+                    if optional:
+                        self.assertTrue(any(row["optional_free"] == optional for row in slots))
+
+    def test_student_directory_search_filters_and_restored_selection(self):
+        from flask import Flask
+        from web.persistence.models import OrganizationUnit
+        from web.student_meeting_routes import lookup
+
+        with self.database.transaction() as session:
+            department = session.get(User, 2).primary_unit_id
+            other_faculty = OrganizationUnit(name="Other Faculty", unit_type="Faculty")
+            session.add(other_faculty)
+            session.flush()
+            session.get(User, 2).email = "fictional-professor@example.invalid"
+            session.get(User, 6).email = "fictional-student@example.invalid"
+            session.get(User, 6).student_no = "012345678"
+            session.get(User, 6).primary_unit_id = department
+            session.get(User, 3).primary_unit_id = other_faculty.id
+            other_faculty_id = other_faculty.id
+
+        @contextmanager
+        def group_session(_):
+            with self.database.transaction(read_only=True) as session:
+                yield session, 1, self.roster
+
+        app = Flask(__name__)
+
+        def search(group=False, **fields):
+            with app.test_request_context(method="POST", data=fields), patch(
+                    "web.student_meeting_routes.group_session", group_session):
+                return lookup(self.fixture, group=group)[0].get_json()
+
+        self.assertEqual(search(role="Instructor")["people"], [])
+        self.assertEqual(search(faculty=str(other_faculty_id), department=str(department))["people"], [])
+        filtered = search(faculty=str(self.faculty), department=str(department), role="Instructor", selected="3")
+        self.assertEqual([row["id"] for row in filtered["people"]], [2])
+        self.assertEqual([row["id"] for row in filtered["selected"]], [3])
+        direct = search(query="fictional-professor@EXAMPLE.invalid", faculty=str(other_faculty_id), role="Student")
+        self.assertEqual([row["id"] for row in direct["people"]], [2])
+        self.assertEqual([row["id"] for row in search(query="ada")["people"]], [2])
+        self.assertEqual(search(selected="5")["selected"], [])
+        self.assertEqual([row["role"] for row in search(group=True, selected="5")["selected"]], ["Staff"])
+        self.assertNotIn(6, [row["id"] for row in search(faculty=str(self.faculty))["people"]])
+        self.assertEqual(search(query="student lia")["people"], [])
+        self.assertEqual(search(student_identity="012345")["people"], [])
+        for identity in ("012345678", "fictional-student@EXAMPLE.invalid"):
+            self.assertEqual([(row["id"], row["role"]) for row in search(student_identity=identity)["people"]],
+                             [(6, "Student")])
+        self.assertEqual(search(student_identity="fictional-professor@example.invalid")["people"], [])
+        self.assertEqual(search(query="a")["people"], [])
+
+    @skipUnless(NATIVE, "Requires reviewed CDMCS executable.")
+    def test_fallback_and_no_common_availability(self):
+        from web.student_meeting_routes import slot_search
+
+        with self.database.transaction() as session:
+            session.get(GroupMeetingAvailability, 6).windows = [{"weekday":2,"start":"10:00","end":"11:00"}]
+        with self.database.transaction(read_only=True) as session:
+            day, slots = slot_search(session, self.fixture, 1, self.roster, [6], [], 30, FIRST, 7, "any", False)
+            self.assertEqual(day, FIRST + timedelta(days=1))
+            self.assertTrue(slots)
+            self.assertEqual(slot_search(session, self.fixture, 1, self.roster, [6], [],
+                                         30, LAST, 7, "any", False), (None, []))
+            self.assertEqual(slot_search(session, self.fixture, 1, self.roster, [2, 6], [],
+                                         30, FIRST, 7, "any", False), (None, []))
+
+    def test_mixed_meeting_rechecks_required_office_hours(self):
+        with self.database.transaction() as session:
+            with self.assertRaisesRegex(MeetingError, "published office hours"):
+                submit(session, self.fixture, 1, self.roster, sides={1:"host",2:"guest",6:"guest"},
+                       purpose="Student review", start=START + timedelta(days=1), duration=30,
+                       submission_key="student:unified-test")

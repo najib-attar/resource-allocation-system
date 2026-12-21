@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
 from auth_fixtures import authorized_client
@@ -17,7 +17,7 @@ from web import app as web_app
 from web.account_service import AccountService
 from web.notification_service import NotificationService
 from web.persistence.models import (DelegatedResearchEvent, DelegatedResearchTask, LoginAccount,
-                                     Notification, ResearchAssociation, Role, User)
+                                     Notification, ResearchAssociation, ResearchTask, Role, User)
 from web.research_assistant_service import ResearchAssistantService, ResearchTaskConflict, ResearchTaskMissing
 from web.research_delegation_service import ResearchAssociationService, ResearchDelegationService
 
@@ -150,6 +150,13 @@ class ResearchDelegationTests(RoomFixture):
         self.assertNotIn(b"Fictional personal notes", self.client(2).get("/professor/delegated-tasks").data)
         self.assertIn(b"Delegate sample", self.client(4).get("/research-assistant/tasks").data)
         self.assertNotIn(b"Delegate sample", self.client(4).get("/research-assistant/tasks?source=personal").data)
+        professor_board = self.client(2).get("/professor/supervision/delegated-tasks")
+        self.assertIn(b'aria-current="page">Delegated Tasks', professor_board.data)
+        self.assertIn(b"Delegate sample", professor_board.data)
+        assistant_board = self.client(4).get("/research-assistant/supervision/delegated-tasks", follow_redirects=True)
+        self.assertIn(b'aria-current="page">Delegated Tasks', assistant_board.data)
+        self.assertIn(b"Delegate sample", assistant_board.data)
+        self.assertNotIn(b"Fictional personal notes", assistant_board.data)
 
     def test_migration_preserves_personal_rows_and_guards_audit(self):
         tool = Config(str(ROOT / "alembic.ini"))
@@ -157,8 +164,11 @@ class ResearchDelegationTests(RoomFixture):
         personal.create(4, uuid4(), "Fictional pre-existing personal task")
         with mock.patch.dict(os.environ, {"DATABASE_URL": self.url}):
             command.downgrade(tool, "0051m")
-            self.assertEqual(personal.tasks(4)["items"][0]["title"], "Fictional pre-existing personal task")
+            with self.database.transaction(read_only=True) as session:
+                title = session.scalar(select(ResearchTask.title).where(ResearchTask.owner_id == 4))
+                self.assertEqual(title, "Fictional pre-existing personal task")
             command.upgrade(tool, "head")
+        self.assertEqual(personal.tasks(4)["items"][0]["title"], "Fictional pre-existing personal task")
         link = self.associations.create(6, 2, 4)
         key = self.tasks.assign(2, link, uuid4(), "Fictional audit task", "Verify the sample.")
         self.tasks.update(4, "assistant", key, 1, "start")
@@ -173,3 +183,23 @@ class ResearchDelegationTests(RoomFixture):
             event.kind = "Cancelled"
         with mock.patch.dict(os.environ, {"DATABASE_URL": self.url}), self.assertRaisesRegex(RuntimeError, "audit history"):
             command.downgrade(tool, "0051m")
+
+    def test_academic_task_migration_preserves_existing_task_id_and_history(self):
+        association = self.associations.create(6, 2, 4)
+        key = self.tasks.assign(2, association, uuid4(), "Work assignment", "Review the sample.")
+        self.tasks.update(4, "assistant", key, 1, "start")
+        config = Config(str(ROOT / "alembic.ini"))
+        with mock.patch.dict(os.environ, {"DATABASE_URL": self.url}):
+            command.downgrade(config, "0051r")
+            with self.database.transaction(read_only=True) as session:
+                self.assertEqual(session.execute(text(
+                    "SELECT id, status, revision FROM delegated_research_task WHERE id = :id"),
+                    {"id": key}).one(), (key, "In Progress", 2))
+            command.upgrade(config, "head")
+        self.assertEqual([event.kind for event, _ in self.tasks.detail(4, "assistant", key)["events"]],
+                         ["Started", "Assigned"])
+        with self.assertRaises(IntegrityError), self.database.transaction() as session:
+            current = session.get(DelegatedResearchTask, key)
+            current.status, current.revision = "Submitted", 3
+        self.tasks.update(4, "assistant", key, 2, "complete")
+        self.assertEqual(self.tasks.detail(4, "assistant", key)["task"].status, "Completed")

@@ -600,6 +600,10 @@ class WaitingRoomTests(RoomFixture):
             self.assertEqual(response.status_code, 302)
             url = response.location
             self.assertEqual(student.post('/rooms/new', data=data).location, url)
+            listing = student.get('/waiting-lists/').data
+            self.assertIn(b'Private waiting activity', listing)
+            self.assertIn(b'Cancel waiting request', listing)
+            self.assertNotIn(b'Recheck my authorized queues', listing)
             detail = student.get(url)
             self.assertIn(b'Estimated position 1', detail.data)
             outsider = authorized_client(web_app.app, 4)

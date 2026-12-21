@@ -26,9 +26,10 @@
         {{ activity_cards(home.actions, 'Nothing needs your attention right now.') }}
       </section>
       <section class="panel" aria-labelledby="schedule-heading">
-        <div class="home-section-heading"><h2 id="schedule-heading">Today's schedule</h2>
-          <a class="student-inline-link" href="{{ url_for('calendar.index', view='day', date=home.today.isoformat()) }}">Open calendar</a>
+        <div class="home-section-heading"><h2 id="schedule-heading">My Schedule</h2>
+          <a class="student-inline-link" href="{{ url_for('appointments.calendar') }}">Open schedule</a>
         </div>
+        <h3>Today</h3>
         {% for warning in home.warnings %}<p class="student-calendar-warning" role="status">{{ warning }}</p>{% endfor %}
         <ol class="student-agenda" aria-label="Today's dated entries">
         {% for event in home.todayEvents %}
@@ -46,13 +47,11 @@
         </ol>
         {% if home.todayCount > home.todayEvents|length %}<p class="student-caption">Showing the first {{ home.todayEvents|length }} of {{ home.todayCount }} entries.</p>{% endif %}
         {% if home.todayEvents %}<p class="student-caption">Equipment deadlines and optional attendance do not block your time.</p>{% endif %}
+        <h3 id="upcoming-heading">Coming up</h3>
+        {{ activity_cards(home.upcoming, 'No upcoming commitments.') }}
       </section>
     </div>
     <div class="home-dashboard-column">
-      <section class="panel" aria-labelledby="upcoming-heading">
-        <div class="home-section-heading"><h2 id="upcoming-heading">Upcoming commitments</h2></div>
-        {{ activity_cards(home.upcoming, 'No upcoming commitments.') }}
-      </section>
       <section class="panel" aria-labelledby="pending-heading">
         <div class="home-section-heading"><h2 id="pending-heading">Requests in progress</h2></div>
         {{ activity_cards(home.pending, 'No requests in progress.') }}

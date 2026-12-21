@@ -49,7 +49,18 @@ def create_equipment_blueprint(database_provider, gateway_provider):
 
     @blueprint.get('/')
     def index():
-        return render_template('equipment_requests.html', items=service().list_for(actor()), directory=service().directory(actor()))
+        items = service().list_for(actor())
+        tab = request.args.get('tab', 'active')
+        def bucket(item):
+            status = (item.get('status') or '').casefold()
+            if any(value in status for value in ('completed', 'returned', 'cancelled', 'rejected')):
+                return 'history'
+            if 'pending' in status or 'awaiting' in status:
+                return 'pending'
+            return 'active'
+        counts = {key: sum(bucket(item) == key for item in items) for key in ('active', 'pending', 'history')}
+        visible = [item for item in items if bucket(item) == tab] if tab in counts else items
+        return render_template('equipment_requests.html', items=visible, counts=counts, tab=tab, directory=service().directory(actor()))
 
     @blueprint.route('/catalog', methods=['GET', 'POST'])
     def catalog():

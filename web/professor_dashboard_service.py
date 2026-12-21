@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from .calendar_service import aware, local_instant, university_zone
 from .notification_service import NotificationService
 from .personal_schedule_service import select_calendar
-from .persistence.models import Supervision, SupervisionMember, User
+from .persistence.models import DelegatedResearchTask, Supervision, SupervisionMember, User
 from .professor_activity_service import ProfessorActivityService, academic_activity, research_activity
 from .professor_availability import availability_windows
 from .professor_service import ProfessorService
@@ -85,6 +85,12 @@ class ProfessorDashboardService:
             supervision = dict(active=session.scalar(select(func.count()).select_from(workspaces.subquery())),
                 workspaces=session.execute(workspaces.order_by(Supervision.id.desc()).limit(3)).all(),
                 current=supervision_counts.current, review=supervision_counts.review)
+            review_tasks = list(session.scalars(select(DelegatedResearchTask).where(
+                DelegatedResearchTask.supervision_id.in_(workspaces.with_only_columns(Supervision.id)),
+                DelegatedResearchTask.status == 'Submitted')
+                .order_by(DelegatedResearchTask.due_date.asc().nulls_last(), DelegatedResearchTask.id)
+                .limit(self.LIMIT)))
+            action_count += supervision_counts.review
 
             span = {**day, 'end': local_instant(datetime.combine(today + timedelta(days=7), time()), zone,
                                                  check_range=False)}
@@ -96,7 +102,7 @@ class ProfessorDashboardService:
             upcoming = [row for row in events if row['busy'] and row['end'] > now]
             today_events = [row for row in events if row['start'] < day['end']]
             windows, _, _ = availability_windows(session, actor, day['start'], day['end'], meeting_settings=True)
-            today_events.extend({**window, 'title': window['kind'], 'url': '/professor/availability',
+            today_events.extend({**window, 'title': window['kind'], 'url': '/appointments/calendar?section=weekly',
                                  'label': 'Soft preference' if window['kind'] == 'Preferred time' else 'Availability',
                                  'location': ''} for window in windows if window['kind'] != 'Meeting availability')
             for row in events:
@@ -109,7 +115,8 @@ class ProfessorDashboardService:
                 row['label'] = f'{kind} · {context}'
             today_events.sort(key=lambda row: (row['start'], row['label']))
             return dict(name=session.get(User, actor).name, now=now.astimezone(zone), zone=zone.key,
-                today=today, actions=action_cards, actionCount=action_count, todayEvents=today_events[:self.TODAY_LIMIT],
+                today=today, actions=action_cards, reviewTasks=review_tasks,
+                actionCount=action_count, todayEvents=today_events[:self.TODAY_LIMIT],
                 todayCount=len(today_events), warnings=sorted(warnings), upcoming=upcoming[:self.LIMIT],
                 upcomingCount=len(upcoming), academicCounts=academic_counts, inputsChanged=changed,
                 researchCounts=research_counts, deadlines=deadlines,

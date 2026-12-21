@@ -6,7 +6,7 @@
 {% if error %}<p class="service-notice" role="alert">{{ error }}</p>{% endif %}
 <section class="panel">
   <h2>Examination preferences</h2>
-  <form method="post" data-exam-form data-enrollment-url="{{ url_for('professor.examination_enrollment') }}">
+  <form method="post" class="academic-form" data-exam-form data-enrollment-url="{{ url_for('professor.examination_enrollment') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div data-course-select hidden><label>Course and term <select data-course-filter>
       <option value="">Choose a course</option>

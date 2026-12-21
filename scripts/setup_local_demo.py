@@ -212,6 +212,8 @@ def main():
     commands.add_parser("show")
     commands.add_parser("update-itu-resources", help="Replace the untouched legacy room seed in an owned ITU demo.")
     commands.add_parser("install-itu-courses", help="Install the archived course dataset in an initialized ITU demo.")
+    foundation = commands.add_parser("install-itu-foundation", help="Preview missing academic units and programs.")
+    foundation.add_argument("--apply", action="store_true", help="Add the previewed catalog records.")
     args = parser.parse_args()
     path = Path(args.state_dir).resolve() / "settings.json"
     database = None
@@ -220,9 +222,16 @@ def main():
             prepare_settings(path, args.seed, args.start, args.end, args.port, args.dataset)
             print("Private local demo configuration is ready.")
             return 0
-        if args.action in {"update-itu-resources", "install-itu-courses"} and not path.is_file():
+        if args.action in {"update-itu-resources", "install-itu-courses", "install-itu-foundation"} and not path.is_file():
             raise ValueError("Select an existing owned ITU demo profile.")
         settings = prepare_settings(path)
+        if args.action == "install-itu-foundation":
+            from web.persistence.itu_foundation import install_itu_foundation
+
+            database = Database(connection_url(settings))
+            verify_itu_owner(database, path, settings)
+            print(json.dumps(install_itu_foundation(database, apply=args.apply), indent=2, ensure_ascii=False))
+            return 0
         if args.action == "install-itu-courses":
             database = Database(connection_url(settings))
             install_course_catalog(database, path, settings)

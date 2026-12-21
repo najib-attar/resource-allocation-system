@@ -297,11 +297,17 @@ class FeedbackRoomTests(RoomFixture):
         student,staff,other=authorized_client(web_app.app,1),authorized_client(web_app.app,7),authorized_client(web_app.app,4)
         with mock.patch('web.feedback_service.datetime') as clock:
             clock.now.return_value=START+timedelta(minutes=30)
-            path='/feedback/new/room/'+str(booking)
+            path='/feedback/'
             page=student.get(path);self.assertEqual(page.status_code,200)
+            self.assertIn(f'room:{booking}:302', page.text)
+            self.assertNotIn(f'room:{booking}:302', other.get(path).text)
+            self.assertEqual(other.post(path, data={'selection':f'room:{booking}:302', 'category':'problem',
+                'description':'Unrelated user', 'submission_key':uuid.uuid4().hex}).status_code,403)
             submission=re.search(r'name="submission_key" value="([^"]+)"',page.text).group(1)
-            response=student.post(path,data={'resourceId':'302','category':'problem','description':'<script>private</script>','submission_key':submission})
-            self.assertEqual(response.status_code,302);detail=response.location
+            response=student.post(path,data={'selection':f'room:{booking}:302','category':'problem','description':'<script>private</script>','submission_key':submission})
+            self.assertEqual(response.status_code,302)
+            self.assertIn('Your report about', student.get(response.location).text)
+            detail='/feedback/'+response.location.split('submitted=')[1]
             self.assertIn(b'&lt;script&gt;',student.get(detail).data)
             self.assertIn(b'Your report was sent to the responsible staff.',student.get(detail).data)
             self.assertEqual(other.get(detail).status_code,403)
@@ -408,13 +414,13 @@ class FeedbackEquipmentTests(EquipmentFixture):
         student,staff=authorized_client(web_app.app,1),authorized_client(web_app.app,6)
         with mock.patch('web.feedback_service.datetime') as clock:
             clock.now.return_value=START+timedelta(hours=2)
-            path='/feedback/new/equipment/'+str(booking);page=student.get(path)
+            path='/feedback/';page=student.get(path)
             self.assertEqual(page.status_code,200)
             identity=re.search(r'name="submission_key" value="([^"]+)"',page.text).group(1)
             resource=self.feedback.context('equipment',booking,1)['resources'][0]['id']
-            created=student.post(path,data={'resourceId':str(resource),'category':'problem','description':'Faulty board','submission_key':identity})
-            self.assertEqual(created.status_code,302);key=int(created.location.rstrip('/').split('/')[-1])
-            self.assertEqual(staff.get(created.location).status_code,200)
+            created=student.post(path,data={'selection':f'equipment:{booking}:{resource}','category':'problem','description':'Faulty board','submission_key':identity})
+            self.assertEqual(created.status_code,302);key=int(created.location.split('submitted=')[-1])
+            self.assertEqual(staff.get(f'/feedback/{key}').status_code,200)
             self.service.set_condition(6,self.units[0],'damaged','Verified custodian inspection')
             self.assertIn('Authorized resource action',self.feedback.detail(key,1)['history'][-1]['message'])
             self.assertNotIn('Verified custodian inspection',self.feedback.detail(key,1)['history'][-1]['message'])

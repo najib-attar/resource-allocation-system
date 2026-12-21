@@ -198,3 +198,12 @@
 @keyframes workspace-meeting-search { to { transform: rotate(360deg); } }
 
 .campus-shell .workspace-operations-filter + [data-filter-status] { padding-block: 5px 0; }
+.availability-table { display: grid; gap: 0; }
+.availability-table-head, .availability-table-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,2fr) minmax(0,1.2fr); gap: 1rem; align-items: center; padding: .75rem 0; border-bottom: 1px solid var(--border, #dbe3e8); }
+.availability-table-row > *, .availability-table-head > * { min-width: 0; }
+.availability-table-head { color: var(--muted, #667784); font-size: .85rem; }
+.availability-table-row .service-actions { justify-content: flex-end; }
+@media (max-width: 700px) { .availability-table-head { display: none; } .availability-table-row { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 4px 12px; } .availability-table-row .service-actions { grid-column: 1 / -1; justify-content: flex-start; } }
+.weekday-picker { display: flex; flex-wrap: wrap; gap: .45rem; }
+.weekday-picker label { border: 1px solid var(--border, #dbe3e8); border-radius: .5rem; padding: .45rem .7rem; }
+.weekday-picker input { margin-right: .35rem; }

@@ -22,9 +22,9 @@ def create_room_blueprint(database_provider, gateway_provider, strategy_provider
     def actor():
         return g.principal.user_id
 
-    def student():
-        if not g.principal.student:
-            abort(403,description='Only students may organize room requests.')
+    def requester():
+        if not (g.principal.student or g.principal.role == 'Instructor'):
+            abort(403,description='Only students and professors may organize room requests.')
         return actor()
 
     def integer(value):
@@ -64,7 +64,18 @@ def create_room_blueprint(database_provider, gateway_provider, strategy_provider
 
     @blueprint.get('/')
     def index():
-        return render_template('room_requests.html',items=service().list_for(actor()),zone=university_zone().key)
+        items = service().list_for(actor())
+        tab = request.args.get('tab', 'upcoming')
+        def bucket(item):
+            status = (item.get('status') or '').casefold()
+            if status in {'completed', 'cancelled', 'rejected'} or 'completed' in status or 'cancel' in status or 'reject' in status:
+                return 'history'
+            if 'pending' in status or 'revision' in status or 'awaiting' in status:
+                return 'pending'
+            return 'upcoming'
+        counts = {key: sum(bucket(item) == key for item in items) for key in ('upcoming', 'pending', 'history')}
+        visible = [item for item in items if bucket(item) == tab] if tab in counts else items
+        return render_template('room_requests.html',items=visible,counts=counts,tab=tab,zone=university_zone().key)
 
     def selected_date():
         try:
@@ -82,7 +93,7 @@ def create_room_blueprint(database_provider, gateway_provider, strategy_provider
                         capacity=capacity, features=request.args.getlist('feature'))
         selected['faculty_id'] = integer(request.args['faculty']) if request.args.get('faculty') else None
         duration = selected_duration()
-        directory, buildings = service().catalog(student())
+        directory, buildings = service().catalog(requester())
         faculties = sorted({(room['facultyId'], room['faculty']) for room in directory}, key=lambda row: row[1])
         searched = bool(selected['faculty_id'] or selected['building'])
         if request.args.get('search') and not searched:
@@ -102,7 +113,7 @@ def create_room_blueprint(database_provider, gateway_provider, strategy_provider
     @blueprint.get('/directory/<int:room_id>')
     def catalog_room(room_id):
         duration = selected_duration()
-        room = service().catalog(student(), room_id=room_id, day=selected_date(), duration=duration)
+        room = service().catalog(requester(), room_id=room_id, day=selected_date(), duration=duration)
         return render_template('room_catalog_detail.html', room=room, slots=room['slots'], duration=duration)
 
     @blueprint.get('/availability/<int:room_id>')
@@ -115,7 +126,7 @@ def create_room_blueprint(database_provider, gateway_provider, strategy_provider
 
     @blueprint.route('/new',methods=['GET','POST'])
     def new():
-        student()
+        requester()
         if request.method == 'POST':
             if request.form.get('action') == 'wait':
                 key = waiting().join_room(actor(), fields(), invitees(), integer(request.form.get('waitingFaculty')),
@@ -144,7 +155,7 @@ def create_room_blueprint(database_provider, gateway_provider, strategy_provider
 
     @blueprint.post('/candidates')
     def candidates():
-        student()
+        requester()
         values = fields()
         if request.form.get('catalogRoom'):
             room = service().catalog(actor(), room_id=integer(request.form['catalogRoom']))
@@ -168,7 +179,7 @@ def create_room_blueprint(database_provider, gateway_provider, strategy_provider
 
     @blueprint.route('/<int:request_id>/revise',methods=['GET','POST'])
     def revise(request_id):
-        student()
+        requester()
         item=service().detail(request_id,actor())
         if item['groupRoom']:
             raise RoomRequestError('Group meeting room requests keep their exact scope. Cancel and choose a new candidate.')

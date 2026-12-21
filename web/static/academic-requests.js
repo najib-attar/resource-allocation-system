@@ -29,22 +29,83 @@
             field.dispatchEvent(new Event("input", {bubbles:true}));
         });
     }
-    const search = form.querySelector("[data-participant-search]");
-    if (search) {
-        const rows = [...form.querySelectorAll("[data-participant-row]")];
-        function filter() {
-            const term = search.value.trim().toLocaleLowerCase();
-            let selected = 0, visible = 0;
-            for (const row of rows) {
-                const checked = row.querySelector('[type="checkbox"]').checked;
-                if (checked) selected++;
-                row.hidden = !checked && !row.textContent.toLocaleLowerCase().includes(term);
-                if (!row.hidden) visible++;
-            }
-            form.querySelector("[data-participant-count]").textContent = `(${selected} selected)`;
-            form.querySelector("[data-participant-status]").textContent = `${visible} participants shown. Selected participants remain visible.`;
+    const picker = form.querySelector("[data-participant-picker]");
+    if (picker) {
+        const faculty = picker.querySelector("[data-committee-faculty]");
+        const department = picker.querySelector("[data-committee-department]");
+        const role = picker.querySelector("[data-committee-role]");
+        const search = picker.querySelector("[data-committee-search]");
+        const results = picker.querySelector("[data-committee-results]");
+        const selected = form.querySelector("[data-committee-selected]");
+        const count = form.querySelector("[data-participant-count]");
+        const previous = picker.querySelector("[data-committee-prev]");
+        const next = picker.querySelector("[data-committee-next]");
+        let page = 1, sequence = 0, timer;
+        function updateCount() {
+            count.textContent = `(${selected.querySelectorAll('[name="requiredParticipantIds"]:checked').length})`;
         }
-        search.addEventListener("input", filter);
-        form.addEventListener("change", filter); filter();
+        function updateDepartments() {
+            for (const option of department.options) option.hidden = Boolean(option.value && option.dataset.faculty !== faculty.value);
+            if (department.selectedOptions[0]?.hidden) department.value = "";
+        }
+        async function load() {
+            const current = ++sequence;
+            if (!faculty.value && search.value.trim().length < 2) {
+                results.textContent = "Choose a faculty or enter at least two characters.";
+                previous.hidden = next.hidden = true;
+                return;
+            }
+            const url = new URL(picker.dataset.lookupUrl, location.href);
+            for (const [key, value] of Object.entries({faculty: faculty.value, department: department.value,
+                    role: role.value, query: search.value.trim(), page: String(page)})) if (value) url.searchParams.set(key, value);
+            results.textContent = "Searching…";
+            try {
+                const response = await fetch(url, {headers: {Accept: "application/json"}, cache: "no-store"});
+                if (!response.ok) throw new Error();
+                const data = await response.json();
+                if (current !== sequence) return;
+                results.replaceChildren();
+                for (const person of data.people) {
+                    const button = document.createElement("button");
+                    button.type = "button";
+                    button.className = "academic-committee-result";
+                    button.textContent = `${person.name} · ${person.role}`;
+                    button.disabled = Boolean(selected.querySelector(`[data-selected-id="${person.id}"]`));
+                    button.addEventListener("click", () => {
+                        const row = document.createElement("div");
+                        row.className = "academic-person";
+                        row.dataset.selectedId = person.id;
+                        const label = document.createElement("label");
+                        const checkbox = document.createElement("input");
+                        checkbox.type = "checkbox"; checkbox.name = "requiredParticipantIds";
+                        checkbox.value = person.id; checkbox.checked = true;
+                        label.append(checkbox, " " + person.name);
+                        const roleLabel = document.createElement("label");
+                        roleLabel.append("Committee role ");
+                        const roleInput = document.createElement("input");
+                        roleInput.name = "participantRole_" + person.id;
+                        roleInput.maxLength = 100; roleInput.value = "Participant";
+                        roleLabel.append(roleInput);
+                        row.append(label, roleLabel); selected.append(row);
+                        button.disabled = true; updateCount();
+                    });
+                    results.append(button);
+                }
+                if (!data.people.length) results.textContent = "No eligible participants match these filters.";
+                previous.hidden = page <= 1; next.hidden = !data.hasNext;
+            } catch { if (current === sequence) results.textContent = "Participant search is unavailable. Retry."; }
+        }
+        faculty.addEventListener("change", () => { updateDepartments(); page = 1; load(); });
+        department.addEventListener("change", () => { page = 1; load(); });
+        role.addEventListener("change", () => { page = 1; load(); });
+        search.addEventListener("input", () => { clearTimeout(timer); page = 1; timer = setTimeout(load, 250); });
+        previous.addEventListener("click", () => { page--; load(); });
+        next.addEventListener("click", () => { page++; load(); });
+        selected.addEventListener("change", event => {
+            if (event.target.matches('[name="requiredParticipantIds"]') && !event.target.checked) {
+                event.target.closest("[data-selected-id]").remove(); updateCount(); load();
+            }
+        });
+        updateDepartments(); updateCount();
     }
 })();

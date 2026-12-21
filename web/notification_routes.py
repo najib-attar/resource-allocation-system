@@ -1,7 +1,9 @@
 """Authenticated notification presentation; identity always comes from the session."""
 
+from datetime import datetime
 from flask import Blueprint, g, jsonify, redirect, render_template, request, url_for
-from .notification_service import INBOX_READ_STATES, NotificationService
+from .calendar_service import university_zone
+from .notification_service import NotificationService
 
 
 def add_notification_urls(inbox):
@@ -67,8 +69,11 @@ def create_notification_blueprint(database_provider):
         service = NotificationService(database_provider())
         result = add_notification_urls(service.inbox_page(g.principal.user_id,
             kind=request.args.get('kind', 'all'), read_state=request.args.get('state', 'all'), before=before))
+        zone = university_zone()
+        for item in result['items']:
+            item['display_date'] = item['created_at'].astimezone(zone).date()
         return render_template('notifications.html', inbox=result, kinds=result['kinds'],
-            read_states=INBOX_READ_STATES), 200, {'Cache-Control': 'no-store'}
+            today=datetime.now(zone).date()), 200, {'Cache-Control': 'no-store'}
 
     @blueprint.get('/feed')
     def feed():

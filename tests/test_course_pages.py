@@ -1,6 +1,7 @@
 """Actual Flask pages over persisted course, teaching and enrollment relationships."""
 
 from datetime import date, timedelta
+from uuid import uuid4
 
 from sqlalchemy import select
 
@@ -10,7 +11,7 @@ from test_appointments import START, seed_appointments
 from web import app as web_app
 from web.account_service import AccountService
 from web.persistence.models import (AcademicPeriod, Course, CourseSection, CourseSession, Enrollment,
-                                     Resource, Role, RoomClosure, RoomPolicy, TeachingAssignment, User)
+                                     Resource, ResourceRequest, Role, RoomClosure, RoomPolicy, TeachingAssignment, User)
 
 
 class CoursePageTests(PostgresTestCase):
@@ -78,24 +79,28 @@ class CoursePageTests(PostgresTestCase):
 
     def test_catalogue_search_and_section_detail_exposes_only_public_metadata(self):
         self.assertEqual(web_app.app.test_client().get("/courses/").status_code, 302)
-        search = self.page(1, "/courses/?q=12346")
-        self.assertIn("BLG 210", search)
-        self.assertNotIn("BLG 220", search)
+        client = authorized_client(web_app.app, 1)
+        self.assertEqual(client.get("/courses/?q=12346").location, "/courses/mine")
+        self.assertEqual(client.get("/courses/rooms").location, "/calendar/")
         detail = self.page(1, f"/courses/{self.catalog_course_id}")
         for item in ("CRN 12345", "CRN 12346", "Ada Published", "Grace Published", "10:59",
-                     "Classroom unspecified", "No teaching time was published", "Quota exceeds 20 configured seats"):
+                     "Classroom unspecified", "No teaching time was published"):
             self.assertIn(item, detail)
         self.assertNotIn("/courses/rooms/302", detail)
         self.assertNotIn("Student Noor", detail)
+        self.assertNotIn("Quota exceeds", detail)
+        self.assertNotIn("Public OBS archive", detail)
+        self.assertIn("Quota exceeds 20 configured seats", self.page(2, f"/courses/{self.catalog_course_id}"))
 
     def test_my_courses_show_personal_enrollments_and_shared_teaching_assignments(self):
         student = self.page(1, "/courses/mine?date=2030-01-07&user_id=4")
-        self.assertIn("Weekly course schedule", student)
+        self.assertIn("Recurring weekly timetable", student)
+        self.assertIn("Monday", student)
+        self.assertNotIn("Previous week", student)
         self.assertIn("CRN 12345", student)
         self.assertNotIn("CRN 12347", student)
         external = self.page(4, "/courses/mine?date=2030-01-07")
         self.assertIn("MDB 204", external)
-        self.assertIn("External classroom", external)
         self.assertNotIn("CRN 12345", external)
         for professor in (2, 3):
             teaching = self.page(professor, "/courses/mine?date=2030-01-07")
@@ -103,6 +108,42 @@ class CoursePageTests(PostgresTestCase):
             self.assertIn("CRN 12345", teaching)
             self.assertIn("BBB Z-17", teaching)
         self.assertEqual(authorized_client(web_app.app, 5).get("/courses/mine").status_code, 403)
+
+    def test_assigned_rosters_and_exam_counts_use_the_same_enrollments(self):
+        with self.database.transaction() as session:
+            first, second, external = session.scalars(select(CourseSection).order_by(CourseSection.crn)).all()
+            assigned, another, unassigned = first.id, second.id, external.id
+            student = session.get(User, 1)
+            student.name, student.student_no = "Roster Example", "001234"
+            session.add(TeachingAssignment(section_id=another, ordinal=1, user_id=2, published_name="Ada Published"))
+        professor = authorized_client(web_app.app, 2)
+        route = f"/professor/courses/sections/{assigned}"
+        roster = self.page(2, route)
+        self.assertIn("Enrolled students (1)", roster)
+        self.assertIn("Roster Example", roster)
+        self.assertIn("001234", roster)
+        self.assertIn(route, self.page(2, f"/courses/{self.catalog_course_id}"))
+        public_detail = self.page(4, f"/courses/{self.catalog_course_id}")
+        self.assertNotIn("001234", public_detail)
+        self.assertNotIn(route, public_detail)
+        self.assertEqual(authorized_client(web_app.app, 1).get(route).status_code, 403)
+        self.assertEqual(professor.get(f"/professor/courses/sections/{unassigned}").status_code, 403)
+        self.assertIn("Enrolled students (0)", self.page(2, f"/professor/courses/sections/{another}"))
+        form_path = "/professor/requests/new?courseAction=exam"
+        form = self.page(2, f"{form_path}&sectionIds={assigned}")
+        self.assertNotIn('name="participantCount"', form)
+        fields = dict(requestType="Exam", spaceId=301, title="Exam", purpose="Final assessment",
+                      day=2, startTime="09:00", endTime="10:00", examType="Final", canSplitAcrossRooms="false")
+        empty = professor.post(form_path, data=dict(fields, sectionIds=another, submissionKey=uuid4().hex))
+        self.assertEqual(empty.status_code, 400)
+        with self.database.transaction() as session:
+            session.add_all([Enrollment(section_id=another, user_id=1), Enrollment(section_id=another, user_id=4)])
+        response = professor.post(form_path, data=dict(fields, sectionIds=[assigned, another],
+                                                       participantCount=999, submissionKey=uuid4().hex))
+        self.assertEqual(response.status_code, 302, response.data)
+        with self.database.transaction(read_only=True) as session:
+            request = session.get(ResourceRequest, int(response.location.rsplit("/", 1)[1]))
+            self.assertEqual(request.participant_count, 2)
 
     def test_course_calendar_download_is_private_and_tracks_the_selected_week(self):
         with self.database.transaction() as session:
@@ -161,7 +202,7 @@ class CoursePageTests(PostgresTestCase):
             self.assertIn(item, week)
         self.assertNotIn("Private maintenance information", week)
         self.assertNotIn("CRN 12345", self.page(1, "/courses/rooms/301?date=2030-01-14"))
-        directory = self.page(1, "/courses/rooms")
+        directory = self.page(1, "/calendar/")
         self.assertNotIn("Restricted classroom", directory)
         self.assertEqual(authorized_client(web_app.app, 1).get("/courses/rooms/302").status_code, 403)
         self.assertEqual(authorized_client(web_app.app, 1).get("/rooms/availability/302").status_code, 403)

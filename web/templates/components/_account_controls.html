@@ -38,8 +38,7 @@
                 {% endif %}
             </form>
             {% endif %}
-            <a href="{{ url_for('calendar.index') }}">{{ icon('calendar', 17) }}My calendar</a>
-            <a href="{{ url_for('research_assistant.availability') if research_assistant_shell else url_for('professor.availability') if professor_shell else url_for('appointments.calendar') }}">{{ icon('clock', 17) }}{{ 'My Availability' if professor_shell or research_assistant_shell else 'My schedule & blocks' }}</a>
+            <a href="{{ url_for('appointments.calendar') }}">{{ icon('clock', 17) }}My Schedule</a>
             {% if group_meetings_enabled %}
             <a href="{{ url_for('group_meetings.index') }}">{{ icon('meeting', 17) }}{{ 'Meetings' if unified_meetings_enabled else 'Group meetings' }}</a>
             {% if not (professor_shell or research_assistant_shell) %}<a href="{{ url_for('group_meeting_preferences.index') }}">{{ icon('clock', 17) }}Meeting availability and preferences</a>{% endif %}

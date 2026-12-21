@@ -3,7 +3,7 @@ import re
 from sqlalchemy import case, delete, exists, func, or_, select
 
 from .persistence.models import (AcademicPeriod, AllocationRun, ClassroomSeating, ExamDetails,
-    LegacyCalendarBinding, LoginAccount, RequestHistory,
+    LegacyCalendarBinding, LoginAccount, OrganizationUnit, RequestHistory,
     RequestParticipant, RequestSlot, Resource, ResourceRequest, Role, User, RequestEligibility,
     AcademicRequestSection, Course, CourseSection, EligibilityEvent, RequestWithdrawal)
 from .persistence.repository import state_row, save_request_in_session
@@ -78,7 +78,7 @@ class ProfessorService:
     def list_for(self, actor, request_type='', status='', limit=50, offset=0):
         if request_type and request_type not in ACADEMIC_TYPES:
             raise ProfessorRequestError('Choose Exam, OneTime, Recurring or CommitteeMeeting.')
-        if status and status not in STATUSES:
+        if status and status not in STATUSES | {'History'}:
             raise ProfessorRequestError('Choose Pending, Approved, Rejected or Withdrawn.')
         if type(limit) is not int or not 1 <= limit <= 100 or type(offset) is not int or not 0 <= offset <= 2147483647:
             raise ProfessorRequestError('Use a limit from 1 to 100 and a nonnegative offset.')
@@ -89,8 +89,10 @@ class ProfessorService:
             if request_type:
                 query = query.where(ResourceRequest.type == request_type)
             if status:
-                query = query.where(case((RequestWithdrawal.request_id.is_not(None), 'Withdrawn'),
-                    else_=func.coalesce(EFFECTIVE_STATUS, 'Pending')) == status)
+                effective = case((RequestWithdrawal.request_id.is_not(None), 'Withdrawn'),
+                    else_=func.coalesce(EFFECTIVE_STATUS, 'Pending'))
+                query = query.where(effective.in_(('Rejected', 'Withdrawn', 'Retired')) if status == 'History'
+                                    else effective == status)
             total = session.scalar(select(func.count()).select_from(query.subquery()))
             items = [self._summary(*row) for row in session.execute(query.order_by(
                 ResourceRequest.submission_order.desc()).limit(limit).offset(offset))]
@@ -153,17 +155,79 @@ class ProfessorService:
                 'academic bindings. Calendar publication and instructor attribution remain administrative metadata.')
             return dict(item=item, **self._context(run_id, changed))
 
-    def directory(self, actor):
+    def directory(self, actor, participant_ids=()):
         with self.database.transaction(read_only=True) as session:
             self._instructor(session,actor)
-            return dict(resources=[dict(id=r.id,name=r.name,type=r.type,capacity=r.capacity,building=r.building,
+            user = session.get(User, actor)
+            unit_id, faculty_name, seen = user.primary_unit_id, '', set()
+            while unit_id and unit_id not in seen:
+                seen.add(unit_id)
+                unit = session.get(OrganizationUnit, unit_id)
+                if unit is None:
+                    break
+                if unit.unit_type == 'Faculty':
+                    faculty_name = unit.name
+                    break
+                unit_id = unit.parent_id
+            return dict(facultyName=faculty_name, resources=[dict(id=r.id,name=r.name,type=r.type,capacity=r.capacity,building=r.building,
                 examCapacity=exam_capacity(r.capacity, layout),
                 available=r.available,features=[label for key,label in [('projector','Projector'),
                     ('whiteboard','Whiteboard'),('computers','Computers')] if getattr(r,key)])
                 for r, layout in session.execute(select(Resource, ClassroomSeating).outerjoin(
                     ClassroomSeating, ClassroomSeating.resource_id == Resource.id).order_by(Resource.source_order))],
                 participants=[dict(id=u.id,name=u.name) for u in session.scalars(select(User).where(
-                    func.lower(User.status)=='active').order_by(User.source_order))])
+                    User.id.in_(participant_ids)).order_by(User.source_order))] if participant_ids else [])
+
+    def committee_directory(self, actor):
+        with self.database.transaction(read_only=True) as session:
+            self._instructor(session, actor)
+            units = list(session.scalars(select(OrganizationUnit).order_by(OrganizationUnit.name)))
+            return [{'id': unit.id, 'name': unit.name, 'type': unit.unit_type,
+                     'parent': unit.parent_id} for unit in units if unit.unit_type in {'Faculty', 'Department'}]
+
+    def committee_candidates(self, actor, faculty=None, department=None, role='', query='', page=1):
+        allowed = {'Instructor', 'TeachingAssistant', 'Staff', 'Administrator'}
+        if role and role not in allowed or type(page) is not int or not 1 <= page <= 100:
+            raise ProfessorRequestError('Choose a valid committee role and results page.')
+        query = (query or '').strip()[:100]
+        with self.database.transaction(read_only=True) as session:
+            self._instructor(session, actor)
+            if not faculty and not query:
+                return {'people': [], 'hasNext': False, 'page': page}
+            units = {unit.id: unit for unit in session.scalars(select(OrganizationUnit))}
+            scopes = {}
+            for key in units:
+                current, seen, found_faculty, found_department = key, set(), None, None
+                while current in units and current not in seen:
+                    seen.add(current)
+                    unit = units[current]
+                    if unit.unit_type == 'Department' and found_department is None:
+                        found_department = current
+                    if unit.unit_type == 'Faculty':
+                        found_faculty = current
+                        break
+                    current = unit.parent_id
+                scopes[key] = (found_faculty, found_department)
+            if faculty and (faculty not in units or units[faculty].unit_type != 'Faculty'):
+                raise ProfessorRequestError('Choose an available faculty.')
+            if department and (department not in units or scopes[department] != (faculty, department)):
+                raise ProfessorRequestError('Choose a department within the faculty.')
+            statement = select(User.id, User.name, Role.name).join(Role, Role.id == User.primary_role_id).join(
+                LoginAccount, LoginAccount.user_id == User.id).where(
+                func.lower(User.status) == 'active', LoginAccount.enabled.is_(True),
+                Role.name.in_(allowed), User.id != actor)
+            if role:
+                statement = statement.where(Role.name == role)
+            if faculty:
+                scope_ids = [key for key, scope in scopes.items() if scope[0] == faculty and
+                             (department is None or scope[1] == department)]
+                statement = statement.where(User.primary_unit_id.in_(scope_ids))
+            if query:
+                statement = statement.where(or_(User.name.ilike('%' + query.replace('%', '\\%').replace('_', '\\_') + '%', escape='\\'),
+                    User.id == int(query) if query.isdecimal() else False))
+            rows = session.execute(statement.order_by(User.name, User.id).offset((page-1)*20).limit(21)).all()
+            return {'people': [{'id': key, 'name': name, 'role': role_name} for key,name,role_name in rows[:20]],
+                    'hasNext': len(rows) > 20, 'page': page}
 
     def course_context(self, actor, section_ids):
         with self.database.transaction(read_only=True) as session:
@@ -251,9 +315,13 @@ class ProfessorService:
                     raise ProfessorRequestError('Exam requests require declared course code/name and a supported exam type.')
             if item['type']=='CommitteeMeeting':
                 people=item.get('participants',[])
-                active=set(session.scalars(select(User.id).where(func.lower(User.status)=='active')))
-                if not people or any(p['userId'] not in active or len(p.get('role',''))>100 for p in people):
-                    raise ProfessorRequestError('Select at least one active required participant with a valid declared role.')
+                eligible=set(session.scalars(select(User.id).join(Role, Role.id == User.primary_role_id)
+                    .join(LoginAccount, LoginAccount.user_id == User.id).where(
+                    func.lower(User.status)=='active', LoginAccount.enabled.is_(True),
+                    Role.name.in_(('Instructor','TeachingAssistant','Staff','Administrator')))))
+                if not people or any(p['userId'] not in eligible or p['userId'] == actor or
+                        len(p.get('role',''))>100 for p in people):
+                    raise ProfessorRequestError('Select at least one active eligible academic or staff participant.')
             if row is None:
                 prior=session.scalar(select(ResourceRequest).where(ResourceRequest.submission_key==submission_key))
                 if prior is not None:

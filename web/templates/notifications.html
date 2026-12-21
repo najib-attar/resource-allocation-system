@@ -1,43 +1,14 @@
 {% extends 'service_base.html' %}
-{% block title %}My Notifications{% endblock %}
-{% block page_heading %}{{ 'Inbox' if professor_shell or admin_shell or research_assistant_shell or staff_shell else 'My Notifications' }}{% endblock %}
-{% block service_eyebrow %}Inbox{% endblock %}
-{% block service_intro %}Updates on your requests, invitations, loans and private resource reports.{% endblock %}
+{% from 'components/ui.html' import icon %}
+{% block title %}Inbox | Campus Space{% endblock %}
+{% block page_heading %}Inbox{% endblock %}
+{% block service_intro %}{{ inbox.unreadCount }} unread notification{{ '' if inbox.unreadCount == 1 else 's' }}{% endblock %}
+{% block service_actions %}<form method="post" action="{{ url_for('notifications.read') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="throughId" value="{{ inbox.throughId }}"><input type="hidden" name="kind" value="{{ inbox.kind }}"><input type="hidden" name="state" value="{{ inbox.readState }}"><button class="button-link"{% if not inbox.unreadCount %} disabled{% endif %}>Mark all as read</button></form>{% endblock %}
 {% block service_content %}
-<section class="panel notification-inbox">
-    {% set filtered = inbox.kind != 'all' or inbox.readState != 'all' %}
-    <form method="get" action="{{ url_for('notifications.index') }}" class="appointment-grid notification-filters" aria-label="Filter Inbox">
-        <div>
-            <label for="inbox-service">Service</label>
-            <select name="kind" id="inbox-service">{% for value, label in kinds.items() %}<option value="{{ value }}"{% if value == inbox.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-        </div>
-        <div>
-            <label for="inbox-read-status">Read status</label>
-            <select name="state" id="inbox-read-status">{% for value, label in read_states.items() %}<option value="{{ value }}"{% if value == inbox.readState %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-        </div>
-        <div class="service-actions">
-            <button type="submit">Apply filters</button>
-            {% if filtered %}<a href="{{ url_for('notifications.index') }}">Clear filters</a>{% endif %}
-        </div>
-    </form>
-    <div class="notification-heading">
-        <div><h2>Your updates</h2><p>{{ inbox.unreadCount }} unread{% if filtered %} matching your filters{% endif %}</p></div>
-        <form method="post" action="{{ url_for('notifications.read') }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="throughId" value="{{ inbox.throughId }}">
-            {% if filtered %}<input type="hidden" name="kind" value="{{ inbox.kind }}"><input type="hidden" name="state" value="{{ inbox.readState }}">{% endif %}
-            <button{% if not inbox.unreadCount %} disabled{% endif %}>{{ 'Mark matching as read' if filtered else 'Mark all as read' }}</button>
-        </form>
-    </div>
-    {% set notification_empty = 'No matching updates on this page.' if filtered or inbox.before else 'No updates yet. Decisions and invitations will appear here.' %}
-    {% with notification_details = true %}{% include 'components/_notification_items.html' %}{% endwith %}
-    {% if inbox.before or inbox.nextBefore %}
-    <nav class="service-actions" aria-label="Inbox pages">
-        {% if inbox.before %}<a class="button-secondary" href="{{ url_for('notifications.index', kind=inbox.kind, state=inbox.readState) }}">Newest updates</a>{% endif %}
-        {% if inbox.nextBefore %}<a class="button-secondary" href="{{ url_for('notifications.index', kind=inbox.kind, state=inbox.readState, before=inbox.nextBefore) }}">Older updates</a>{% endif %}
-    </nav>
-    {% endif %}
-    {% if professor_shell %}<p class="service-notice">Academic notices link to recorded eligibility decisions or published allocation outcomes in <a href="{{ url_for('professor.pages') }}">My academic requests</a>.</p>{% endif %}
-    {% if admin_shell %}<p class="service-notice">Use <a href="{{ url_for('eligibility.index') }}">academic eligibility review</a> for that work. Unread notifications and pending decisions are different counts.</p>{% endif %}
-</section>
+<div class="inbox-toolbar"><nav class="service-tabs" aria-label="Inbox status"><a href="{{ url_for('notifications.index',kind=inbox.kind,state='all') }}"{% if inbox.readState == 'all' %} aria-current="page"{% endif %}>All</a><a href="{{ url_for('notifications.index',kind=inbox.kind,state='unread') }}"{% if inbox.readState == 'unread' %} aria-current="page"{% endif %}>Unread <span class="workspace-tab-count">{{ inbox.unreadCount }}</span></a></nav><form method="get" action="{{ url_for('notifications.index') }}"><input type="hidden" name="state" value="{{ inbox.readState }}"><label class="visually-hidden" for="inbox-service">Service</label><select name="kind" id="inbox-service" aria-label="Filter by service" onchange="this.form.submit()">{% for value,label in kinds.items() %}<option value="{{ value }}"{% if value == inbox.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select><noscript><button>Filter</button></noscript></form></div>
+{% set previous = namespace(day=none) %}
+<div class="inbox-list">{% for item in inbox['items'] %}{% if item.display_date != previous.day %}<h2 class="inbox-date">{{ 'Today' if item.display_date == today else 'Yesterday' if item.display_date == today - timedelta(days=1) else item.display_date.strftime('%d %b %Y') }}</h2>{% set previous.day = item.display_date %}{% endif %}
+<a class="inbox-item{% if not item.read_at %} is-unread{% endif %}" href="{{ item.url }}" data-notification-id="{{ item.id }}"><span class="inbox-icon">{{ icon({'appointment':'meeting','group_meeting':'users','room':'room','equipment':'equipment','exam':'calendar','supervision':'users','supervision_task':'clipboard','supervision_proposal':'users','delegation':'clipboard','feedback':'info','eligibility':'check','academic':'book'}.get(item.kind,'info'),21) }}</span><span class="inbox-item-body"><strong>{{ item.message if item.kind == 'exam' else item.subject }}</strong><span class="inbox-preview">{{ item.message|truncate(150, true) }}</span><small>{{ kinds.get(item.kind, 'Update') }} · <time datetime="{{ item.created_at.isoformat() }}">{{ item.created_at|university_time }}</time></small>{% if item.current_status == 'Waiting list: Offered' %}<span class="inbox-offer">Waiting-list offer · Open to respond</span>{% endif %}</span>{% if not item.read_at %}<span class="inbox-unread-dot" aria-label="Unread"></span>{% endif %}</a>
+{% else %}<div class="resource-empty">{{ icon('info',30) }}<h2>No {{ 'unread ' if inbox.readState == 'unread' else '' }}notifications</h2><p>Updates from your services will appear here.</p></div>{% endfor %}</div>
+{% if inbox.before or inbox.nextBefore %}<nav class="inbox-pagination" aria-label="Inbox pages">{% if inbox.before %}<a class="button-secondary" href="{{ url_for('notifications.index',kind=inbox.kind,state=inbox.readState) }}">Newest</a>{% endif %}{% if inbox.nextBefore %}<a class="button-secondary" href="{{ url_for('notifications.index',kind=inbox.kind,state=inbox.readState,before=inbox.nextBefore) }}">Older updates</a>{% endif %}</nav>{% endif %}
 {% endblock %}
