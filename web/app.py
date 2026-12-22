@@ -202,7 +202,7 @@ def pin_database_view():
     workspace = ("appointments.", "student.", "professor.", "research_assistant.", "eligibility.", "rooms.",
                  "notifications.", "equipment.", "calendar.", "courses.", "waiting.", "feedback.", "administration.", "staff.",
                  "cdmcs_rehearsal.", "group_meetings.", "group_meeting_preferences.", "group_meeting_reschedule.")
-    if request.method in {"GET", "HEAD"} and request.endpoint not in {"static", "login", "logout"} and not (request.endpoint or "").startswith(workspace):
+    if request.method in {"GET", "HEAD"} and request.endpoint not in {"static", "login", "logout", "select_language", "translation_catalog"} and not (request.endpoint or "").startswith(workspace):
         current_results()
 
 

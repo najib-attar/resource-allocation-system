@@ -64,7 +64,11 @@
     };
 
     document.addEventListener('submit', (event) => {
-        if (event.target instanceof HTMLFormElement && event.target.matches('.cf-language-switcher')) saveDrafts();
+        if (event.target instanceof HTMLFormElement && event.target.matches('.cf-language-switcher')) {
+            const next = event.target.querySelector('input[name="next"]');
+            if (next) next.value = window.location.pathname + window.location.search + window.location.hash;
+            saveDrafts();
+        }
     });
     restoreDrafts();
     translateSafeLabels();

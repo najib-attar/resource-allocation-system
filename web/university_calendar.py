@@ -5,7 +5,7 @@ from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import and_, or_, select
 
-from .calendar_service import CalendarError, aware, expand_weekly, local_instant, university_zone
+from .calendar_service import COMMITMENT_MODELS, CalendarError, aware, expand_weekly, local_instant, university_zone
 from .i18n import gettext, localized_strftime
 from .equipment_access import custodian_faculties
 from .personal_schedule_service import group_meeting_entries

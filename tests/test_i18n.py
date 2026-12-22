@@ -2,6 +2,7 @@
 
 from datetime import date
 import unittest
+from unittest import mock
 import sys
 from pathlib import Path
 
@@ -21,6 +22,15 @@ from web.i18n import (
 
 
 class InternationalizationTests(unittest.TestCase):
+    def test_language_endpoints_do_not_load_allocation_results(self):
+        from web import app as web_app
+        with mock.patch.object(web_app, 'current_results', side_effect=AssertionError('unnecessary allocation load')):
+            client = web_app.app.test_client()
+            response = client.get('/language?language=tr&next=/login')
+            self.assertEqual(response.status_code, 303)
+            self.assertEqual(response.headers['Location'], '/login')
+            self.assertEqual(client.get('/language/catalog/tr.js').status_code, 200)
+
     def test_login_and_account_menu_render_switchers_and_selected_locale(self):
         app = Flask(__name__)
         app.secret_key = "test-only-secret-that-is-long-enough"
