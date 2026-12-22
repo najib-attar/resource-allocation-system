@@ -116,7 +116,7 @@ def create_professor_blueprint(database_provider):
     def academic_requests():
         return jsonify(ProfessorService(database_provider()).list_for(g.principal.user_id,
             request.args.get('type', ''), request.args.get('status', ''),
-            number('limit', 50), number('offset', 0)))
+            number('limit', 25), number('offset', 0)))
 
     @blueprint.get('/academic-requests/<int:request_id>')
     def academic_request(request_id):
@@ -174,7 +174,7 @@ def create_professor_blueprint(database_provider):
         status = request.args.get('status','')
         current = service()
         data = current.list_for(g.principal.user_id, request.args.get('type',''), status,
-                                number('limit',50), number('offset',0))
+                                number('limit',25), number('offset',0))
         counts = {key: current.list_for(g.principal.user_id, status=key, limit=1)['total']
                   for key in ('Pending','Approved','History')}
         return render_template('professor_requests.html', data=data, counts=counts)

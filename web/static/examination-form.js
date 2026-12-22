@@ -16,18 +16,31 @@
     let revision = 0;
     async function refreshCount() {
         const current = ++revision;
-        const sections = rows.filter(row => !row.hidden && row.querySelector("input").checked);
-        if (!sections.length) {
-            counter.textContent = "Choose sections to see enrollment.";
+        const visible = rows.filter(row => !row.hidden);
+        const sections = visible.filter(row => row.querySelector("input").checked);
+        if (!visible.length) {
+            counter.textContent = "Choose a course to see its sections and enrollment.";
             return;
         }
         const url = new URL(form.dataset.enrollmentUrl, location.href);
         for (const row of sections) url.searchParams.append("sectionIds", row.querySelector("input").value);
+        for (const row of visible) url.searchParams.append("visibleSectionIds", row.querySelector("input").value);
         try {
             const response = await fetch(url);
             if (!response.ok) throw new Error("Enrollment unavailable");
             const data = await response.json();
-            if (current === revision) counter.textContent = `${data.count} enrolled students across ${data.sections} sections`;
+            if (current === revision) {
+                for (const row of visible) {
+                    const id = row.querySelector("input").value;
+                    const count = row.querySelector("[data-section-enrollment]");
+                    if (count && Object.prototype.hasOwnProperty.call(data.sectionCounts, id)) {
+                        count.textContent = data.sectionCounts[id];
+                    }
+                }
+                counter.textContent = sections.length
+                    ? `${data.selectedCount} enrolled students across ${data.sections} selected sections`
+                    : "Choose sections to see enrollment.";
+            }
         } catch {
             if (current === revision) counter.textContent = "Enrollment could not be loaded.";
         }

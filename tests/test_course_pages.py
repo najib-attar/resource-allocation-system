@@ -161,7 +161,7 @@ class CoursePageTests(PostgresTestCase):
         self.assertEqual(result.mimetype, "text/calendar")
         self.assertEqual(result.headers["Cache-Control"], "private, no-store")
         self.assertEqual(result.headers["Content-Disposition"],
-                         'attachment; filename="campus-space-courses-2030-01-07.ics"')
+                         'attachment; filename="campusflow-courses-2030-01-07.ics"')
         lines = result.get_data(as_text=True).split("\r\n")
         self.assertEqual(lines.count("BEGIN:VEVENT"), 3)
         self.assertEqual(lines.count("CLASS:PRIVATE"), 3)

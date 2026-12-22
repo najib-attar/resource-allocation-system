@@ -11,7 +11,7 @@ from .equipment_access import valid_custodians
 from .effective_publication import active_items
 from .persistence.models import (
     AcademicPeriod, BusySlot, ClassroomSeating, Course, CourseSection, CourseSession,
-    EquipmentCategory, EquipmentCustodian, EquipmentReservation, EquipmentType, EquipmentUnit,
+    Enrollment, EquipmentCategory, EquipmentCustodian, EquipmentReservation, EquipmentType, EquipmentUnit,
     FacultyRoomApprover, LegacyCalendarBinding, LoginAccount, OrganizationUnit, Resource,
     ResourceRequest, Role, RoomPolicy, SPACE_TYPES, TeachingAssignment, User, UserRole, WaitingResourceHold,
 )
@@ -71,7 +71,7 @@ class AdministrationManagement:
             raise ValueError('Choose a supported resource filter.')
         now = now or datetime.now(timezone.utc)
         with self.database.transaction(read_only=True) as session:
-            administrator(session, actor)
+            scope = administrator(session, actor)
             if tab == 'equipment':
                 return self._equipment(session, actor, term, page, now)
             query = select(Resource, RoomPolicy, ClassroomSeating,
@@ -79,6 +79,8 @@ class AdministrationManagement:
                 RoomPolicy, RoomPolicy.resource_id == Resource.id).outerjoin(
                 OrganizationUnit, OrganizationUnit.id == RoomPolicy.faculty_id).outerjoin(
                 ClassroomSeating, ClassroomSeating.resource_id == Resource.id)
+            if not scope.global_access:
+                query = query.where(RoomPolicy.faculty_id.in_(scope.unit_ids))
             query = _search(query, term, Resource.name, Resource.building, OrganizationUnit.name)
             if kind:
                 query = query.where(Resource.type == kind)
@@ -111,6 +113,9 @@ class AdministrationManagement:
         ).join(OrganizationUnit, OrganizationUnit.id == kind.faculty_id).join(
             EquipmentCategory, EquipmentCategory.id == kind.category_id
         ).outerjoin(unit_counts, unit_counts.c.type_id == kind.id).outerjoin(desk, desk.c.faculty_id == kind.faculty_id)
+        scope = administrator(session, actor)
+        if not scope.global_access:
+            query = query.where(kind.faculty_id.in_(scope.unit_ids))
         query = _search(query, term, kind.name, EquipmentCategory.name, OrganizationUnit.name)
         return self._page(session, query.order_by(kind.name, kind.id), page)
 
@@ -118,9 +123,9 @@ class AdministrationManagement:
         if tab not in ('people', 'units') or (tab == 'units' and role):
             raise ValueError('Choose a supported directory filter.')
         with self.database.transaction(read_only=True) as session:
-            administrator(session, actor)
+            scope = administrator(session, actor)
             if tab == 'units':
-                return self._units(session, term, page)
+                return self._units(session, actor, term, page)
             roles = list(session.scalars(select(Role.name).order_by(Role.name)))
             if role and role not in roles:
                 raise ValueError('Choose a recorded university role.')
@@ -129,6 +134,8 @@ class AdministrationManagement:
             ).join(Role, Role.id == User.primary_role_id).outerjoin(
                 OrganizationUnit, OrganizationUnit.id == User.primary_unit_id
             ).outerjoin(LoginAccount, LoginAccount.user_id == User.id)
+            if not scope.global_access:
+                query = query.where(User.primary_unit_id.in_(scope.unit_ids))
             query = _search(query, term, User.name, OrganizationUnit.name)
             if role:
                 additional = select(UserRole.user_id).join_from(UserRole, Role, Role.id == UserRole.role_id).where(Role.name == role)
@@ -142,7 +149,8 @@ class AdministrationManagement:
                 row['additional'] = [name for name in extra[row['id']] if name != row['role']]
             return dict(view, roles=roles)
 
-    def _units(self, session, term, page):
+    def _units(self, session, actor, term, page):
+        scope = administrator(session, actor)
         parent, approver, custodian = aliased(OrganizationUnit), aliased(User), aliased(User)
         query = select(OrganizationUnit.id, OrganizationUnit.name, OrganizationUnit.unit_type,
             parent.name.label('parent'), approver.name.label('approver'), custodian.name.label('custodian')
@@ -152,6 +160,8 @@ class AdministrationManagement:
             EquipmentCustodian, EquipmentCustodian.faculty_id == OrganizationUnit.id
         ).outerjoin(custodian, custodian.id == EquipmentCustodian.user_id)
         query = _search(query, term, OrganizationUnit.name, OrganizationUnit.unit_type, parent.name)
+        if not scope.global_access:
+            query = query.where(OrganizationUnit.id.in_(scope.unit_ids))
         view = self._page(session, query.order_by(OrganizationUnit.name, OrganizationUnit.id), page)
         room_faculties = valid_approvers(session)
         custody = valid_custodians().subquery()
@@ -167,21 +177,43 @@ class AdministrationManagement:
                 kind and (tab != 'sections' or kind not in ('scheduled', 'unpublished'))):
             raise ValueError('Choose a supported academic view.')
         with self.database.transaction(read_only=True) as session:
-            administrator(session, actor)
+            scope = administrator(session, actor)
             period = AcademicPeriod
             if tab == 'periods':
                 query = _search(select(period.id, period.name, period.start_date, period.end_date,
                     period.timezone, period.is_semester), term, period.name, period.timezone)
+                if not scope.global_access:
+                    scoped_periods = select(CourseSection.academic_period_id).join(
+                        TeachingAssignment, TeachingAssignment.section_id == CourseSection.id).join(
+                        User, User.id == TeachingAssignment.user_id).where(User.primary_unit_id.in_(scope.unit_ids))
+                    enrolled_periods = select(CourseSection.academic_period_id).join(
+                        Enrollment, Enrollment.section_id == CourseSection.id).join(
+                        User, User.id == Enrollment.user_id).where(User.primary_unit_id.in_(scope.unit_ids))
+                    query = query.where(or_(period.id.in_(scoped_periods), period.id.in_(enrolled_periods)))
                 return self._page(session, query.order_by(period.start_date.desc(), period.id), page)
             if tab == 'bindings':
                 binding = LegacyCalendarBinding
                 query = select(binding.id, period.name, binding.busy_slot_id, binding.request_id,
                     binding.week_start, binding.excluded_dates).join(period, period.id == binding.period_id)
+                if not scope.global_access:
+                    request_ids = select(ResourceRequest.id).join(User, User.id == ResourceRequest.requester_id).where(
+                        User.primary_unit_id.in_(scope.unit_ids))
+                    busy_ids = select(BusySlot.id).join(User, User.id == BusySlot.user_id).where(
+                        User.primary_unit_id.in_(scope.unit_ids))
+                    query = query.where(or_(binding.request_id.in_(request_ids), binding.busy_slot_id.in_(busy_ids)))
                 return self._page(session, _search(query, term, period.name)
                                  .order_by(period.start_date.desc(), binding.id), page)
             if tab == 'unresolved':
                 records = unresolved_records()
-                return self._page(session, _search(select(records), term, records.c.kind, records.c.title)
+                query = select(records)
+                if not scope.global_access:
+                    request_ids = select(ResourceRequest.id).join(User, User.id == ResourceRequest.requester_id).where(
+                        User.primary_unit_id.in_(scope.unit_ids))
+                    busy_ids = select(BusySlot.id).join(User, User.id == BusySlot.user_id).where(
+                        User.primary_unit_id.in_(scope.unit_ids))
+                    query = query.where(or_(and_(records.c.kind == 'Published allocation', records.c.id.in_(request_ids)),
+                        and_(records.c.kind == 'University commitment', records.c.id.in_(busy_ids))))
+                return self._page(session, _search(query, term, records.c.kind, records.c.title)
                                  .order_by(records.c.kind, records.c.id), page)
             section = CourseSection
             meetings = select(func.count()).where(CourseSession.section_id == section.id).correlate(section).scalar_subquery()
@@ -189,6 +221,10 @@ class AdministrationManagement:
                 Course.id.label('course_id'), Course.code, period.name.label('term'), meetings.label('meetings')
             ).join(Course, Course.id == section.course_id).join(period, period.id == section.academic_period_id)
             query = _search(query, term, Course.code, Course.title, section.published_title, section.crn, period.name)
+            if not scope.global_access:
+                scoped_sections = select(TeachingAssignment.section_id).join(User, User.id == TeachingAssignment.user_id).where(
+                    User.primary_unit_id.in_(scope.unit_ids))
+                query = query.where(section.id.in_(scoped_sections))
             if kind:
                 query = query.where(section.publication_status == kind)
             view = self._page(session, query.order_by(period.start_date.desc(), Course.code, section.crn, section.id), page)

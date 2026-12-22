@@ -2,7 +2,7 @@
 {% from 'components/ui.html' import icon %}
 {% from 'components/services.html' import status %}
 {% from 'components/_resource_overview.html' import counters, empty %}
-{% block title %}Meetings | Campus Space{% endblock %}
+{% block title %}Meetings{% endblock %}
 {% block page_heading %}Meetings{% endblock %}
 {% block service_intro %}Your meeting requests and confirmed meetings.{% endblock %}
 {% block service_actions %}<a class="button-primary" href="{{ url_for('group_meetings.new') }}">{{ icon('plus',14) }} New meeting</a>{% endblock %}

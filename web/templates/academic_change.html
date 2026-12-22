@@ -1,6 +1,6 @@
 {% extends 'service_base.html' %}
 {% from 'components/services.html' import weekly_slot %}
-{% block title %}Published change #{{ change.id }} | Campus Space{% endblock %}
+{% block title %}Published change #{{ change.id }}{% endblock %}
 {% block page_heading %}Published change #{{ change.id }}{% endblock %}
 {% block service_eyebrow %}Academic publication{% endblock %}
 {% block service_intro %}{{ 'Cancellation' if change.kind == 'cancel' else 'Replacement' }} of {{ title }}{% endblock %}

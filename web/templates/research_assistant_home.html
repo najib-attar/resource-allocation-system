@@ -3,7 +3,7 @@
 {% from 'components/_student_activity_cards.html' import activity_cards %}
 {% from 'components/_dashboard_lists.html' import agenda, updates %}
 {% from 'components/services.html' import status %}
-{% block title %}Research Assistant Home | Campus Space{% endblock %}
+{% block title %}Home{% endblock %}
 {% block page_heading %}Research Assistant Home{% endblock %}
 {% macro task_link(task) -%}
 <a href="{{ url_for('research_assistant.tasks', source='personal', task=task.id) if task.source == 'personal' else url_for('research_assistant.delegated_task', task_id=task.id) }}">{{ task.title }}</a>

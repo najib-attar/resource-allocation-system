@@ -6,6 +6,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from sqlalchemy import and_, or_, select
 
 from .calendar_service import CalendarError, aware, expand_weekly, local_instant, university_zone
+from .i18n import gettext, localized_strftime
 from .equipment_access import custodian_faculties
 from .personal_schedule_service import group_meeting_entries
 from .supervision_tasks import deadlines
@@ -24,8 +25,8 @@ CATEGORIES = {'academic': 'Academic / university', 'appointment': 'Appointments'
               'equipment': 'Equipment reminders', 'personal': 'Personal blocks', 'task': 'Academic task deadlines'}
 STATES = {'pending': 'Pending', 'confirmed': 'Confirmed', 'completed': 'Completed', 'cancelled': 'Cancelled',
           'rejected': 'Declined / rejected', 'overdue': 'Overdue'}
-SCOPES = {'relevant': 'My activities and assigned responsibilities', 'personal': 'My activities only',
-          'published': 'Published academic schedule (not enrollment)'}
+SCOPES = {'relevant': 'Relevant activities', 'personal': 'My activities',
+          'published': 'Published university schedule'}
 
 
 def selection(view='month', day=None, now=None):
@@ -39,11 +40,11 @@ def selection(view='month', day=None, now=None):
         raise CalendarError('Choose month, week or day and a valid date between 1970 and 2099.') from error
     if view == 'month':
         dates = [d for week in calendar.Calendar().monthdatescalendar(selected.year, selected.month) for d in week]
-        title = selected.strftime('%B %Y')
+        title = localized_strftime(selected, '%B %Y')
     else:
         first = selected - timedelta(days=selected.weekday()) if view == 'week' else selected
         dates = [first + timedelta(days=n) for n in range(7 if view == 'week' else 1)]
-        title = (dates[0].strftime('%d %b') + ' - ' + dates[-1].strftime('%d %b %Y')) if view == 'week' else selected.strftime('%A %d %B %Y')
+        title = (localized_strftime(dates[0], '%d %b') + ' - ' + localized_strftime(dates[-1], '%d %b %Y')) if view == 'week' else localized_strftime(selected, '%A %d %B %Y')
 
     def adjacent(direction):
         if view == 'month':
@@ -86,11 +87,17 @@ class UniversityCalendarService:
 
     def load(self, actor, view='month', day=None, categories=None, states=None, scope='relevant', now=None):
         selected = selection(view, day, now)
-        categories, states = _filters(categories, CATEGORIES), _filters(states, STATES)
+        categories = _filters(categories, CATEGORIES)
+        states = ({"pending", "confirmed", "completed", "overdue"} if states is None
+                  else _filters(states, STATES))
         if scope not in SCOPES:
             raise CalendarError('Choose a recognized calendar audience.')
         with self.database.transaction(read_only=True) as session:
             admin = _identity(session, actor)
+            role_name = session.scalar(select(Role.name).join(User, User.primary_role_id == Role.id).where(User.id == actor))
+            category_options = dict(CATEGORIES)
+            if role_name != 'Instructor' and not has_role(session, actor, 'Student') and not has_role(session, actor, 'Research Assistant'):
+                category_options.pop('task', None)
             events, warnings = self._read(session, actor, selected, categories, scope)
             if len(events) > self.EVENT_LIMIT:
                 raise CalendarError('Too many calendar entries. Choose a narrower view, category or audience.')
@@ -106,7 +113,9 @@ class UniversityCalendarService:
         return {**selected, 'days': days, 'events': events, 'warnings': sorted(warnings), 'categories': categories,
                 'states': states, 'scope': scope, 'administrator': admin,
                 'rows': self._hours(days) if view != 'month' else [],
-                'categoryOptions': CATEGORIES, 'stateOptions': STATES, 'scopeOptions': SCOPES}
+                'categoryOptions': {key: gettext(label) for key, label in category_options.items()},
+                'stateOptions': {key: gettext(label) for key, label in STATES.items()},
+                'scopeOptions': {key: gettext(label) for key, label in SCOPES.items()}}
 
     @staticmethod
     def _hours(days):
@@ -136,7 +145,7 @@ class UniversityCalendarService:
         start, end, now = selected['start'], selected['end'], selected['now']
         zone = university_zone()
 
-        def add(key, category, title, a, b, status, url, *, busy=False, optional=False, note='', location='', state=None):
+        def add(key, category, title, a, b, status, url, *, busy=False, optional=False, note='', location='', state=None, conflict=False):
             a, b = aware(a), aware(b) if b is not None else None
             if not (start <= a < end if b is None else a < end and b > start):
                 return
@@ -146,7 +155,7 @@ class UniversityCalendarService:
             events.append({'id': key, 'category': category, 'title': title, 'start': a.astimezone(zone),
                 'end': b.astimezone(zone) if b is not None else None, 'status': status, 'state': normalized,
                 'label': STATES[normalized], 'url': url, 'busy': busy and normalized == 'confirmed',
-                'note': note, 'location': location, 'reminder': b is None, 'optional': optional})
+                'note': note, 'location': location, 'reminder': b is None, 'optional': optional, 'conflict': conflict})
 
         if 'academic' in categories:
             self._academic(session, actor, start, end, scope == 'published', add, warnings)
@@ -189,12 +198,17 @@ class UniversityCalendarService:
             for row in rows:
                 required = professors.get(row.id, [])
                 mandatory = row.organizer_id == actor or any(p.user_id == actor for p in required)
+                confirmed_conflict = False
+                if row.status == 'Pending Approval' and mandatory:
+                    confirmed_conflict = any(session.scalar(select(model.user_id).where(
+                        model.user_id == actor, model.start_at < row.end_at, model.end_at > row.start_at).limit(1))
+                        is not None for model in (CalendarBlock, *COMMITMENT_MODELS))
                 approved = sum(p.decision == 'Approved' and p.revision == row.revision for p in required)
                 note = f'{approved}/{len(required)} professors approved revision {row.revision}.'
                 if not mandatory:
                     note += ' Optional invitation: ' + invited[row.id] + '; not a personal reservation.'
                 add('appointment:'+str(row.id), 'appointment', row.purpose, row.start_at, row.end_at, row.status,
-                    '/appointments/'+str(row.id), busy=mandatory and row.status == 'Confirmed', optional=not mandatory, note=note,
+                    '/appointments/'+str(row.id), busy=mandatory and row.status == 'Confirmed', optional=not mandatory, note=note, conflict=confirmed_conflict,
                     state='rejected' if row.status != 'Cancelled' and not mandatory and invited[row.id] == 'Declined' else None)
             for entry in group_meeting_entries(session, actor, start, end):
                 status, decision = entry['status'], entry['decision']

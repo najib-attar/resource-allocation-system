@@ -16,7 +16,7 @@ from web import app as web_app
 from web.account_service import AccountService
 from web.equipment_service import EquipmentError
 from web.persistence.equipment_demo import seed_equipment_demo
-from web.persistence.models import EquipmentType, EquipmentUnit
+from web.persistence.models import EquipmentType, EquipmentUnit, BorrowRequest, EquipmentReservation
 
 
 class EquipmentWebTests(EquipmentFixture):
@@ -54,6 +54,39 @@ class EquipmentWebTests(EquipmentFixture):
                 self.assertEqual(self.post(custodian,detail+'/return',{'unitIds':[str(u) for u in self.units],'condition':'usable','notes':'Received physically'}).status_code,302)
             self.assertIn(b'Returned',student.get(detail).data)
             self.assertEqual(student.get('/notifications/').status_code,200)
+
+    def test_catalog_shows_period_availability_and_uses_human_controls(self):
+        student=self.client(1)
+        response=student.get('/equipment/catalog?start=2030-01-07T10:00&due=2030-01-10T10:00')
+        self.assertEqual(response.status_code,200)
+        self.assertIn(b'Available for selected period',response.data)
+        self.assertIn(b'2</strong>',response.data)
+        self.assertNotIn(b'Specifications as text-valued JSON',response.data)
+        self.assertIn(b'<dt>Architecture</dt>',response.data)
+        self.assertIn(b'data-quantity-step',response.data)
+        self.assertNotIn(b'Check equipment and alternatives',response.data)
+        self.assertIn(b'Submit borrowing request',response.data)
+        with self.database.transaction(read_only=True) as session:
+            before_requests=len(session.scalars(select(BorrowRequest.id)).all())
+            before_reservations=len(session.scalars(select(EquipmentReservation.id)).all())
+        preview=self.post(student,'/equipment/catalog/availability',{'faculty':str(self.faculty),
+            'start':'2030-01-07T10:00','due':'2030-01-10T10:00','qty_'+str(self.type_id):'1'})
+        self.assertEqual(preview.status_code,200)
+        self.assertTrue(preview.json['feasible'])
+        with self.database.transaction(read_only=True) as session:
+            self.assertEqual(len(session.scalars(select(BorrowRequest.id)).all()),before_requests)
+            self.assertEqual(len(session.scalars(select(EquipmentReservation.id)).all()),before_reservations)
+        self.assertIn(b'data-equipment-category-filter',response.data)
+        self.assertIn(b'Teaching kit',response.data)
+        synthetic=self.service.create_type(6,self.faculty,'Sample devices','Synthetic pilot item',
+            'Synthetic pilot inventory description.',{'model':'demo'},14,'Collect at the desk.')
+        refreshed_page=student.get('/equipment/catalog?start=2030-01-07T10:00&due=2030-01-10T10:00')
+        self.assertIn(b'Pilot inventory sample',refreshed_page.data)
+        self.assertNotIn(b'Synthetic pilot inventory description',refreshed_page.data)
+        refreshed=self.post(student,'/equipment/catalog',{'action':'availability','start':'2030-01-07T10:00',
+            'due':'2030-01-10T10:00','qty_'+str(self.type_id):'1'})
+        self.assertEqual(refreshed.status_code,200)
+        self.assertIn(b'value="1"',refreshed.data)
 
     def test_csrf_and_unauthorized_faculty_actions_are_denied(self):
         key=self.request()

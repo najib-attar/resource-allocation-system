@@ -1,6 +1,6 @@
 {% extends 'service_base.html' %}
 {% from 'components/ui.html' import icon %}
-{% block title %}Inbox | Campus Space{% endblock %}
+{% block title %}Inbox{% endblock %}
 {% block page_heading %}Inbox{% endblock %}
 {% block service_intro %}{{ inbox.unreadCount }} unread notification{{ '' if inbox.unreadCount == 1 else 's' }}{% endblock %}
 {% block service_actions %}<form method="post" action="{{ url_for('notifications.read') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="throughId" value="{{ inbox.throughId }}"><input type="hidden" name="kind" value="{{ inbox.kind }}"><input type="hidden" name="state" value="{{ inbox.readState }}"><button class="button-link"{% if not inbox.unreadCount %} disabled{% endif %}>Mark all as read</button></form>{% endblock %}

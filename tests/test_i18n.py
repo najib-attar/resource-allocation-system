@@ -5,7 +5,8 @@ import unittest
 import sys
 from pathlib import Path
 
-from flask import Flask, render_template_string
+from flask import Flask, render_template, render_template_string
+from jinja2 import DictLoader, FileSystemLoader
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -23,23 +24,33 @@ class InternationalizationTests(unittest.TestCase):
     def test_login_and_account_menu_render_switchers_and_selected_locale(self):
         app = Flask(__name__)
         app.secret_key = "test-only-secret-that-is-long-enough"
+        app.jinja_loader = FileSystemLoader(Path(__file__).resolve().parents[1] / "web" / "templates")
         init_i18n(app)
 
         @app.get("/login")
         def login():
             return render_template_string("<html><head><title>Sign in | CampusFlow</title></head><body>"
-                                          "<h1>Sign in</h1><footer class=\"login-footer\">© CampusFlow</footer>"
-                                          "</body></html>")
+                "{% set login = true %}{% include 'components/_language_selector.html' %}"
+                "<h1>Sign in</h1><footer class=\"login-footer\">© CampusFlow</footer></body></html>")
 
         @app.get("/portal")
         def portal():
             return render_template_string("<html><head><title>Home | CampusFlow</title></head><body>"
-                                          "<div class=\"account-menu-panel\"></div></body></html>")
+                "<div class=\"account-controls\">{% set login = false %}"
+                "{% include 'components/_language_selector.html' %}"
+                "<div class=\"notification-control\"></div><div class=\"account-menu-panel\"></div>"
+                "</div></body></html>")
 
         client = app.test_client()
         english = client.get("/login?next=%2Fstudent")
         self.assertIn(b"cf-language-switcher-login", english.data)
         self.assertIn(b"next=", english.data)
+        self.assertIn(b'name="language" value="en"', english.data)
+        self.assertIn(b'name="language" value="tr"', english.data)
+        self.assertIn(b'class="cf-language-globe"', english.data)
+        self.assertIn(b'name="next" value="/login?next=%2Fstudent"', english.data)
+        self.assertEqual(english.data.count(b'class="cf-language-switcher cf-language-switcher-login"'), 1)
+        self.assertNotIn(b"Apply language", english.data)
         client.get("/language?language=tr&next=%2Flogin")
         turkish = client.get("/login")
         self.assertIn("Giriş yap".encode(), turkish.data)
@@ -52,6 +63,31 @@ class InternationalizationTests(unittest.TestCase):
         self.assertIn("public" , catalog.headers["Cache-Control"])
         authenticated_shell = client.get("/portal")
         self.assertIn(b"class=\"cf-language-switcher\"", authenticated_shell.data)
+        self.assertLess(authenticated_shell.data.index(b'class="cf-language-switcher"'),
+                        authenticated_shell.data.index(b'class="notification-control"'))
+        self.assertEqual(authenticated_shell.data.count(b'class="cf-language-switcher"'), 1)
+
+    def test_cached_template_literals_follow_locale_per_request(self):
+        app = Flask(__name__)
+        app.secret_key = "test-only-secret-that-is-long-enough"
+        app.jinja_loader = DictLoader({"cached.html": "<h1>Sign in</h1>"})
+        init_i18n(app)
+        with app.test_request_context("/", headers={"Cookie": f"{LANGUAGE_COOKIE}=en"}):
+            english = render_template("cached.html")
+        with app.test_request_context("/", headers={"Cookie": f"{LANGUAGE_COOKIE}=tr"}):
+            turkish = render_template("cached.html")
+        self.assertIn("Sign in", english)
+        self.assertIn("Giriş yap", turkish)
+
+    def test_translation_preserves_tags_split_by_dynamic_attributes(self):
+        app = Flask(__name__)
+        install_template_translation(app.jinja_env)
+        template = '<a class="back" href="{{ target }}">Back to appointments</a>'
+        with app.test_request_context("/", headers={"Cookie": f"{LANGUAGE_COOKIE}=tr"}):
+            output = render_template_string(template, target="/appointments")
+        self.assertIn('<a class="back" href="/appointments">', output)
+        self.assertIn("Randevulara dön</a>", output)
+        self.assertNotIn("&gt;", output)
 
     def test_language_selector_persists_and_rejects_external_redirects(self):
         app = Flask(__name__)

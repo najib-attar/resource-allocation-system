@@ -1,10 +1,14 @@
 {% from 'components/ui.html' import icon %}
 {% set display_name = g.principal.name|person_name %}
 {% set words = display_name.split() %}
-{% set roles = {'Instructor':'Professor', 'Student':'Student', 'TeachingAssistant':'Teaching Assistant', 'Staff':'Staff', 'Administrator':'Administrator'} %}
+{% set roles = {'Instructor':'Professor', 'Student':'Student', 'TeachingAssistant':'Teaching Assistant', 'Staff':'Staff', 'Administrator':'System Administrator'} %}
 {% set role_label = 'Research Assistant' if research_assistant_shell else roles.get(g.principal.role, g.principal.role) %}
-{% set profile_subtitle = g.principal.student_number|default('') if student_shell else role_label %}
+{% set admin_level = g.principal.admin_level|default('')|lower %}
+{% set system_admin = g.principal.administrator and admin_level in ['university', 'university administrator', 'system', 'system administrator', 'global'] %}
+{% if g.principal.administrator and g.principal.role == 'Administrator' %}{% set role_label = 'Faculty Administrator' if admin_level in ['faculty', 'faculty administrator'] else 'Department Administrator' if admin_level in ['department', 'department administrator'] else 'System Administrator' if system_admin else 'Administrator' %}{% elif g.principal.administrator and g.principal.role != 'Administrator' %}{% set role_label = 'Faculty Administrator' %}{% endif %}
+{% set profile_subtitle = (g.principal.academic_level ~ ' Student') if student_shell and g.principal.academic_level else 'Student' if student_shell else (role_label ~ ' · ' ~ g.principal.primary_unit_name) if g.principal.administrator and admin_level in ['faculty', 'faculty administrator', 'department', 'department administrator'] and g.principal.primary_unit_name else role_label %}
 <div class="account-controls">
+    {% set login = false %}{% include 'components/_language_selector.html' %}
     <div class="notification-control" data-notifications data-feed-url="{{ url_for('notifications.feed') }}" data-read-url="{{ url_for('notifications.read') }}" data-csrf="{{ csrf_token() }}">
         <button type="button" class="notification-toggle" aria-label="Notifications" aria-expanded="false" aria-controls="notification-panel">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
@@ -21,13 +25,19 @@
     <details class="account-menu" data-account-menu>
         <summary aria-label="Account menu for {{ display_name }}">
             <span class="profile-avatar" aria-hidden="true">{{ words[0][0]|upper if words else '?' }}{{ words[-1][0]|upper if words|length > 1 else '' }}</span>
-            <span class="profile-copy"><strong>{{ display_name }}</strong>{% if profile_subtitle %}<small>{{ profile_subtitle }}{% if g.principal.administrator and g.principal.role != 'Administrator' %} &middot; Administrator{% endif %}</small>{% endif %}</span>
+            <span class="profile-copy"><strong>{{ display_name }}</strong><small>{{ profile_subtitle }}</small></span>
             {{ icon('chevron', 14) }}
         </summary>
         <div class="account-menu-panel">
-            <p>{{ display_name }}{% if profile_subtitle %}<small>{{ profile_subtitle }}</small>{% endif %}
-                {% if g.principal.academic_level %}<small>{{ g.principal.academic_level }}</small>{% endif %}
-            </p>
+            <p>{{ display_name }}<small>{{ role_label }}</small></p>
+            {% if g.principal.student_number or g.principal.academic_level or g.principal.faculty_name or g.principal.department_name %}
+            <dl class="account-profile-details">
+                {% if g.principal.student_number %}<div><dt>Student ID</dt><dd>{{ g.principal.student_number }}</dd></div>{% endif %}
+                {% if student_shell and g.principal.academic_level %}<div><dt>Academic level</dt><dd>{{ g.principal.academic_level }}</dd></div>{% endif %}
+                {% if g.principal.faculty_name %}<div><dt>Faculty</dt><dd>{{ g.principal.faculty_name }}</dd></div>{% endif %}
+                {% if g.principal.department_name %}<div><dt>Department</dt><dd>{{ g.principal.department_name }}</dd></div>{% endif %}
+            </dl>
+            {% endif %}
             {% if g.principal.dual_academic_portals %}
             <form class="portal-switch-form" method="post" action="{{ url_for('switch_portal') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -41,7 +51,6 @@
             <a href="{{ url_for('appointments.calendar') }}">{{ icon('clock', 17) }}My Schedule</a>
             {% if group_meetings_enabled %}
             <a href="{{ url_for('group_meetings.index') }}">{{ icon('meeting', 17) }}{{ 'Meetings' if unified_meetings_enabled else 'Group meetings' }}</a>
-            {% if not (professor_shell or research_assistant_shell) %}<a href="{{ url_for('group_meeting_preferences.index') }}">{{ icon('clock', 17) }}Meeting availability and preferences</a>{% endif %}
             {% endif %}
             {% if cdmcs_rehearsal_enabled %}
             <a href="{{ url_for('cdmcs_rehearsal.index') }}"{% if request.endpoint == 'cdmcs_rehearsal.index' %} aria-current="page"{% endif %}>{{ icon('meeting', 17) }}Meeting rehearsal</a>

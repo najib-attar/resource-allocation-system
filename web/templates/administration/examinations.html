@@ -8,12 +8,22 @@
   <div class="service-row">
     <div><strong><a href="{{ url_for('administration.exam_detail', identity=exam.id) }}">{{ course.code }} · {{ exam.exam_type }}</a></strong><p>{{ exam.start_at|university_range(exam.end_at) }} · {{ exam.rooms|map(attribute='name')|join(', ') }} · {{ exam.status }}</p></div>
     {% if exam.status == 'Pending' %}
-    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="sitting" value="{{ exam.id }}">
+    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="sitting" value="{{ exam.id }}"><input type="hidden" name="revision" value="{{ exam.publication_revision }}">
       <button class="button-primary" name="action" value="approve">Approve and publish</button><button class="button-secondary" name="action" value="reject">Reject</button>
     </form>
     {% endif %}
   </div>
   {% else %}<p>No professor examination requests.</p>{% endfor %}
+</section>
+<section class="panel"><h2>Published examination revisions awaiting approval</h2>
+  {% for change, exam, course in revisions %}
+  <div class="service-row"><div><strong>{{ course.code }} · {{ exam.exam_type }} revision</strong>
+    <p>Proposed {{ change.payload.start_at }} · {{ change.payload.rooms|map(attribute='name')|join(', ') }}</p></div>
+    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="revisionId" value="{{ change.id }}">
+      <button class="button-primary" name="action" value="approve_revision">Approve revision</button>
+      <button class="button-secondary" name="action" value="reject_revision">Reject</button></form>
+  </div>
+  {% else %}<p>No published examination revisions await approval.</p>{% endfor %}
 </section>
 <section class="panel"><h2>Faculty timetables</h2>
   {% for plan in plans %}<p><a href="{{ url_for('administration.examination_plan', identity=plan.id) }}">{{ plan.title }}</a> · {{ 'Published' if plan.published else 'Draft' }}</p>

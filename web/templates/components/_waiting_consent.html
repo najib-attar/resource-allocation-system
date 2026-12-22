@@ -1,5 +1,4 @@
 <input type="hidden" name="policyVersion" value="{{ waiting_policy.version }}">
-<p>Offers preserve your original dates, quantities and mandatory requirements. You must accept an offer before its deadline to reserve the resource.</p>
-<p>{% if waiting_policy.noticeMinutes %}Current minimum advance notice <strong>{{ waiting_policy.noticeMinutes }} minutes</strong>.{% else %}<strong>Administration must configure minimum advance notice before offers can be issued.</strong>{% endif %}</p>
-<p><a href="{{ url_for('waiting.policy') }}" target="_blank" rel="noopener">Read the waiting-list policy ({{ waiting_policy.version }}, opens a new tab)</a></p>
-<label class="check-label"><input type="checkbox" name="acceptWaiting" value="yes">I have read and accept the waiting-list policy and in-app offer notifications.</label>
+<p>{{ _('Keep your original request. If a match becomes available, we will notify you to respond before the offer expires.') }}</p>
+<p><a href="{{ url_for('waiting.policy') }}" target="_blank" rel="noopener">{{ _('Read the waiting-list policy') }}</a></p>
+<label class="check-label"><input type="checkbox" name="acceptWaiting" value="yes">{{ _('I have read and accept the waiting-list policy.') }}</label>

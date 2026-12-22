@@ -1,7 +1,7 @@
 {% extends 'service_base.html' %}
 {% from 'components/services.html' import empty_state %}
 {% from 'components/services.html' import weekly_slot %}
-{% block title %}{{ 'My Availability | Campus Space' if availability_section else 'Office hours | Campus Space' }}{% endblock %}
+{% block title %}{{ 'My Availability' if availability_section else 'Office hours' }}{% endblock %}
 {% block page_heading %}{{ 'My Availability' if availability_section else 'Office hours' }}{% endblock %}
 {% block service_eyebrow %}Availability / Appointment hours{% endblock %}
 {% block service_intro %}Publish when students may request appointments. Validity dates are inclusive.{% endblock %}

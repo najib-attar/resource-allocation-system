@@ -14,6 +14,7 @@ from web import app as web_app
 from web.account_service import AccountService
 from academic_fixtures import execute_reviewed_allocation as execute_allocation
 from web.calendar_service import CalendarError
+from web.appointment_service import AppointmentError
 from web.engine_gateway import EngineGateway
 from web.equipment_service import EquipmentService
 from web.persistence.models import (Appointment, BusySlot, EquipmentReservation,
@@ -88,7 +89,7 @@ class UnifiedCalendarTests(RoomFixture):
         self.assertEqual(self.load(4)['events'][0]['state'], 'rejected')
         self.assertEqual(self.load(4)['events'][0]['status'], 'Confirmed')
         self.service.cancel(key, 1, 1)
-        event = self.load()['events'][0]
+        event = self.load(states=['cancelled'])['events'][0]
         self.assertEqual(event['state'], 'cancelled')
         self.assertFalse(event['busy'])
         self.assertFalse(self.load(states=['confirmed'])['events'])
@@ -101,6 +102,28 @@ class UnifiedCalendarTests(RoomFixture):
         self.assertEqual(event['start'].hour, 12)
         self.assertIn('revision 2', event['note'])
         self.assertEqual(event['state'], 'pending')
+
+    def test_overlapping_pending_requests_remain_visible_and_conflicts_revalidate_on_confirmation(self):
+        first, second = self.appointment(), self.appointment()
+        events = self.load()['events']
+        self.assertEqual(len(events), 2)
+        self.assertTrue(all(event['state'] == 'pending' and not event['busy'] for event in events))
+
+        self.service.decide(first, 2, 1, True)
+        by_id = {event['id']: event for event in self.load()['events']}
+        self.assertTrue(by_id[f'appointment:{first}']['busy'])
+        self.assertEqual(by_id[f'appointment:{second}']['state'], 'pending')
+        self.assertTrue(by_id[f'appointment:{second}']['conflict'])
+        self.assertFalse(by_id[f'appointment:{second}']['busy'])
+        with self.assertRaises(AppointmentError):
+            self.service.decide(second, 2, 1, True)
+        self.assertEqual(self.service.detail(second, 1)['status'], 'Pending Approval')
+
+        self.service.reschedule(second, 1, 1, START + timedelta(hours=2))
+        revised = next(event for event in self.load()['events'] if event['id'] == f'appointment:{second}')
+        self.assertEqual(revised['state'], 'pending')
+        self.assertFalse(revised['conflict'])
+        self.assertIn('revision 2', revised['note'])
 
     def test_room_organizer_invitee_and_current_faculty_reviewer_only(self):
         key = self.request_room(room=301, invitees=(2,))
@@ -298,13 +321,15 @@ class UnifiedCalendarTests(RoomFixture):
         with self.database.transaction() as session:
             session.get(Appointment, key).purpose = '<script>private purpose</script>'
         self.configure_web()
-        for actor in (1, 2, 4, 6, 7):
+        for actor in range(1, 8):
             client = authorized_client(web_app.app, actor)
             for view in ('month','week','day'):
                 with forbid_runtime_files():
                     response = client.get('/calendar/?view='+view+'&date=2030-01-07')
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.headers['Cache-Control'], 'private, no-store')
+                self.assertIn(b'data-calendar-root', response.data)
+                self.assertNotIn(b'Apply filters', response.data)
                 self.assertNotIn(b'<script>private purpose</script>', response.data)
                 self.assertEqual(b'private purpose' in response.data, actor in (1, 2, 4))
             self.assertEqual(client.get('/calendar/?view=bad').status_code, 400)
@@ -312,6 +337,10 @@ class UnifiedCalendarTests(RoomFixture):
             self.assertEqual(client.get('/calendar/?filtered=1').status_code, 200)
             self.assertEqual(client.get('/calendar/publications').status_code, 200 if actor==6 else 403)
         student = authorized_client(web_app.app, 1)
+        student.get('/language?language=tr&next=/calendar/')
+        turkish = student.get('/calendar/?view=week&date=2030-01-07')
+        self.assertIn('Etkinlik türü'.encode(), turkish.data)
+        self.assertIn('İlgili etkinlikler'.encode(), turkish.data)
         self.assertEqual(student.get('/calendar/?userId=2&date=2030-01-07').status_code, 200)
         self.assertEqual(student.post('/calendar/publications',data={'id':'1','visibility':'published'}).status_code, 403)
         self.assertEqual(web_app.app.test_client().get('/calendar/').status_code, 302)

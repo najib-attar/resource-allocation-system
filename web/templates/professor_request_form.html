@@ -1,6 +1,6 @@
 {% extends 'service_base.html' %}
 {% from 'components/services.html' import academic_type %}
-{% block title %}{{ 'Revise' if item else 'New' }} {{ academic_type(kind) }} | Campus Space{% endblock %}
+{% block title %}{{ 'Revise' if item else 'New' }} {{ academic_type(kind) }}{% endblock %}
 {% block page_heading %}{{ 'Revise' if item else 'New' }} {{ academic_type(kind) }}{% endblock %}
 {% block service_eyebrow %}Academic requests / {{ 'Revision' if item else 'New declaration' }}{% endblock %}
 {% block service_intro %}Declare your activity for administrative eligibility review. Submission and eligibility approval do not reserve a resource.{% endblock %}

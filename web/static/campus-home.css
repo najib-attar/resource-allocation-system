@@ -87,3 +87,11 @@
     .home-dashboard-metrics .workspace-metric > :is(.workspace-status-icon, svg) { display: none; }
     .home-dashboard .service-heading .button-primary { width: 100%; }
 }
+
+.student-home-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.student-home-list li { display: grid; gap: 3px; min-width: 0; padding: 9px 0; border-bottom: 1px solid var(--student-line); }
+.student-home-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+.student-home-list a { color: var(--student-ink); text-decoration: none; overflow-wrap: anywhere; }
+.student-home-list a:hover { color: var(--student-blue); text-decoration: underline; }
+.student-home-list span { color: var(--student-muted); font-size: 12px; overflow-wrap: anywhere; }
+.student-home-list .student-calendar-empty { border: 0; }

@@ -1,6 +1,6 @@
 {% extends 'service_base.html' %}
 {% from 'components/services.html' import status %}
-{% block title %}Meeting details | Campus Space{% endblock %}
+{% block title %}Meeting details{% endblock %}
 {% block page_heading %}{{ meeting.purpose }}{% endblock %}
 {% block service_intro %}{{ status(meeting.status) }} · Revision {{ meeting.revision }}{% endblock %}
 {% block service_actions %}<a class="button-secondary" href="{{ url_for('group_meetings.index') }}">{{ 'Meetings' if unified_meetings_enabled else 'Group meetings' }}</a>{% endblock %}

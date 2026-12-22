@@ -6,6 +6,8 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import and_, func, or_, select
 
 from .calendar_service import CalendarError, aware, epoch
+from .operating_hours import interval_fits, schedule_for
+from .persistence.repository import state_row
 from .persistence.models import (LoginAccount, ReservationSeries, Resource, Role, RoomAccess,
     RoomOrganizerCommitment, RoomPolicy, RoomReservation, StudentRoomRequest, User)
 from .persistence.repository import state_row
@@ -130,12 +132,15 @@ def meeting_room_candidates(session, organizer, participant_ids, starts, duratio
     busy = {}
     for row in occupied:
         busy.setdefault(row["resourceId"], []).append((row["start"], row["end"]))
+    state = state_row(session)
+    policies = {room.id: policy for room, policy, _ in rooms}
     eligible = [room for room, _, _ in rooms if room.id not in unresolved]
     result = {}
     for start in starts:
         lower, upper = epoch(start), epoch(start + span)
         choices = [MeetingRoomCandidate(room.id, room.name, room.building, room.capacity) for room in eligible
-                   if not any(a < upper and b > lower for a, b in busy.get(room.id, ()))]
+                   if interval_fits(schedule_for(state.operating_hours, policies[room.id].faculty_id), start, start + span)
+                   and not any(a < upper and b > lower for a, b in busy.get(room.id, ()))]
         if choices:
             result[start] = choices[:3]
     return result

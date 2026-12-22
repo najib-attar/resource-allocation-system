@@ -427,6 +427,7 @@ class ApplicationState(Base):
     waiting_notice_minutes: Mapped[int | None] = mapped_column(Integer)
     recurring_limits: Mapped[dict] = mapped_column(JSONB, server_default="'{}'::jsonb")
     reservation_priorities: Mapped[list] = mapped_column(JSONB, server_default="'[]'::jsonb")
+    operating_hours: Mapped[dict] = mapped_column(JSONB, server_default="'{}'::jsonb")
 
 
 class RequestDecision(Base):
@@ -1531,6 +1532,7 @@ class ExamSitting(Base):
     submission_key: Mapped[str | None] = mapped_column(String(36), unique=True)
     seat_layouts: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     publication_revision: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    coordination_consents: Mapped[list] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
 
 
 class ExamEvent(Base):
@@ -1541,6 +1543,21 @@ class ExamEvent(Base):
     actor_id: Mapped[int] = mapped_column(ForeignKey("university_user.id"))
     revision: Mapped[int] = mapped_column(Integer)
     kind: Mapped[str] = mapped_column(String(12))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ExamRevision(Base):
+    """A professor's proposed change to a published examination."""
+    __tablename__ = "exam_revision"
+    __table_args__ = (CheckConstraint("status IN ('Pending','Approved','Rejected','Withdrawn')",
+                                      name="ck_exam_revision_status"),
+                      CheckConstraint("base_revision >= 0", name="ck_exam_revision_base_revision"))
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    sitting_id: Mapped[int] = mapped_column(ForeignKey("exam_sitting.id"), index=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("university_user.id"), index=True)
+    base_revision: Mapped[int] = mapped_column(Integer)
+    payload: Mapped[dict] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(12), server_default="Pending")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

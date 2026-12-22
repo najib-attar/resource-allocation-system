@@ -1,6 +1,6 @@
 {% extends 'service_base.html' %}
 {% from 'components/_meeting_participant_picker.html' import participant_picker with context %}
-{% block title %}{{ 'Plan a meeting' if unified_meetings_enabled else 'Find group meeting times' }} | Campus Space{% endblock %}
+{% block title %}{{ 'Plan a meeting' if unified_meetings_enabled else 'Find group meeting times' }}{% endblock %}
 {% block page_heading %}{{ 'Plan a meeting' if unified_meetings_enabled else 'Find group meeting times' }}{% endblock %}
 {% block service_intro %}{{ 'Find a time and send it for participant approval.' if unified_meetings_enabled else 'Search the fictional İTÜ calendars, then request an arrangement for approval.' }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='prototype.css') }}">{% endblock %}
@@ -155,7 +155,7 @@
         </div>
         {% if not unified_meetings_enabled %}<aside class="booking-guide">
             <div class="ui-card"><h2>Check your availability</h2>
-                <p><a href="{{ url_for('professor.availability', section='preferences') if professor_shell else url_for('group_meeting_preferences.index') }}">Scheduling preferences</a></p>
+                {% if not student_shell %}<p><a href="{{ url_for('professor.availability', section='preferences') if professor_shell else url_for('group_meeting_preferences.index') }}">Scheduling preferences</a></p>{% endif %}
                 <p><a href="{{ url_for('group_meetings.index') }}">{{ 'Your meetings' if unified_meetings_enabled else 'Your group meetings' }}</a></p>
             </div>
         </aside>{% endif %}

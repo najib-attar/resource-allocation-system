@@ -1,0 +1,13 @@
+{% set selected_language = 'tr' if request.cookies.get('campusflow_language', 'en')|lower == 'tr' else 'en' %}
+<form class="cf-language-switcher{{ ' cf-language-switcher-login' if login|default(false) }}"
+      action="{{ url_for('select_language') }}" method="get" aria-label="Language">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <svg class="cf-language-globe" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path>
+    </svg>
+    <button type="submit" name="language" value="en" aria-label="English"
+            aria-pressed="{{ 'true' if selected_language == 'en' else 'false' }}">EN</button>
+    <button type="submit" name="language" value="tr" aria-label="Türkçe"
+            aria-pressed="{{ 'true' if selected_language == 'tr' else 'false' }}">TR</button>
+</form>

@@ -31,11 +31,11 @@ async function login(context, actor) {
                 const csrf = await page.locator('[data-notifications]').getAttribute('data-csrf');
                 const copied = await context.cookies();
                 const api = context.request;
-                await api.get(info.url + '/static/favicon.svg?logoutRace=reset');
+                await api.get(info.url + '/static/brand/campusflow-favicon.png?logoutRace=reset');
                 const held = api.get(info.url + '/notifications/feed?logoutRace=held');
                 let entered = false;
                 for (let n = 0; n < 100; n++) {
-                    const state = await api.get(info.url + '/static/favicon.svg?logoutRace=state');
+                    const state = await api.get(info.url + '/static/brand/campusflow-favicon.png?logoutRace=state');
                     if (state.headers()['x-logout-race-held'] === '1') { entered = true; break; }
                     await new Promise(resolve => setTimeout(resolve, 30));
                 }
@@ -44,7 +44,7 @@ async function login(context, actor) {
                 await page.locator('form[action="/logout"] button').click();
                 await page.waitForURL(info.url + '/login');
                 assert.equal((await api.get(info.url + '/appointments/', {maxRedirects: 0})).status(), 302);
-                await api.get(info.url + '/static/favicon.svg?logoutRace=release');
+                await api.get(info.url + '/static/brand/campusflow-favicon.png?logoutRace=release');
                 const delayed = await held;
                 assert.equal(delayed.status(), 200);
                 assert.ok(delayed.headers()['set-cookie'], 'Exercise an actual late refreshed cookie');
@@ -62,7 +62,7 @@ async function login(context, actor) {
                 results.push({actor: Number(actor), role, lateCookiePresent: true, protectedAfterLogout: after.status(),
                     replayedMutationStatus: mutation.status(), independentLoginStatus: 200, newLoginStatus: 200});
             } finally {
-                await context.request.get(info.url + '/static/favicon.svg?logoutRace=release').catch(() => {});
+                await context.request.get(info.url + '/static/brand/campusflow-favicon.png?logoutRace=release').catch(() => {});
                 await context.close();
                 await independent.close();
             }

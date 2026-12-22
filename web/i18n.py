@@ -133,11 +133,22 @@ def translate_static_markup(value: str) -> Markup:
     """Called only for literal Jinja template data, never rendered variables."""
     if get_locale() == DEFAULT_LOCALE or not value:
         return Markup(value)
+    # Jinja splits template text around expressions. A boundary can therefore
+    # leave only half of an HTML attribute/tag in this literal node. Parsing
+    # that fragment as text would escape it (and break the rendered element).
+    if re.search(r"<(?:[A-Za-z!/][^<>]*)?$", value):
+        return Markup(value)
+    # Preserve the tail of an attribute split at a Jinja expression, then
+    # translate any following text and closing tags normally.
+    boundary = re.match(r"^(?P<prefix>[\s\"']*>)", value)
+    prefix = boundary.group("prefix") if boundary else ""
+    if prefix:
+        value = value[len(prefix):]
     parser = _StaticMarkupTranslator()
     try:
         parser.feed(value)
         parser.close()
-        return Markup("".join(parser.parts))
+        return Markup(prefix + "".join(parser.parts))
     except Exception:
         # A malformed template fragment must never prevent page rendering.
         return Markup(value)
@@ -145,7 +156,10 @@ def translate_static_markup(value: str) -> Markup:
 
 class _TranslateTemplateData(NodeTransformer):
     def visit_TemplateData(self, node: nodes.TemplateData) -> nodes.Node:
-        translated = nodes.Filter(nodes.Const(node.data), "cf_static", [], [], None, None)
+        # A global call stays dynamic at render time. Jinja may constant-fold a
+        # filter over literal template text while compiling the first locale.
+        translated = nodes.Call(nodes.Name("_cf_translate_static", "load"),
+                                [nodes.Const(node.data)], [], None, None)
         return translated.set_lineno(node.lineno)
 
     def visit_Call(self, node: nodes.Call) -> nodes.Node:
@@ -192,6 +206,7 @@ def localized_strftime(value, format_string: str) -> str:
 def install_template_translation(environment) -> None:
     """Wrap template literal nodes while leaving every dynamic expression intact."""
     environment.filters["cf_static"] = translate_static_markup
+    environment.globals["_cf_translate_static"] = translate_static_markup
     environment.globals["cf_strftime"] = localized_strftime
     environment.globals["_" ] = gettext
     environment.globals["gettext"] = gettext
@@ -215,26 +230,6 @@ def _safe_next(value: str | None) -> str:
     if parsed.scheme or parsed.netloc or not value.startswith("/") or value.startswith("//") or "\\" in value:
         return "/"
     return value
-
-
-def _selector(next_url: str, locale: str, *, login: bool) -> str:
-    label = gettext("Language", locale)
-    apply = gettext("Apply language", locale)
-    english = gettext("English", locale)
-    turkish = gettext("Türkçe", locale)
-    target = escape(next_url, quote=True)
-    css_class = "cf-language-switcher cf-language-switcher-login" if login else "cf-language-switcher"
-    return (
-        f'<form class="{css_class}" action="/language" method="get" aria-label="{escape(label, quote=True)}">'
-        f'<label for="cf-language">{escape(label)}</label>'
-        '<select id="cf-language" name="language">'
-        f'<option value="en"{" selected" if locale == "en" else ""}>{escape(english)}</option>'
-        f'<option value="tr"{" selected" if locale == "tr" else ""}>{escape(turkish)}</option>'
-        '</select>'
-        f'<input type="hidden" name="next" value="{target}">'
-        f'<button type="submit">{escape(apply)}</button>'
-        '</form>'
-    )
 
 
 def init_i18n(app) -> None:
@@ -268,13 +263,6 @@ def init_i18n(app) -> None:
         try:
             body = response.get_data(as_text=True)
             locale = get_locale()
-            next_url = request.full_path.removesuffix("?")
-            selector = _selector(next_url, locale, login=request.path == "/login")
-            if request.path == "/login" and 'class="login-footer"' in body:
-                body = body.replace('<footer class="login-footer">', selector + '<footer class="login-footer">', 1)
-            elif 'class="account-menu-panel"' in body:
-                body = body.replace('<div class="account-menu-panel">',
-                                    '<div class="account-menu-panel">' + selector, 1)
             css = '<link rel="stylesheet" href="/static/i18n.css">'
             js = '<script src="/static/i18n.js" defer></script>'
             if "</head>" in body and "/static/i18n.css" not in body:
@@ -295,4 +283,3 @@ def init_i18n(app) -> None:
         except (RuntimeError, UnicodeError, ValueError):
             return response
         return response
-

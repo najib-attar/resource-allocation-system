@@ -1,17 +1,19 @@
 """Dated examinations using teaching assignments, room layouts and existing calendars."""
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
+from types import SimpleNamespace
 from uuid import UUID
 
 from sqlalchemy import and_, exists, func, or_, select
 
-from .academic_eligibility import administrator
+from .academic_eligibility import administrator, require_unit_scope
 from .calendar_service import COMMITMENT_MODELS, epoch, legacy_intervals, local_instant, university_zone
 from .classroom_seating import exam_capacity
 from .course_request_scope import assigned_course
 from .exam_seating import assign_seating, clear_seating, seating_view
 from .persistence.models import (AcademicPeriod, CalendarBlock, ClassroomSeating, Course, CourseSection, Enrollment,
-    ExamEvent, ExamPlan, ExamSeat, ExamSitting, Notification, OrganizationUnit, Resource, TeachingAssignment, User)
+    ExamEvent, ExamPlan, ExamRevision, ExamSeat, ExamSitting, LoginAccount, Notification, OrganizationUnit, Resource,
+    Role, RoomAccess, RoomPolicy, TeachingAssignment, User)
 from .persistence.repository import state_row
 from .room_calendar import room_usage_intervals
 
@@ -28,8 +30,29 @@ def _overlaps(start, end, intervals):
     return any(left < end and right > start for left, right in intervals)
 
 
-def _best_rooms(available, count, limit):
+def _best_rooms(available, count, limit, preferred=()):
     """Same best-fit objective as weekly exams: fewest rooms, then least spare capacity."""
+    preferred = set(preferred)
+    if preferred:
+        capacities = dict(available)
+        states = {0: [()]}
+
+        def rank(selection, total):
+            own = min(count, sum(capacities[room] for room in selection if room in preferred))
+            if total >= count:
+                spare = sum(capacities[room] for room in selection) - count
+            else:
+                spare = total
+            return -own, len(selection), spare, selection
+
+        for room, capacity in available:
+            for total, selections in list(states.items()):
+                combined = min(count, total + capacity)
+                candidates = [(*selection, room) for selection in selections]
+                states[combined] = sorted(set((*states.get(combined, ()), *candidates)),
+                                          key=lambda selection: rank(selection, combined))[:limit]
+        return [[(room, capacities[room]) for room in selection]
+                for selection in states.get(count, ())]
     single = [(capacity, room) for room, capacity in available if capacity >= count]
     if len(single) >= limit:
         return [[(room, capacity)] for capacity, room in sorted(single)[:limit]]
@@ -54,8 +77,9 @@ def _best_rooms(available, count, limit):
 
 
 class ExamAvailability:
-    def __init__(self, session, start, end, people, *, excluding=()):
+    def __init__(self, session, start, end, people, *, faculty_id, excluding=()):
         self.start, self.end = start, end
+        self.faculty_id = faculty_id
         self.people_busy = defaultdict(list)
         self.room_busy = defaultdict(list)
         self.other = list(session.scalars(approved_exams(start, end).where(ExamSitting.id.not_in(excluding))))
@@ -66,8 +90,29 @@ class ExamAvailability:
             for user, a, b in session.execute(select(model.user_id, model.start_at, model.end_at).where(
                     model.user_id.in_(people), model.start_at < end, model.end_at > start)):
                 self.people_busy[user].append((epoch(a), epoch(b)))
-        self.rooms = {room.id: room for room in session.scalars(select(Resource).where(
-            Resource.type == "Classroom", Resource.available.is_(True)).order_by(Resource.id))}
+        room_rows = session.execute(select(Resource, RoomPolicy).join(
+            RoomPolicy, RoomPolicy.resource_id == Resource.id).where(
+                Resource.type == "Classroom", Resource.available.is_(True), RoomPolicy.enabled.is_(True),
+                RoomPolicy.categories.contains(["lecture"])).order_by(Resource.id))
+        rooms = [(room, policy) for room, policy in room_rows
+                 if not any(term in room.name.casefold() for term in
+                            ("conference", "konferans", "auditorium", "kongre"))]
+        restricted = {room.id for room, policy in rooms if policy.restricted}
+        access = defaultdict(set)
+        if restricted and people:
+            for room_id, user_id in session.execute(select(RoomAccess.resource_id, RoomAccess.user_id).where(
+                    RoomAccess.resource_id.in_(restricted), RoomAccess.user_id.in_(set(people)))):
+                access[room_id].add(user_id)
+        allowed = []
+        cohort = set(people)
+        for room, policy in rooms:
+            # Open enabled policies are already configured for shared use. A restricted
+            # room follows the existing group-room rule: every exam participant needs access.
+            policy_shared = not policy.restricted or cohort <= access.get(room.id, set())
+            if policy.faculty_id == faculty_id or policy_shared:
+                allowed.append((room, policy))
+        self.rooms = {room.id: room for room, _ in allowed}
+        self.preferred_rooms = {room.id for room, policy in allowed if policy.faculty_id == faculty_id}
         layouts = {row.resource_id: row for row in session.scalars(select(ClassroomSeating))}
         self.capacities = {room.id: exam_capacity(room.capacity, layouts.get(room.id)) for room in self.rooms.values()}
         intervals, self.unresolved_rooms = room_usage_intervals(session, list(self.rooms), start, end, include_exams=False)
@@ -107,7 +152,7 @@ class ExamAvailability:
             if key not in self.cache:
                 if len(self.cache) >= 256:
                     self.cache.clear()
-                self.cache[key] = _best_rooms(available, count, limit)
+                self.cache[key] = _best_rooms(available, count, limit, self.preferred_rooms)
             for rooms in self.cache[key]:
                 remaining = count
                 assignments = []
@@ -116,10 +161,12 @@ class ExamAvailability:
                     assignments.append({"id": rid, "seats": seats, "name": self.rooms[rid].name})
                     remaining -= seats
                 spare = sum(capacity for _, capacity in rooms) - count
-                options.append((len(assignments), spare, start, end, assignments))
-        options.sort(key=lambda value: value[:3])
+                shared_seats = sum(room["seats"] for room in assignments
+                                   if room["id"] not in self.preferred_rooms)
+                options.append((shared_seats, len(assignments), spare, start, end, assignments))
+        options.sort(key=lambda value: value[:5])
         return [dict(start=start, end=end, rooms=rooms, spare=spare)
-                for _, spare, start, end, rooms in options[:limit]]
+                for _, _, spare, start, end, rooms in options[:limit]]
 
 
 def _duration(value):
@@ -169,15 +216,8 @@ def _faculty(session, user_id):
 
 
 def _admin_faculty(session, actor, faculty):
-    administrator(session, actor)
-    own = _faculty(session, actor)
-    if own is not None and own != faculty:
-        raise PermissionError("This examination belongs to a different faculty.")
-    if own is None:
-        user = session.get(User, actor)
-        unit = session.get(OrganizationUnit, user.primary_unit_id) if user.primary_unit_id else None
-        if unit and unit.unit_type != "University":
-            raise PermissionError("This account has no faculty examination scope.")
+    scope = administrator(session, actor)
+    require_unit_scope(scope, faculty)
 
 
 def _validate_option(availability, exam, start, rooms, count, planned=(), excluded=()):
@@ -205,11 +245,17 @@ class ExaminationService:
     def professor_courses(self, actor):
         with self.database.transaction(read_only=True) as session:
             self._professor(session, actor)
+            taught = select(CourseSection.course_id, CourseSection.academic_period_id).join(
+                TeachingAssignment, TeachingAssignment.section_id == CourseSection.id).where(
+                    TeachingAssignment.user_id == actor).distinct().subquery()
             rows = session.execute(select(Course, CourseSection, AcademicPeriod.name)
                 .join(CourseSection, CourseSection.course_id == Course.id)
                 .join(AcademicPeriod, AcademicPeriod.id == CourseSection.academic_period_id)
+                .join(taught, and_(taught.c.course_id == CourseSection.course_id,
+                                   taught.c.academic_period_id == CourseSection.academic_period_id))
                 .where(exists(select(TeachingAssignment.section_id).where(
-                    TeachingAssignment.section_id == CourseSection.id, TeachingAssignment.user_id == actor)))
+                    TeachingAssignment.section_id == CourseSection.id, TeachingAssignment.user_id.is_not(None))),
+                    exists(select(Enrollment.user_id).where(Enrollment.section_id == CourseSection.id)))
                 .order_by(Course.code, AcademicPeriod.start_date.desc(), CourseSection.crn)).all()
             assigned = {section.id for _, section, _ in rows}
             sittings = self._sittings(session, or_(
@@ -218,10 +264,48 @@ class ExaminationService:
                      ExamSitting.people.contains([actor]))))
             return rows, [(exam, course) for exam, course in sittings if assigned.issuperset(exam.section_ids)]
 
+    def section_enrollment_counts(self, actor, section_ids):
+        """Return distinct enrolled student counts for sections assigned to this professor."""
+        with self.database.transaction(read_only=True) as session:
+            self._professor(session, actor)
+            if not section_ids:
+                return {}
+            rows = session.execute(select(Enrollment.section_id, func.count(func.distinct(Enrollment.user_id)))
+                .where(Enrollment.section_id.in_(section_ids)).group_by(Enrollment.section_id)).all()
+            return dict(rows)
+
     @staticmethod
     def _professor(session, actor):
         from .professor_service import ProfessorService
         ProfessorService(None)._instructor(session, actor)
+
+    @staticmethod
+    def _coordinated_course(session, actor, sections, *, lock=False):
+        if (not isinstance(sections, list) or not 1 <= len(sections) <= 100
+                or any(type(key) is not int or key <= 0 for key in sections)
+                or len(sections) != len(set(sections))):
+            raise ValueError("Choose one or more distinct course sections.")
+        query = select(CourseSection, Course).join(Course, Course.id == CourseSection.course_id).where(
+            CourseSection.id.in_(sections)).order_by(CourseSection.id)
+        if lock:
+            query = query.with_for_update(of=CourseSection, read=True)
+        rows = session.execute(query).all()
+        if len(rows) != len(sections) or len({(section.course_id, section.academic_period_id)
+                                               for section, _ in rows}) != 1:
+            raise ValueError("Choose sections of one course in the same academic period.")
+        assigned = session.execute(select(TeachingAssignment.section_id, TeachingAssignment.user_id,
+            TeachingAssignment.published_name).where(TeachingAssignment.section_id.in_(sections),
+                TeachingAssignment.user_id.is_not(None))).all()
+        if {section_id for section_id, _, _ in assigned} != set(sections):
+            raise ValueError("Every selected section must have an active instructor assignment.")
+        if not any(user_id == actor for _, user_id, _ in assigned):
+            raise PermissionError("Choose a section assigned to your teaching account.")
+        counts = dict(session.execute(select(Enrollment.section_id, func.count(func.distinct(Enrollment.user_id)))
+            .where(Enrollment.section_id.in_(sections)).group_by(Enrollment.section_id)).all())
+        if any(counts.get(section_id, 0) <= 0 for section_id in sections):
+            raise ValueError("Empty or inactive sections cannot be added to an examination.")
+        instructors = {user_id for _, user_id, _ in assigned if user_id is not None}
+        return rows[0][1], counts, instructors - {actor}
 
     def professor_search(self, actor, sections, duration, exam_type, first, last, fixed, feature):
         if exam_type not in TYPES or feature not in FEATURES:
@@ -229,11 +313,16 @@ class ExaminationService:
         slots = search_slots(first, last, duration, fixed)
         with self.database.transaction(read_only=True) as session:
             self._professor(session, actor)
-            course = assigned_course(session, actor, sections)
+            course, _, _ = self._coordinated_course(session, actor, sections)
+            faculty = _faculty(session, actor)
+            if faculty is None:
+                raise ValueError("Your teaching profile needs a faculty to route examination approval.")
             students, teachers = _cohort(session, sections)
-            options = ExamAvailability(session, slots[0][0], slots[-1][1], students | teachers).options(
-                slots, students | teachers, len(students), feature=feature) if slots and students else []
-            return course, options
+            options = ExamAvailability(session, slots[0][0], slots[-1][1], students | teachers,
+                faculty_id=faculty).options(slots, students | teachers, len(students), feature=feature) \
+                if slots and students else []
+            return dict(code=course.code, title=course.title, sectionIds=sorted(sections),
+                        recordedParticipants=len(students)), options
 
     def submit(self, actor, sections, duration, exam_type, start, rooms, feature, submission_key):
         if exam_type not in TYPES or feature not in FEATURES:
@@ -247,32 +336,124 @@ class ExaminationService:
                 if existing.owner_id != actor:
                     raise PermissionError("This examination submission is unavailable.")
                 return
-            assigned_course(session, actor, sections, lock=True)
+            course_row, _, co_instructors = self._coordinated_course(session, actor, sections, lock=True)
             faculty = _faculty(session, actor)
             if faculty is None:
                 raise ValueError("Your teaching profile needs a faculty to route examination approval.")
             students, teachers = _cohort(session, sections)
             if not students:
                 raise ValueError("The selected sections have no enrollments.")
-            course = session.get(CourseSection, sections[0]).course_id
-            exam = ExamSitting(faculty_id=faculty, course_id=course, owner_id=actor, duration=duration,
+            exam = ExamSitting(faculty_id=faculty, course_id=course_row.id, owner_id=actor, duration=duration,
                 exam_type=exam_type, requirements=feature, section_ids=sorted(sections), people=sorted(students | teachers),
+                coordination_consents=[{"instructor_id": uid, "status": "Pending"} for uid in sorted(co_instructors)],
                 status="Pending", locked=False, shared=False, submission_key=key)
             end = start + _duration(duration)
-            availability = ExamAvailability(session, start, end, exam.people)
+            availability = ExamAvailability(session, start, end, exam.people, faculty_id=faculty)
             _validate_option(availability, exam, start, rooms, len(students))
             session.add(exam)
             assign_seating(session, exam, students)
+            recipients = self._approval_recipients(session, faculty, actor)
+            if recipients:
+                from .notification_service import publish_exam_event
+                publish_exam_event(session, exam, actor, "Submitted", recipients, increment_revision=False)
+            if co_instructors:
+                from .notification_service import publish_exam_event
+                publish_exam_event(session, exam, actor, "Coordination", co_instructors)
+
+    @staticmethod
+    def _approval_recipients(session, faculty_id, submitting_actor):
+        """Route a submission to enabled admins who can approve this faculty."""
+        candidates = session.scalars(select(User.id).join(LoginAccount, LoginAccount.user_id == User.id)
+            .join(Role, Role.id == User.primary_role_id).where(User.status.ilike("active"),
+                LoginAccount.enabled.is_(True), or_(LoginAccount.administrator.is_(True), Role.name == "Administrator")))
+        recipients = set()
+        for user_id in candidates:
+            if user_id == submitting_actor:
+                continue
+            try:
+                _admin_faculty(session, user_id, faculty_id)
+            except PermissionError:
+                continue
+            recipients.add(user_id)
+        return recipients
+
+    def coordinated_context(self, actor, sections):
+        with self.database.transaction(read_only=True) as session:
+            self._professor(session, actor)
+            course, counts, _ = self._coordinated_course(session, actor, sections)
+            students, _ = _cohort(session, sections)
+            return dict(code=course.code, title=course.title, sectionIds=sorted(sections),
+                        recordedParticipants=len(students), sectionCounts=counts)
+
+    def enrollment_summary(self, actor, selected, visible):
+        with self.database.transaction(read_only=True) as session:
+            self._professor(session, actor)
+            if not visible or not set(selected).issubset(visible):
+                raise ValueError("Selected sections must be visible course sections.")
+            _, counts, _ = self._coordinated_course(session, actor, visible)
+            if selected:
+                students, _ = _cohort(session, selected)
+                count = len(students)
+            else:
+                count = 0
+            return {str(key): value for key, value in counts.items()}, count
+
+    def section_instructors(self, actor, section_ids):
+        with self.database.transaction(read_only=True) as session:
+            self._professor(session, actor)
+            if not section_ids:
+                return {}
+            rows = session.execute(select(TeachingAssignment.section_id, TeachingAssignment.published_name)
+                .where(TeachingAssignment.section_id.in_(section_ids)).order_by(
+                    TeachingAssignment.section_id, TeachingAssignment.ordinal)).all()
+            result = defaultdict(list)
+            for section_id, name in rows:
+                if name and name not in result[section_id]:
+                    result[section_id].append(name)
+            return {key: ", ".join(names) for key, names in result.items()}
+
+    def coordination_context(self, actor, identity):
+        with self.database.transaction(read_only=True) as session:
+            exam = session.get(ExamSitting, identity)
+            if not exam or exam.status != "Pending" or exam.owner_id == actor:
+                return None
+            item = next((row for row in (exam.coordination_consents or [])
+                         if row.get("instructor_id") == actor), None)
+            if item is None:
+                return None
+            assigned = session.scalar(select(TeachingAssignment.section_id).where(
+                TeachingAssignment.user_id == actor,
+                TeachingAssignment.section_id.in_(exam.section_ids)).limit(1))
+            if assigned is None:
+                return None
+            crns = list(session.scalars(select(CourseSection.crn).where(
+                CourseSection.id.in_(exam.section_ids)).order_by(CourseSection.crn)))
+            return exam, session.get(Course, exam.course_id), item["status"], crns
+
+    def respond_coordination(self, actor, identity, approve):
+        with self.database.transaction() as session:
+            exam = session.scalar(select(ExamSitting).where(ExamSitting.id == identity).with_for_update())
+            if not exam or exam.status != "Pending":
+                raise LookupError("This examination coordination request is no longer pending.")
+            item = next((row for row in (exam.coordination_consents or [])
+                         if row.get("instructor_id") == actor), None)
+            if item is None or session.scalar(select(TeachingAssignment.section_id).where(
+                    TeachingAssignment.user_id == actor, TeachingAssignment.section_id.in_(exam.section_ids)).limit(1)) is None:
+                raise LookupError("This examination coordination request is unavailable.")
+            if item["status"] != "Pending":
+                raise ValueError("You have already responded to this coordination request.")
+            consents = [dict(row) for row in exam.coordination_consents]
+            next(row for row in consents if row["instructor_id"] == actor)["status"] = "Approved" if approve else "Declined"
+            exam.coordination_consents = consents
+            from .notification_service import publish_exam_event
+            publish_exam_event(session, exam, actor, "Coordination", [exam.owner_id])
 
     def admin_index(self, actor):
         with self.database.transaction(read_only=True) as session:
-            administrator(session, actor)
-            own = _faculty(session, actor)
-            if not own:
-                _admin_faculty(session, actor, None)
+            scope = administrator(session, actor)
             faculties = [row for row in session.scalars(select(OrganizationUnit).where(
                 OrganizationUnit.unit_type == "Faculty").order_by(OrganizationUnit.name))
-                if not own or row.id == own]
+                if scope.global_access or scope.allows_unit(row.id)]
             ids = [row.id for row in faculties]
             plans = session.scalars(select(ExamPlan).where(ExamPlan.faculty_id.in_(ids)).order_by(ExamPlan.id.desc())).all()
             pending = self._sittings(session, ExamSitting.faculty_id.in_(ids), ExamSitting.plan_id.is_(None))
@@ -283,20 +464,210 @@ class ExaminationService:
         return session.execute(select(ExamSitting, Course).join(Course, Course.id == ExamSitting.course_id)
             .where(*scope).order_by(ExamSitting.start_at, ExamSitting.id)).all()
 
-    def decide(self, actor, identity, approve):
+    def decide(self, actor, identity, approve, revision=None):
         with self.database.transaction() as session:
             state = state_row(session, True)
-            exam = session.get(ExamSitting, identity)
+            exam = session.scalar(select(ExamSitting).where(ExamSitting.id == identity).with_for_update())
             if not exam or exam.plan_id or exam.status != "Pending":
                 raise LookupError("This examination no longer awaits review.")
             _admin_faculty(session, actor, exam.faculty_id)
+            if revision is None or revision != exam.publication_revision:
+                raise ValueError("This examination changed after the review page was opened. Reload it before deciding.")
             if approve:
-                assigned_course(session, exam.owner_id, exam.section_ids, lock=True)
+                _, _, required = self._coordinated_course(session, exam.owner_id, exam.section_ids, lock=True)
+                decisions = {item["instructor_id"]: item["status"] for item in (exam.coordination_consents or [])}
+                if any(decisions.get(uid) != "Approved" for uid in required):
+                    raise ValueError("All co-instructors must consent before faculty approval.")
                 self._recheck(session, exam)
                 state.calendar_revision += 1
             exam.status = "Approved" if approve else "Rejected"
             if approve:
                 self._notify(session, exam, actor, "Published")
+            else:
+                self._notify(session, exam, actor, "Rejected")
+
+    def owner_edit_context(self, actor, identity):
+        with self.database.transaction(read_only=True) as session:
+            self._professor(session, actor)
+            exam = session.get(ExamSitting, identity)
+            if (exam is None or exam.plan_id is not None or exam.owner_id != actor
+                    or exam.status not in ("Pending", "Approved", "Rejected")
+                    or exam.status == "Approved" and exam.start_at <= datetime.now(timezone.utc)):
+                raise LookupError("This examination cannot be edited.")
+            self._coordinated_course(session, actor, exam.section_ids)
+            return exam, session.get(Course, exam.course_id)
+
+    def edit_owned(self, actor, identity, revision, sections, duration, exam_type, start, rooms, feature=""):
+        if exam_type not in TYPES or feature not in FEATURES:
+            raise ValueError("Choose a supported examination type and facility.")
+        with self.database.transaction() as session:
+            state = state_row(session, True)
+            exam = session.scalar(select(ExamSitting).where(ExamSitting.id == identity).with_for_update())
+            if exam is None or exam.plan_id is not None or exam.owner_id != actor:
+                raise LookupError("This examination is unavailable.")
+            self._professor(session, actor)
+            if revision != exam.publication_revision:
+                raise ValueError("This examination changed. Reload it before editing.")
+            if exam.status not in ("Pending", "Approved", "Rejected"):
+                raise ValueError("This examination can no longer be edited.")
+            if exam.status == "Approved" and exam.start_at <= datetime.now(timezone.utc):
+                raise ValueError("Completed examinations are read-only.")
+            if not sections or len(sections) != len(set(sections)):
+                raise ValueError("Choose one or more distinct course sections.")
+            _, _, co_instructors = self._coordinated_course(session, actor, sections, lock=True)
+            if exam.status == "Approved":
+                prior = {row["instructor_id"] for row in (exam.coordination_consents or [])
+                         if row.get("status") == "Approved"}
+                if not co_instructors.issubset(prior):
+                    raise ValueError("New co-instructors must consent before a published examination can be revised.")
+            students, teachers = _cohort(session, sections)
+            if not students:
+                raise ValueError("The selected sections have no enrollments.")
+            candidate = SimpleNamespace(id=exam.id, section_ids=list(sections), duration=duration,
+                exam_type=exam_type, requirements=feature, shared=exam.shared, people=sorted(students | teachers))
+            end = start + _duration(duration)
+            availability = ExamAvailability(session, start, end, candidate.people, faculty_id=exam.faculty_id,
+                                            excluding=[exam.id])
+            _validate_option(availability, candidate, start, rooms, len(students))
+            payload = dict(section_ids=sorted(sections), duration=duration, exam_type=exam_type,
+                requirements=feature, start_at=candidate.start_at.isoformat(), end_at=candidate.end_at.isoformat(),
+                rooms=candidate.rooms)
+            if exam.status == "Approved":
+                if session.scalar(select(ExamRevision.id).where(ExamRevision.sitting_id == exam.id,
+                        ExamRevision.status == "Pending")):
+                    raise ValueError("A revision is already awaiting faculty approval.")
+                session.add(ExamRevision(sitting_id=exam.id, owner_id=actor,
+                    base_revision=exam.publication_revision, payload=payload, status="Pending"))
+            else:
+                exam.section_ids = candidate.section_ids
+                exam.people = candidate.people
+                exam.duration, exam.exam_type, exam.requirements = duration, exam_type, feature
+                exam.start_at, exam.end_at, exam.rooms = candidate.start_at, candidate.end_at, candidate.rooms
+                exam.status = "Pending"
+                exam.publication_revision += 1
+                exam.coordination_consents = [{"instructor_id": uid, "status": "Pending"}
+                                              for uid in sorted(co_instructors)]
+                assign_seating(session, exam, students)
+                if co_instructors:
+                    from .notification_service import publish_exam_event
+                    publish_exam_event(session, exam, actor, "Coordination", co_instructors)
+
+    def reallocate_owned(self, actor, identity, revision):
+        """Rebuild a professor-owned exam's rooms against the current roster."""
+        with self.database.transaction() as session:
+            state_row(session, True)
+            exam = session.scalar(select(ExamSitting).where(ExamSitting.id == identity).with_for_update())
+            if exam is None or exam.plan_id is not None or exam.owner_id != actor:
+                raise LookupError("This examination is unavailable.")
+            self._professor(session, actor)
+            if revision != exam.publication_revision:
+                raise ValueError("This examination changed. Reload it before updating room allocation.")
+            if exam.status not in ("Pending", "Approved", "Rejected"):
+                raise ValueError("This examination can no longer be reallocated.")
+            if exam.start_at is None or exam.end_at is None or exam.start_at <= datetime.now(timezone.utc):
+                raise ValueError("Room allocation can only be updated for a scheduled upcoming examination.")
+            _, _, co_instructors = self._coordinated_course(session, actor, exam.section_ids, lock=True)
+            students, teachers = _cohort(session, exam.section_ids)
+            if not students:
+                raise ValueError("The selected sections have no current enrollments.")
+            if exam.status == "Approved":
+                approved = {item["instructor_id"] for item in (exam.coordination_consents or [])
+                            if item.get("status") == "Approved"}
+                if not co_instructors.issubset(approved):
+                    raise ValueError("All current co-instructors must consent before this revision can be approved.")
+                if session.scalar(select(ExamRevision.id).where(ExamRevision.sitting_id == exam.id,
+                        ExamRevision.status == "Pending")):
+                    raise ValueError("A revision is already awaiting faculty approval.")
+            people = sorted(students | teachers)
+            availability = ExamAvailability(session, exam.start_at, exam.end_at, people,
+                                            faculty_id=exam.faculty_id, excluding=[exam.id])
+            options = availability.options([(exam.start_at, exam.end_at)], people, len(students),
+                shared=exam.shared, feature=exam.requirements, limit=1)
+            if not options:
+                raise ValueError("No conflict-free examination rooms with enough usable seats are available at this time.")
+            room_ids = [room["id"] for room in options[0]["rooms"]]
+            candidate = SimpleNamespace(id=exam.id, section_ids=list(exam.section_ids), duration=exam.duration,
+                exam_type=exam.exam_type, requirements=exam.requirements, shared=exam.shared, people=people,
+                start_at=exam.start_at, end_at=exam.end_at, rooms=[])
+            _validate_option(availability, candidate, exam.start_at, room_ids, len(students))
+            payload = dict(section_ids=list(exam.section_ids), duration=exam.duration, exam_type=exam.exam_type,
+                requirements=exam.requirements, start_at=candidate.start_at.isoformat(),
+                end_at=candidate.end_at.isoformat(), rooms=candidate.rooms)
+            if exam.status == "Approved":
+                session.add(ExamRevision(sitting_id=exam.id, owner_id=actor,
+                    base_revision=exam.publication_revision, payload=payload, status="Pending"))
+                return "revision"
+            exam.people = people
+            exam.rooms = candidate.rooms
+            exam.status = "Pending"
+            exam.publication_revision += 1
+            assign_seating(session, exam, students)
+            return "pending"
+
+    def withdraw_owned(self, actor, identity, revision):
+        with self.database.transaction() as session:
+            state = state_row(session, True)
+            exam = session.scalar(select(ExamSitting).where(ExamSitting.id == identity).with_for_update())
+            if exam is None or exam.plan_id is not None or exam.owner_id != actor:
+                raise LookupError("This examination is unavailable.")
+            self._professor(session, actor)
+            if revision != exam.publication_revision:
+                raise ValueError("This examination changed. Reload it before cancelling.")
+            if exam.status in ("Pending", "Rejected"):
+                exam.status = "Cancelled"
+                exam.publication_revision += 1
+                session.query(ExamRevision).filter(ExamRevision.sitting_id == exam.id,
+                    ExamRevision.status == "Pending").update({ExamRevision.status: "Withdrawn"})
+                return
+            if exam.status != "Approved" or exam.start_at <= datetime.now(timezone.utc):
+                raise ValueError("Only pending or upcoming approved examinations can be cancelled.")
+            session.query(ExamRevision).filter(ExamRevision.sitting_id == exam.id,
+                ExamRevision.status == "Pending").update({ExamRevision.status: "Withdrawn"})
+            exam.status = "Cancelled"
+            self._notify(session, exam, actor, "Cancelled")
+            state.calendar_revision += 1
+
+    def pending_revisions(self, actor):
+        with self.database.transaction(read_only=True) as session:
+            scope = administrator(session, actor)
+            query = (select(ExamRevision, ExamSitting, Course).join(ExamSitting,
+                ExamSitting.id == ExamRevision.sitting_id).join(Course, Course.id == ExamSitting.course_id)
+                .where(ExamRevision.status == "Pending", ExamSitting.status == "Approved"))
+            if not scope.global_access:
+                query = query.where(ExamSitting.faculty_id.in_(scope.unit_ids))
+            return session.execute(query.order_by(ExamRevision.created_at, ExamRevision.id)).all()
+
+    def decide_revision(self, actor, revision_id, approve):
+        with self.database.transaction() as session:
+            state = state_row(session, True)
+            change = session.scalar(select(ExamRevision).where(ExamRevision.id == revision_id).with_for_update())
+            if change is None or change.status != "Pending":
+                raise LookupError("This examination revision no longer awaits review.")
+            exam = session.scalar(select(ExamSitting).where(ExamSitting.id == change.sitting_id).with_for_update())
+            _admin_faculty(session, actor, exam.faculty_id)
+            if exam.status != "Approved" or exam.publication_revision != change.base_revision:
+                raise ValueError("The published examination changed. This revision is stale.")
+            if not approve:
+                change.status = "Rejected"
+                return
+            if exam.start_at <= datetime.now(timezone.utc):
+                raise ValueError("Completed examinations are read-only.")
+            old_students = self._seat_students(session, exam)
+            payload = change.payload
+            _, _, required = self._coordinated_course(session, exam.owner_id, payload["section_ids"], lock=True)
+            decisions = {item["instructor_id"]: item["status"] for item in (exam.coordination_consents or [])}
+            if any(decisions.get(uid) != "Approved" for uid in required):
+                raise ValueError("All current co-instructors must consent before this revision is approved.")
+            exam.section_ids = payload["section_ids"]
+            exam.duration, exam.exam_type = payload["duration"], payload["exam_type"]
+            exam.requirements = payload["requirements"]
+            exam.start_at, exam.end_at = datetime.fromisoformat(payload["start_at"]), datetime.fromisoformat(payload["end_at"])
+            students, teachers = _cohort(session, exam.section_ids)
+            exam.people = sorted(students | teachers)
+            self._recheck(session, exam, start=exam.start_at, rooms=[item["id"] for item in payload["rooms"]])
+            change.status = "Approved"
+            self._notify(session, exam, actor, "Changed", old_students)
+            state.calendar_revision += 1
 
     @staticmethod
     def _seat_students(session, exam):
@@ -305,7 +676,7 @@ class ExaminationService:
 
     def _notify(self, session, exam, actor, kind, previous=()):
         from .notification_service import publish_exam_event
-        publish_exam_event(session, exam, actor, kind, self._seat_students(session, exam).union(previous))
+        publish_exam_event(session, exam, actor, kind, self._seat_students(session, exam).union(previous, {exam.owner_id}))
 
     def update_published(self, actor, identity, revision, action, start, rooms):
         if action not in ("cancel", "reschedule") or (action == "reschedule" and start is None):
@@ -323,6 +694,8 @@ class ExaminationService:
             if exam.publication_revision != revision:
                 raise ValueError("Reload the examination to review the latest published revision.")
             if action == "cancel":
+                session.query(ExamRevision).filter(ExamRevision.sitting_id == exam.id,
+                    ExamRevision.status == "Pending").update({ExamRevision.status: "Withdrawn"})
                 exam.status = "Cancelled"
                 self._notify(session, exam, actor, "Cancelled")
             else:
@@ -340,6 +713,8 @@ class ExaminationService:
                         raise ValueError("Choose an included day within the published examination period.")
                     excluded = settings["excluded_rooms"]
                 self._recheck(session, exam, start=start, rooms=rooms, excluded=excluded)
+                session.query(ExamRevision).filter(ExamRevision.sitting_id == exam.id,
+                    ExamRevision.status == "Pending").update({ExamRevision.status: "Withdrawn"})
                 self._notify(session, exam, actor, "Changed", previous)
             state.calendar_revision += 1
 
@@ -366,7 +741,7 @@ class ExaminationService:
         if start is None:
             raise ValueError("Assign a time and classrooms to every examination before publishing.")
         availability = availability or ExamAvailability(session, start, start + _duration(exam.duration),
-                                                       exam.people, excluding=[exam.id])
+                                                       exam.people, faculty_id=exam.faculty_id, excluding=[exam.id])
         _validate_option(availability, exam, start, rooms if rooms is not None else [room["id"] for room in exam.rooms],
                          len(students), planned, excluded)
         assign_seating(session, exam, students, planned)
@@ -384,7 +759,15 @@ class ExaminationService:
                 self._professor(session, actor)
                 if exam.plan_id is not None and exam.status not in ("Approved", "Cancelled"):
                     raise PermissionError("Faculty examinations are visible to instructors after publication.")
-                assigned_course(session, actor, exam.section_ids)
+                assigned_now = session.scalar(select(TeachingAssignment.section_id).where(
+                    TeachingAssignment.user_id == actor, TeachingAssignment.section_id.in_(exam.section_ids)).limit(1))
+                coordinated = assigned_now is not None and any(
+                    item.get("instructor_id") == actor and item.get("status") == "Approved"
+                    for item in (exam.coordination_consents or []))
+                if exam.owner_id != actor and not coordinated:
+                    assigned_course(session, actor, exam.section_ids)
+                elif exam.owner_id == actor:
+                    self._coordinated_course(session, actor, exam.section_ids)
             editable = exam.status in ("Draft", "Pending") and exam.start_at is not None and not exam.locked
             editable = editable and (administration or (exam.plan_id is None and exam.owner_id == actor))
             siblings = list(session.scalars(select(ExamSitting).where(
@@ -394,7 +777,60 @@ class ExaminationService:
                     raise ValueError("Only scheduled, unlocked examinations awaiting publication can be edited.")
                 students, _ = _cohort(session, exam.section_ids)
                 assign_seating(session, exam, students, siblings, regenerate=action == "regenerate", move=move)
-            return exam, session.get(Course, exam.course_id), seating_view(session, exam, siblings), editable
+            course = session.get(Course, exam.course_id)
+            crns = list(session.scalars(select(CourseSection.crn).where(CourseSection.id.in_(exam.section_ids))
+                                        .order_by(CourseSection.crn)))
+            return exam, course, seating_view(session, exam, siblings), editable, crns
+
+    def seating_allocation_status(self, exam, rooms):
+        """Compare the saved seats with today's roster and the allocated rooms' usable capacity."""
+        with self.database.transaction(read_only=True) as session:
+            students, teachers = _cohort(session, exam.section_ids)
+            assigned_rows = list(session.scalars(select(ExamSeat.student_id).where(ExamSeat.sitting_id == exam.id)))
+            assigned = set(assigned_rows)
+            allocated_ids = {room["id"] for room in (exam.rooms or [])}
+            if exam.start_at is not None and exam.end_at is not None:
+                people = sorted(students | teachers)
+                availability = ExamAvailability(session, exam.start_at, exam.end_at, people,
+                                                faculty_id=exam.faculty_id, excluding=[exam.id])
+                free = dict(availability.free(exam.start_at, exam.end_at, people, exam.shared,
+                                               exam.requirements))
+                usable = sum(free.get(identity, 0) for identity in allocated_ids)
+            else:
+                capacities = {resource.id: exam_capacity(resource.capacity, layout)
+                    for resource, layout in session.execute(select(Resource, ClassroomSeating)
+                        .join(ClassroomSeating, ClassroomSeating.resource_id == Resource.id)
+                        .where(Resource.id.in_(allocated_ids)))} if allocated_ids else {}
+                usable = sum(capacities.values())
+            valid_layout = {room["id"] for room in rooms} == allocated_ids
+            visible_rows = []
+            for room in rooms:
+                for row in room["rows"]:
+                    for block in row["blocks"]:
+                        for seat in block:
+                            if seat["student"]:
+                                if seat["unavailable"] or seat["reserved"]:
+                                    valid_layout = False
+                                visible_rows.append(seat["student"]["id"])
+            visible = set(visible_rows)
+            roster_mismatch = (students != assigned or visible != students
+                               or len(assigned_rows) != len(students) or len(visible_rows) != len(students))
+            shortage = max(0, len(students) - usable)
+            return dict(current_enrollment=len(students), usable_exam_seats=usable, shortage=shortage,
+                roster_mismatch=roster_mismatch, valid_layout=valid_layout,
+                requires_update=roster_mismatch or shortage > 0 or not valid_layout)
+
+    @staticmethod
+    def validate_seating_export_status(status):
+        if status["roster_mismatch"]:
+            raise ValueError("Current enrollment no longer matches this seating plan. Update room allocation and regenerate seating before downloading the PDF.")
+        if status["shortage"]:
+            raise ValueError("The allocated classrooms do not have enough examination seats. Update room allocation before downloading the PDF.")
+        if not status["valid_layout"]:
+            raise ValueError("An allocated classroom no longer has a valid seating layout. Update room allocation before downloading the PDF.")
+
+    def validate_seating_export(self, exam, rooms):
+        self.validate_seating_export_status(self.seating_allocation_status(exam, rooms))
 
     def sections(self, actor, faculty):
         with self.database.transaction(read_only=True) as session:
@@ -471,7 +907,8 @@ class ExaminationService:
             for exam in exams:
                 students, teachers = _cohort(session, exam.section_ids)
                 exam.people = sorted(students | teachers)
-            available = ExamAvailability(session, left, right, {uid for exam in exams for uid in exam.people})
+            available = ExamAvailability(session, left, right, {uid for exam in exams for uid in exam.people},
+                                         faculty_id=plan.faculty_id)
             if action in ("generate", "publish"):
                 locked = [exam for exam in exams if exam.locked] if action == "generate" else exams
                 reserved = []

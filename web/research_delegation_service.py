@@ -6,7 +6,7 @@ from sqlalchemy import case, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import aliased
 
-from .academic_eligibility import administrator
+from .academic_eligibility import administrator, require_unit_scope
 from .delegation_access import eligible_people, require_party, visible_associations
 from .persistence.models import (DELEGATED_STATES, DelegatedResearchEvent, DelegatedResearchTask,
                                  Notification, ResearchAssociation, User)
@@ -24,22 +24,30 @@ class ResearchAssociationService:
 
     def directory(self, actor):
         with self.database.transaction(read_only=True) as session:
-            administrator(session, actor)
+            scope = administrator(session, actor)
             professor, assistant = aliased(User), aliased(User)
-            rows = list(session.execute(select(ResearchAssociation, professor.name, assistant.name)
+            query = (select(ResearchAssociation, professor.name, assistant.name)
                 .join(professor, professor.id == ResearchAssociation.professor_id)
-                .join(assistant, assistant.id == ResearchAssociation.assistant_id)
-                .order_by(ResearchAssociation.revoked_at.is_not(None), ResearchAssociation.id.desc())))
-            active_ids = set(session.scalars(select(ResearchAssociation.id).where(*visible_associations())))
-            people = {side: list(session.execute(eligible_people(side).order_by(User.name, User.id)))
-                      for side in ("professor", "assistant")}
+                .join(assistant, assistant.id == ResearchAssociation.assistant_id))
+            if not scope.global_access:
+                query = query.where(professor.primary_unit_id.in_(scope.unit_ids), assistant.primary_unit_id.in_(scope.unit_ids))
+            rows = list(session.execute(query.order_by(ResearchAssociation.revoked_at.is_not(None), ResearchAssociation.id.desc())))
+            active_ids = {association.id for association, _, _ in rows if association.revoked_at is None}
+            people = {}
+            for side in ("professor", "assistant"):
+                people_query = eligible_people(side)
+                if not scope.global_access:
+                    people_query = people_query.where(User.primary_unit_id.in_(scope.unit_ids))
+                people[side] = list(session.execute(people_query.order_by(User.name, User.id)))
             return dict(rows=rows, active_ids=active_ids, **people)
 
     def create(self, actor, professor, assistant):
         _identifier(professor, 2147483647)
         _identifier(assistant, 2147483647)
         with self.database.transaction() as session:
-            administrator(session, actor)
+            scope = administrator(session, actor)
+            for user_id in (professor, assistant):
+                require_unit_scope(scope, session.scalar(select(User.primary_unit_id).where(User.id == user_id)))
             require_party(session, professor, "professor", lock=True)
             require_party(session, assistant, "assistant", lock=True)
             association = session.scalar(insert(ResearchAssociation).values(
@@ -53,10 +61,12 @@ class ResearchAssociationService:
     def revoke(self, actor, key):
         _identifier(key)
         with self.database.transaction() as session:
-            administrator(session, actor)
+            scope = administrator(session, actor)
             association = session.get(ResearchAssociation, key, with_for_update=True)
             if association is None:
                 raise ResearchTaskMissing("This association is unavailable.")
+            for user_id in (association.professor_id, association.assistant_id):
+                require_unit_scope(scope, session.scalar(select(User.primary_unit_id).where(User.id == user_id)))
             if association.revoked_at is None:
                 association.revoked_by = actor
                 association.revoked_at = datetime.now(timezone.utc)

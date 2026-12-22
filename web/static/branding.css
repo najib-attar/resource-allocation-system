@@ -1,0 +1,12 @@
+.brand-lockup-stack { display: grid; gap: 3px; min-width: 0; }
+.brand-lockup-compact { display: inline-flex; align-items: center; gap: 10px; min-width: 0; line-height: 1.15; }
+.brand-mark { display: block; flex: 0 0 42px; width: 42px; height: 27px; object-fit: contain; }
+.brand-copy { display: grid; min-width: 0; gap: 2px; }
+.brand-name { color: inherit; font-size: 15px; font-weight: 750; letter-spacing: -.01em; }
+.brand-slogan { color: inherit; font-size: 9px; font-weight: 400; letter-spacing: 0; opacity: .82; white-space: nowrap; }
+.brand-lockup-image { display: block; width: min(100%, 188px); height: auto; object-fit: contain; object-position: left center; }
+.login-brand .brand-lockup-image { width: min(100%, 330px); }
+@media (max-width: 900px) {
+  .student-mobile-brand .brand-mark { flex-basis: 32px; width: 32px; height: 21px; }
+  .student-mobile-brand .brand-slogan { display: none; }
+}

@@ -5,6 +5,7 @@
 {% else %}
 <section class="panel"><h2>{{ heading }}</h2>
 {% endif %}
+    {% if history_revision is defined and history_revision %}<p class="student-card-note">Revision {{ history_revision }}</p>{% endif %}
     <p>History is retained after a decision. The request's status above is its current state.</p>
     <ol{% if history_collapsed %} class="workspace-timeline"{% endif %}>
     {% for event in item.history %}

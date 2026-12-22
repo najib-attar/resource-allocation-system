@@ -1,5 +1,5 @@
 {% extends 'service_base.html' %}
-{% block title %}Meeting rescheduling | Campus Space{% endblock %}
+{% block title %}Meeting rescheduling{% endblock %}
 {% block page_heading %}Meeting rescheduling{% endblock %}
 {% block service_intro %}{{ meeting.purpose }}{% endblock %}
 {% block service_actions %}<a class="button-secondary" href="{{ url_for('group_meetings.detail', meeting_id=meeting.id) }}">Meeting details</a>{% endblock %}

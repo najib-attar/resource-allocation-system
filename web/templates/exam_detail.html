@@ -3,7 +3,36 @@
 {% block page_heading %}{{ course.code }} · {{ exam.exam_type }}{% endblock %}
 {% block service_intro %}{{ course.title }} · {{ exam.status }}{% endblock %}
 {% block service_actions %}
-<a class="service-button" href="{{ url_for('administration.examination_plan', identity=exam.plan_id) if administration and exam.plan_id else url_for('administration.examinations' if administration else 'professor.examinations') }}">Back to examinations</a>
+<div class="exam-detail-actions">
+  <a class="service-button" href="{{ url_for('administration.examination_plan', identity=exam.plan_id) if administration and exam.plan_id else url_for('administration.examinations' if administration else 'professor.examinations') }}">Back to examinations</a>
+  {% if owner_editable %}<a class="service-button" href="{{ url_for('professor.examinations', edit=exam.id) }}">Edit examination</a>{% endif %}
+  {% if owner_editable or admin_cancelable %}
+    <button class="button-danger" type="button" data-exam-cancel-open>Cancel examination</button>
+    <dialog class="exam-cancel-dialog" data-exam-cancel-dialog aria-labelledby="exam-cancel-title">
+      <button class="exam-dialog-close" type="button" aria-label="Close" data-exam-cancel-close>&times;</button>
+      <p class="exam-dialog-icon" aria-hidden="true">!</p>
+      <h2 id="exam-cancel-title">Cancel examination?</h2>
+      <strong>{{ course.code }} · {{ course.title }}</strong>
+      <p class="exam-dialog-status">{{ exam.exam_type }} · {{ exam.status }}</p>
+      {% if exam.status == 'Pending' %}
+        <p>This pending examination request will be withdrawn. Any associated reservation holds will be released.</p>
+      {% elif exam.status == 'Rejected' %}
+        <p>This rejected examination request will be withdrawn. Any associated reservation holds will be released.</p>
+      {% else %}
+        <p>This examination will be cancelled, its room reservations released, and affected students and relevant staff notified.</p>
+      {% endif %}
+      <div class="exam-dialog-actions">
+        <button class="button-secondary" type="button" data-exam-cancel-close>Keep examination</button>
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="revision" value="{{ exam.publication_revision }}">
+          <button class="button-danger" name="action" value="{{ 'cancel' if administration else 'owner_cancel' }}">Cancel examination</button>
+        </form>
+      </div>
+    </dialog>
+  {% endif %}
+</div>
+<script src="{{ url_for('static', filename='exam-detail.js') }}" defer></script>
 {% endblock %}
 {% block service_content %}
 <nav class="service-tabs" aria-label="Examination details">
@@ -11,13 +40,35 @@
   <a href="{{ url_for(endpoint, identity=exam.id, tab='seating') }}"{% if tab == 'seating' %} aria-current="page"{% endif %}>Seating Plan</a>
 </nav>
 {% if error %}<p class="service-notice" role="alert">{{ error }}</p>{% endif %}
+{% if tab == 'seating' and allocation.requires_update %}
+  <section class="exam-allocation-warning" role="alert">
+    <h2>Examination allocation needs updating</h2>
+    {% if allocation.roster_mismatch %}<p>Current enrollment has changed since this seating plan was created. Reallocate rooms and seating before approval or PDF download.</p>{% endif %}
+    {% if allocation.shortage %}<p>The allocated classrooms do not have enough usable examination seats for the current roster.</p>{% endif %}
+    {% if not allocation.valid_layout %}<p>An allocated classroom is missing a valid physical seating layout or contains an unavailable assigned seat.</p>{% endif %}
+    <dl class="exam-allocation-metrics">
+      <div><dt>Current enrollment</dt><dd>{{ allocation.current_enrollment }}</dd></div>
+      <div><dt>Usable examination seats</dt><dd>{{ allocation.usable_exam_seats }}</dd></div>
+      <div><dt>Capacity shortage</dt><dd>{{ allocation.shortage }}</dd></div>
+    </dl>
+    {% if owner_editable %}
+      {% if exam.status == 'Approved' %}<p>Room changes will be submitted as a revision. The current approved allocation remains active until faculty approval.</p>{% else %}<p>Room allocation and seating will be updated together and sent back for faculty approval.</p>{% endif %}
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="revision" value="{{ exam.publication_revision }}">
+        <button class="button-primary" name="action" value="reallocate">{{ 'Propose room reallocation' if exam.status == 'Approved' else 'Update room allocation' }}</button>
+      </form>
+    {% endif %}
+  </section>
+{% endif %}
 {% if tab != 'seating' %}
   <section class="panel"><h2>Examination details</h2>
     <p>{{ exam.start_at|university_range(exam.end_at) if exam.start_at else 'Unscheduled' }} · {{ exam.duration }} min</p>
     <p>{{ exam.rooms|map(attribute='name')|join(', ') or 'No classrooms allocated' }}</p>
+    {% if exam.status == 'Pending' and exam.coordination_consents %}<p class="service-notice" role="status">Awaiting co-instructor consent · {{ exam.coordination_consents|selectattr('status', 'equalto', 'Pending')|list|length }} pending</p>{% endif %}
   </section>
   {% if administration and exam.status == 'Approved' %}
-  <details class="panel"><summary>Change or cancel published examination</summary>
+  <details class="panel"><summary>Change published examination</summary>
     <form method="post" class="service-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="revision" value="{{ exam.publication_revision }}">
@@ -25,23 +76,23 @@
       <label>Classroom IDs (comma-separated) <input name="rooms" value="{{ exam.rooms|map(attribute='id')|join(', ') }}" required></label>
       <button class="button-primary" name="action" value="reschedule">Publish changes</button>
     </form>
-    <form method="post" class="service-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <input type="hidden" name="revision" value="{{ exam.publication_revision }}">
-      <label><input type="checkbox" required> Confirm cancellation and notify enrolled students</label>
-      <button class="button-secondary" name="action" value="cancel">Cancel examination</button>
-    </form>
   </details>
   {% endif %}
 {% else %}
   {% if rooms %}
-    <div class="service-actions">
-      <form method="get" class="service-actions" role="search">
+    <div class="exam-toolbar">
+      <form method="get" class="exam-toolbar-search" role="search">
         <input type="hidden" name="tab" value="seating">
         <label>Student name or ID <input type="search" name="student" value="{{ query }}"></label>
         <button class="button-secondary">Search</button>
       </form>
-      <a class="service-button" href="{{ url_for(endpoint, identity=exam.id, format='pdf') }}">Download PDF</a>
+      <div class="exam-toolbar-actions">
+        {% if editable and not allocation.requires_update %}<form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="button-secondary" name="action" value="regenerate">Regenerate seating</button>
+        </form>{% endif %}
+        {% if pdf_valid|default(true) %}<a class="service-button" href="{{ url_for(endpoint, identity=exam.id, format='pdf') }}">Download PDF</a>{% endif %}
+      </div>
     </div>
     {% if query %}<section class="panel"><h2>Student search results</h2><ul>
       {% for student, room_name, row_label, seat in students if query|lower in student.number|lower or query|lower in student.name|lower %}
@@ -51,11 +102,7 @@
   {% else %}
     <p class="service-notice">No seating plan is available for this examination.</p>
   {% endif %}
-  {% if editable %}
-    <form method="post" class="service-actions">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="button-secondary" name="action" value="regenerate">Regenerate seating</button>
-    </form>
+  {% if editable and not allocation.requires_update %}
     {% if students %}<details class="panel"><summary>Move or swap a student</summary>
       <form method="post" class="service-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

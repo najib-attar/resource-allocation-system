@@ -1,30 +1,39 @@
 <!doctype html>
+{% from 'components/_brand.html' import brand %}
+{% from 'components/ui.html' import icon %}
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Sign in | Campus Space</title>
-    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+    <title>Sign in | CampusFlow</title>
+    <link rel="icon" href="{{ url_for('static', filename='brand/campusflow-favicon.png') }}" type="image/png" sizes="64x64">
     <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='branding.css') }}">
     <script src="{{ url_for('static', filename='login.js') }}" defer></script>
 </head>
 <body class="login-page">
+    {% set login = true %}{% include 'components/_language_selector.html' %}
     <a class="login-skip" href="#main-content">Skip to sign in</a>
     <main id="main-content" class="login-container" tabindex="-1">
-        <div class="login-brand"><span class="login-mark" aria-hidden="true">U</span><span>Campus Space</span></div>
-        <p class="login-eyebrow">University account</p>
-        <h1>Sign in.</h1>
-        <p class="login-intro">Use the university account provided to you.</p>
+        <div class="login-brand">{{ brand(lockup=true) }}</div>
+        <h1>Sign in</h1>
+        <p class="login-intro">Sign in with your university account.</p>
         {% if error %}<div class="login-error" id="sign-in-error" role="alert" tabindex="-1"><strong>Unable to sign in</strong><p>{{ error }}</p></div>{% endif %}
         <form method="post" action="{{ url_for('login', next=request.args.get('next')) }}" id="login-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <label for="username">Username</label>
             <input id="username" name="username" autocomplete="username" placeholder="University username" required maxlength="100" value="{{ request.form.get('username', '') }}"{% if error %} aria-describedby="sign-in-error"{% endif %}>
             <label for="password">Password</label>
-            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Password" required maxlength="256"{% if error %} aria-describedby="sign-in-error"{% endif %}>
-            <label class="login-show" for="show-password"><input id="show-password" type="checkbox" aria-controls="password">Show password</label>
-            <button type="submit">Sign in</button>
+            <div class="login-password-field">
+                <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required maxlength="256"{% if error %} aria-describedby="sign-in-error"{% endif %}>
+                <button class="login-password-toggle" type="button" id="toggle-password" aria-label="Show password" aria-controls="password" aria-pressed="false">
+                    <span class="login-password-show-icon" aria-hidden="true">{{ icon('eye', 20) }}</span>
+                    <span class="login-password-hide-icon" aria-hidden="true" hidden>{{ icon('eye-off', 20) }}</span>
+                </button>
+            </div>
+            <button class="login-submit" type="submit">Sign in</button>
         </form>
+        <footer class="login-footer"><small>© CampusFlow</small></footer>
     </main>
 </body>
 </html>

@@ -1,5 +1,6 @@
 {% extends 'service_base.html' %}
-{% block title %}My Courses | Campus Space{% endblock %}
+{% from 'courses/_timetable.html' import section_cards %}
+{% block title %}My Courses{% endblock %}
 {% block page_heading %}My Courses{% endblock %}
 {% block service_actions %}<a class="service-button" href="{{ url_for('calendar.index') }}">University Calendar</a>
 {% if schedule.classes %}<a class="service-button" href="{{ url_for('courses.download_week', date=schedule.week.date) }}">Export dated week (.ics)</a>{% endif %}{% endblock %}
@@ -31,10 +32,7 @@
   {% endfor %}
   {% else %}<p class="service-empty">No weekly classes are recorded for your enrolled courses.</p>{% endif %}
 </section>
-<section class="panel"><h2>Enrolled courses</h2>
-  {% for section in schedule.sections %}
-  <article class="service-person"><div><a href="{{ url_for('courses.detail', course_id=section.course.id, _anchor='section-' ~ section.id) }}">{{ section.course.code }} · {{ section.title }}</a>
-  <p>CRN {{ section.crn }} · {{ section.teachers|join(', ') or 'Instructor unspecified' }} · {{ section.term }}</p></div></article>
-  {% else %}<p class="service-empty">No enrolled courses.</p>{% endfor %}
+<section class="course-section-group"><h2>My sections</h2>
+  {{ section_cards(schedule.sections, true) }}
 </section>
 {% endblock %}

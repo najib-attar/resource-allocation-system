@@ -57,7 +57,26 @@ async function load() {
         if (!response.ok) throw new Error(result.error || "Room evaluation failed.");
         feedback(result.candidates.length ? "Review the recommended room or choose another eligible candidate." : result.messages.join(" ") || "No eligible room was found.");
         const waiting = document.getElementById("room-waiting-option");
-        if (waiting) waiting.hidden = result.candidates.length > 0 || !!result.recurrence;
+        const waitingSelect=waiting?.querySelector('[name=waitingFaculty]');
+        const waitingSubmit=document.getElementById('room-waiting-submit');
+        const existingMessage=document.getElementById('room-waiting-existing');
+        if(waiting){
+            const eligible=new Set((result.waitingFacultyIds||[]).map(String));
+            waiting.hidden=result.candidates.length>0||!!result.recurrence||!result.waitingEligible||eligible.size===0;
+            const selected=eligible.has(waitingSelect.value)?waitingSelect.value:'';
+            [...waitingSelect.options].forEach(option=>{if(option.value){option.hidden=!eligible.has(option.value);option.disabled=!eligible.has(option.value);}});
+            waitingSelect.value=selected;
+            const existing=selected?result.existingWaiting?.[selected]:null;
+            existingMessage.hidden=!existing;
+            existingMessage.replaceChildren();
+            if(existing){
+                existingMessage.append(document.createTextNode(waiting.dataset.statusLabel+' '+(waiting.dataset['status'+existing.status.replace(/\s+/g,'')]||existing.status)+' '));
+                const link=document.createElement('a');link.href=waiting.dataset.waitingPrefix.replace(/0$/,String(existing.id));
+                link.textContent=waiting.dataset.viewLabel;existingMessage.append(link);
+            }
+            waitingSubmit.hidden=Boolean(existing);
+            waitingSubmit.disabled=!selected||Boolean(existing)||!waiting.querySelector('[name=acceptWaiting]').checked;
+        }
         if (result.occurrences) {
             const preview = document.createElement('ol');
             preview.setAttribute('aria-label', 'All recurring dates');
@@ -130,10 +149,15 @@ document.getElementById("room-professor-search").addEventListener("input", event
     const query = event.target.value.trim().toLocaleLowerCase();
     event.target.closest(".participant-picker").querySelectorAll(".picker-option").forEach(option => { option.hidden = !option.textContent.toLocaleLowerCase().includes(query); });
 });
+document.getElementById('room-waiting-option')?.addEventListener('change', event => {
+    const waiting=event.currentTarget, select=waiting.querySelector('[name=waitingFaculty]');
+    const submit=document.getElementById('room-waiting-submit'), existing=document.getElementById('room-waiting-existing');
+    submit.disabled=!select.value||!waiting.querySelector('[name=acceptWaiting]').checked||!existing.hidden;
+});
 refresh.addEventListener("click", load);
 form.addEventListener("submit", event => {
     if (event.submitter?.value === "wait") {
-        if (!form.elements.waitingFaculty.value || !form.elements.acceptWaiting.checked) {
+        if (document.getElementById('room-waiting-option').hidden || !form.elements.waitingFaculty.value || !form.elements.acceptWaiting.checked) {
             event.preventDefault();
             feedback("Choose an owning faculty and explicitly accept the waiting-list policy.", true);
         }

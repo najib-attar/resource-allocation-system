@@ -158,7 +158,7 @@
                 item.textContent = input.value + " × " + input.closest("article").querySelector("h3").textContent.trim();
                 summary.append(item);
             }
-            total.textContent = items.length ? items.length + (items.length === 1 ? " type selected" : " types selected") : "No equipment selected";
+            total.textContent = items.length ? items.length + " " + (items.length === 1 ? basket.dataset.labelOne : basket.dataset.labelMany) : basket.dataset.labelNone || "No equipment selected";
         }
         form.addEventListener("input", refresh);
         form.addEventListener("change", () => queueMicrotask(refresh));

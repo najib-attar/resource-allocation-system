@@ -29,9 +29,9 @@
 </section><section class="panel"><div class="student-section-heading"><h2>Recommended rooms</h2><button type="button" id="find-rooms">Refresh rooms</button></div><p id="room-message" role="status" aria-live="polite">Enter your purpose and requirements to see suitable rooms.</p><div id="room-candidates" class="room-candidate-grid" aria-busy="false"></div><div id="room-alternatives"></div><input type="hidden" name="roomId" id="selected-room"><p id="room-selection" class="selected-time">No room selected.</p>
 <p class="student-card-note">The recommended room is selected first; you may choose another verified candidate. Availability and policy are checked again at submission and approval. Changes require a new faculty approval.</p>
 <button type="submit" id="submit-room" disabled>Submit for faculty approval</button><noscript><p>Enable JavaScript to review ranked room candidates.</p></noscript>
-{% if not item %}<fieldset id="room-waiting-option" hidden><legend>No suitable room? Join a waiting list</legend>
+{% if not item %}<fieldset id="room-waiting-option" data-waiting-prefix="{{ url_for('waiting.detail',entry_id=0) }}" data-status-label="{{ _('You already have a waiting-list request:') }}" data-view-label="{{ _('View waiting-list details') }}" data-status-pending-review="{{ _('Awaiting review') }}" data-status-preapproved="{{ _('Preapproved') }}" data-status-offered="{{ _('Offer available') }}" hidden><legend>{{ _('Join a waiting list') }}</legend>
 <label>Owning faculty for waiting-list review<select name="waitingFaculty"><option value="">Choose one owning faculty</option>{% for faculty in directory.faculties %}<option value="{{ faculty.id }}">{{ faculty.name }}</option>{% endfor %}</select></label>
-<p>Only compatible rooms owned by this faculty can be assigned under its pre-approval. Requirements and time remain unchanged.</p>
-{% include 'components/_waiting_consent.html' %}<button name="action" value="wait" class="button-secondary">Join waiting list</button></fieldset>{% endif %}
+<p>{{ _('Keep your original request. We will notify you if a compatible room becomes available.') }}</p><p id="room-waiting-existing" hidden></p>
+{% include 'components/_waiting_consent.html' %}<button name="action" value="wait" class="button-secondary" id="room-waiting-submit" disabled>{{ _('Join waiting list') }}</button></fieldset>{% endif %}
 </section></form><script src="{{ url_for('static',filename='recurrence.js') }}" defer></script><script src="{{ url_for('static',filename='rooms.js') }}" defer></script>
 {% endblock %}

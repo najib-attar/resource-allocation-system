@@ -1,6 +1,6 @@
 {% extends 'service_base.html' %}
 
-{% block title %}{{ 'My Availability' if availability_section else 'Meeting settings' }} | Campus Space{% endblock %}
+{% block title %}{{ 'My Availability' if availability_section else 'Meeting settings' }}{% endblock %}
 {% block page_heading %}{{ 'My Availability' if availability_section else 'Meeting settings' }}{% endblock %}
 {% block service_eyebrow %}{{ 'Availability / General availability' if availability_section == 'general' else 'Availability / Scheduling preferences' if availability_section else 'Meetings / Settings' }}{% endblock %}
 {% block service_intro %}Set your available hours and scheduling preferences.{% endblock %}

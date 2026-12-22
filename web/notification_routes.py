@@ -27,6 +27,10 @@ def add_notification_urls(inbox):
             view, parameter = {'supervision_task': ('task', 'task_id'), 'supervision': ('detail', 'key'),
                                'supervision_proposal': ('proposal', 'key')}[item['kind']]
             endpoint = f'{workspace}.supervision_{view}'
+        elif item['kind'] == 'exam' and g.principal.administrator:
+            endpoint, parameter = 'administration.exam_detail', 'identity'
+        elif item['kind'] == 'exam' and g.principal.role == 'Instructor':
+            endpoint, parameter = 'professor.exam_detail', 'identity'
         else:
             endpoint, parameter = destinations[item['kind']]
         arguments = {parameter: item['subject_id']}

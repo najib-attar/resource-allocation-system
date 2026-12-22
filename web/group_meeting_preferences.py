@@ -169,6 +169,8 @@ def create_preferences_blueprint(fixture):
 
     @blueprint.route("", methods=["GET", "POST"])
     def index():
+        if getattr(g, "portal_role", g.principal.role) == "Student":
+            abort(404)
         zone = university_zone()
         section = request.args.get("section")
         if section in ("general", "preferences"):

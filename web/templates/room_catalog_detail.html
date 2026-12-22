@@ -7,22 +7,29 @@
   <h2>Available times</h2>
   <p>{{ room.faculty }} · {{ room.building or 'Building not recorded' }} · {{ room.capacity }} seats. Faculty approval required.</p>
   <p>{{ room.category }} · {% for key, label in [('projector','Projector'), ('whiteboard','Whiteboard'), ('computers','Installed computers')] if room.facilities[key] %}{{ label }}{{ ' · ' if not loop.last }}{% else %}No facilities confirmed{% endfor %}</p>
-  <form method="get" class="workspace-filter-grid">
-    <label>Date <input type="date" name="date" value="{{ room.date }}" required></label>
-    <label>Duration (minutes) <input name="duration" type="number" min="1" max="1440" required value="{{ duration }}"></label>
-    <button type="submit">Find times</button>
+  <p class="room-operating-hours">{{ 'Faculty operating hours'|translate_label }} · {% for day in room.operatingHours.days|dictsort %}{{ (('Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday')[day[0]|int - 1])|translate_label }} {{ '%02d:%02d'|format(day[1][0]//60, day[1][0]%60) }}–{{ '%02d:%02d'|format(day[1][1]//60, day[1][1]%60) }}{% if not loop.last %} · {% endif %}{% else %}{{ 'Closed every day'|translate_label }}{% endfor %} · {{ room.operatingHours.timezone }}</p>
+  <h3>{{ cf_strftime(room.date, "%B %Y") }}</h3>
+  <nav class="room-week-picker" aria-label="{{ 'Choose a date'|translate_label }}">
+    <a class="room-week-nav" href="{{ url_for('rooms.catalog_room', room_id=room.id, date=(room.date - timedelta(days=7)).isoformat(), duration=duration) }}" aria-label="{{ 'Previous week'|translate_label }}">‹</a>
+    {% for day in week_days %}{% if day.open %}<a class="room-day-card {{ 'selected' if day.date == room.date else '' }}" href="{{ url_for('rooms.catalog_room', room_id=room.id, date=day.date.isoformat(), duration=duration) }}"><span>{{ day.name|translate_label }}</span><strong>{{ day.date.day }}</strong></a>{% else %}<span class="room-day-card closed" aria-disabled="true"><span>{{ day.name|translate_label }}</span><strong>{{ day.date.day }}</strong><small>{{ 'Closed'|translate_label }}</small></span>{% endif %}{% endfor %}
+    <a class="room-week-nav" href="{{ url_for('rooms.catalog_room', room_id=room.id, date=(room.date + timedelta(days=7)).isoformat(), duration=duration) }}" aria-label="{{ 'Next week'|translate_label }}">›</a>
+  </nav>
+  <form method="get" class="workspace-filter-grid room-duration-form">
+    <input type="hidden" name="date" value="{{ room.date }}">
+    <label>{{ 'Duration (minutes)'|translate_label }} <input type="number" min="1" max="1440" name="duration" value="{{ duration }}" required></label>
+    <button type="submit">{{ 'Update times'|translate_label }}</button>
   </form>
   <form method="get" action="{{ url_for('rooms.new') }}">
     <input type="hidden" name="room" value="{{ room.id }}"><input type="hidden" name="date" value="{{ room.date }}"><input type="hidden" name="duration" value="{{ duration }}">
     {% if slots %}
-    <fieldset><legend>Choose a time</legend><div class="workspace-filter-grid">
-      {% for start, end in slots %}<label><input type="radio" required name="start" value="{{ start|university_input_time }}"> {{ (start|university_range(end)).split(', ', 1)[1] }}</label>{% endfor %}
-    </div></fieldset>
-    <button type="submit" class="button-primary">Review and request</button>
+    <fieldset class="room-time-choice"><legend>{{ 'Choose a time'|translate_label }}</legend>{% for group, entries in [('Morning', morning_slots), ('Afternoon', afternoon_slots)] %}<section class="room-time-group"><h3>{{ group|translate_label }}</h3>{% if entries %}<div class="room-time-grid">{% for start, end in entries %}<label class="room-time-card"><input type="radio" required name="start" value="{{ start|university_input_time }}"><span>{{ (start|university_range(end)).split(', ', 1)[1] }}</span></label>{% endfor %}</div>{% else %}<p>{{ 'No available times'|translate_label }}</p>{% endif %}</section>{% endfor %}</fieldset>
+    <p class="room-selected-time" aria-live="polite">{{ 'Selected reservation'|translate_label }}: <strong id="room-selected-time-label" data-day="{{ cf_strftime(room.date, '%a') }}">{{ 'Choose a time'|translate_label }}</strong></p>
+    <button type="submit" class="button-primary">{{ 'Review and request'|translate_label }}</button>
     {% else %}
-    <p role="status">{{ 'Availability cannot be verified for this date.' if room.calendar.unresolved else 'No available times for this date and duration.' }}</p>
+    <p role="status">{% if room.calendar.unresolved %}{{ 'Availability cannot be verified for this date.'|translate_label }}{% elif room.date.isoweekday() not in room.operatingHours.days|map('int')|list %}{{ 'This faculty is closed on the selected date.'|translate_label }}{% else %}{{ 'No available times for this date and duration.'|translate_label }}{% endif %}</p>
     <a href="{{ url_for('rooms.new', room=room.id, date=room.date, duration=duration) }}">Check alternatives or join a waiting list</a>
     {% endif %}
   </form>
 </section>
+<script>document.querySelectorAll('.room-time-card input').forEach(function(input){input.addEventListener('change',function(){var label=input.closest('label').innerText.trim();var summary=document.getElementById('room-selected-time-label');summary.textContent=summary.dataset.day+', '+label;try{sessionStorage.setItem('room-slot-'+input.form.querySelector('[name=room]').value,input.value.slice(-5));}catch(e){}});});(function(){var input=document.querySelector('.room-time-card input');if(!input)return;var room=document.querySelector('[name=room]').value,key='room-slot-'+room,saved=sessionStorage.getItem(key),match=Array.from(document.querySelectorAll('.room-time-card input')).find(function(x){return saved&&x.value.slice(-5)===saved;});if(match){match.checked=true;var summary=document.getElementById('room-selected-time-label');summary.textContent=summary.dataset.day+', '+match.closest('label').innerText.trim();}})();</script>
 {% endblock %}

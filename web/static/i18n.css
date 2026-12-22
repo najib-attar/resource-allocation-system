@@ -1,57 +1,49 @@
 .cf-language-switcher {
-    display: flex;
+    display: inline-flex;
+    flex: 0 0 auto;
     align-items: center;
-    gap: .5rem;
-    flex-wrap: wrap;
-    margin: .65rem 0;
-    min-width: 0;
-    color: var(--text-muted, #536679);
-    font-size: .9rem;
+    gap: 2px;
+    margin: 0;
+    color: var(--ui-ink, #17354b);
+    font-size: 14px;
 }
-
-.cf-language-switcher label {
-    font-size: .875rem;
-    font-weight: 600;
+.cf-language-globe {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    margin-right: 2px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
-
-.cf-language-switcher select,
 .cf-language-switcher button {
-    min-height: 2.25rem;
-    border: 1px solid var(--border-color, #d4dfe7);
-    border-radius: .5rem;
-    background: var(--surface, #fff);
-    color: var(--text-color, #17354b);
-    padding: .35rem .65rem;
+    min-width: 38px;
+    min-height: 30px;
+    padding: 3px 8px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
     font: inherit;
-}
-
-.cf-language-switcher button {
-    cursor: pointer;
     font-weight: 600;
+    cursor: pointer;
 }
-
-.cf-language-switcher select:focus-visible,
-.cf-language-switcher button:focus-visible {
-    outline: 3px solid #50b9d0;
-    outline-offset: 2px;
-}
-
+.cf-language-switcher button[aria-pressed="true"] { background: #f1f3f4; color: #171717; }
+.cf-language-switcher button:hover { background: #edf2f5; }
+.cf-language-switcher button:focus-visible { outline: 2px solid #1673a5; outline-offset: 2px; }
 .cf-language-switcher-login {
-    justify-content: center;
-    margin: 1rem auto;
+    position: fixed;
+    z-index: 5;
+    top: 12px;
+    right: 16px;
+    padding: 2px 4px;
+    border-radius: 999px;
+    background: #fff;
 }
-
-.account-menu-panel .cf-language-switcher {
-    padding-block: .5rem;
-    border-block: 1px solid var(--border-color, #d4dfe7);
-}
-
-@media (max-width: 38rem) {
-    .cf-language-switcher {
-        gap: .4rem;
-    }
-
-    .cf-language-switcher select {
-        flex: 1 1 8rem;
-    }
+@media (max-width: 600px) {
+    .cf-language-switcher-login { top: 8px; right: 8px; }
+    .cf-language-switcher-login button { min-width: 36px; }
+    .login-container { margin-top: clamp(64px, 12vh, 88px); }
 }

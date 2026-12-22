@@ -48,6 +48,34 @@
 .workspace-service-page .course-assignment-top, .workspace-service-page .course-assignment-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .workspace-service-page .course-assignment h2 { margin: 12px 0; font-size: 20px; }
 .workspace-service-page .course-assignment-actions { justify-content: flex-end; border-top: 1px solid var(--app-surface-border); padding-top: 14px; margin-top: 16px; }
+.workspace-service-page .course-section-group { display: grid; gap: 10px; margin-top: 16px; }
+.workspace-service-page .course-section-group > h2 { margin: 0; font-size: 18px; }
+.workspace-service-page .course-section-list { display: grid; gap: 12px; min-width: 0; }
+.workspace-service-page .course-section-card { padding: clamp(14px, 2vw, 20px); }
+.workspace-service-page .course-section-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; min-width: 0; }
+.workspace-service-page .course-section-heading h3 { margin: 0; font-size: 18px; line-height: 1.35; }
+.workspace-service-page .course-section-heading h3 a { color: inherit; text-decoration: none; }
+.workspace-service-page .course-section-heading h3 a:hover { text-decoration: underline; }
+.workspace-service-page .course-section-heading p { margin: 4px 0 0; color: var(--muted); }
+.workspace-service-page .course-section-tag { flex: 0 0 auto; padding: 4px 10px; border-radius: 999px; background: var(--app-surface-muted); color: var(--text); font-size: 12px; }
+.workspace-service-page .course-section-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin: 16px 0; }
+.workspace-service-page .course-section-facts div { min-width: 0; }
+.workspace-service-page .course-section-facts dt { color: var(--muted); font-size: 14px; }
+.workspace-service-page .course-section-facts dd { margin: 2px 0 0; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.workspace-service-page .course-section-times { border-top: 1px solid var(--app-surface-border); padding-top: 12px; }
+.workspace-service-page .course-section-times h4 { margin: 0 0 8px; font-size: 15px; }
+.workspace-service-page .course-section-meeting { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(0, 1.2fr); gap: 8px 16px; padding: 6px 0; }
+.workspace-service-page .course-section-meeting p { margin: 0; }
+.workspace-service-page .course-section-meeting a { color: var(--accent); }
+.workspace-service-page .course-section-muted { margin: 0; color: var(--muted); }
+.workspace-service-page .course-section-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--app-surface-border); padding-top: 12px; margin-top: 12px; }
+.workspace-service-page .course-roster-card { padding: clamp(14px, 2vw, 20px); }
+.workspace-service-page .course-roster-card h2 { margin: 0 0 10px; font-size: 18px; }
+@media (max-width: 620px) {
+  .workspace-service-page .course-section-facts { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .workspace-service-page .course-section-meeting { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .workspace-service-page .course-section-actions > a { flex: 1 1 100%; justify-content: center; }
+}
 .workspace-service-page .meeting-decisions { border: 1px solid var(--app-surface-border); border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; }
 .workspace-service-page .inbox-toolbar { display: flex; align-items: start; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--app-surface-border); margin-bottom: 18px; }
 .workspace-service-page .inbox-toolbar .service-tabs { border: 0; margin: 0; padding: 0; }
@@ -121,10 +149,6 @@
 .workspace-service-page :is(.service-row,.service-person) { padding-block: 10px; }
 .workspace-service-page :is(.service-row,.service-person) > * { min-width: 0; }
 .workspace-service-page :is(.service-row,.service-person):last-child { border-bottom: 0; }
-.workspace-service-page .exam-option-row { grid-template-columns: minmax(0, 1fr) auto; gap: 12px 18px; width: 100%; }
-.workspace-service-page .exam-option-row > .exam-option-details { min-width: 0; grid-column: 1; }
-.workspace-service-page .exam-option-row > form { grid-column: 2; margin: 0; }
-.workspace-service-page .exam-option-row h3 .service-status { margin-inline-start: 6px; vertical-align: middle; }
 .workspace-service-page :is(.workspace-filter-grid,.calendar-filter-row,.booking-fields-row,.appointment-grid) { gap: 8px 14px; }
 .workspace-service-page .workspace-filter-grid > label { margin-block: 0; }
 .campus-service .workspace-service-page .panel form.workspace-filter-grid { display: grid; }
@@ -171,10 +195,6 @@
 
 @media (max-width: 600px) {
     .app-content .workspace-service-page { padding: 12px; }
-    .workspace-service-page .exam-option-row { grid-template-columns: minmax(0, 1fr); }
-    .workspace-service-page .exam-option-row > .exam-option-details,
-    .workspace-service-page .exam-option-row > form { grid-column: 1; }
-    .workspace-service-page .exam-option-row > form { justify-self: end; }
     .workspace-service-page > .service-heading { gap: 10px; }
     .workspace-service-page :is(.service-tabs,.service-actions) { gap: 6px 12px; }
     .workspace-service-page .service-tabs { padding-bottom: 8px; margin-bottom: 14px; }

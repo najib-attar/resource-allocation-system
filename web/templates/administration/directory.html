@@ -8,7 +8,7 @@
 {% set choices = namespace(roles=[]) %}
 {% for role in view.roles|default([]) %}{% set choices.roles = choices.roles + [(role, role)] %}{% endfor %}
 {% set filters = choices.roles %}
-{% block title %}University Directory | Campus Space{% endblock %}
+{% block title %}University Directory{% endblock %}
 {% block page_heading %}University Directory{% endblock %}
 {% block service_intro %}Review university identities and organizational responsibilities. Account provisioning, password resets and administrator grants use the trusted operator CLI.{% endblock %}
 {% block service_actions %}

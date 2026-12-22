@@ -161,16 +161,26 @@ class CourseService:
         with self.database.transaction(read_only=True) as session:
             return list(session.execute(query))
 
-    def detail(self, actor, course_id, *, show_roster_links=False):
+    def detail(self, actor, course_id, *, show_roster_links=False, viewer_role=None):
         query = select(CourseSection, Course, AcademicPeriod).where(CourseSection.course_id == course_id)
         with self.database.transaction(read_only=True) as session:
             rows = _details(session, query, _room_ids(session, actor))
-            if show_roster_links and has_role(session, actor, "Instructor"):
-                assigned = set(session.scalars(select(TeachingAssignment.section_id).where(
+            section_ids = [row["id"] for row in rows]
+            enrollment = enrollment_counts(session, section_ids)
+            for row in rows:
+                row["enrollment"] = enrollment.get(row["id"])
+            role = viewer_role or ("Instructor" if show_roster_links else None)
+            mine = set()
+            if role == "Instructor" and has_role(session, actor, "Instructor"):
+                mine = set(session.scalars(select(TeachingAssignment.section_id).where(
                     TeachingAssignment.user_id == actor,
-                    TeachingAssignment.section_id.in_([row["id"] for row in rows]))))
-                for row in rows:
-                    row["can_view_roster"] = row["id"] in assigned
+                    TeachingAssignment.section_id.in_(section_ids))))
+            elif role == "Student" and has_role(session, actor, "Student"):
+                mine = set(session.scalars(select(Enrollment.section_id).where(
+                    Enrollment.user_id == actor, Enrollment.section_id.in_(section_ids))))
+            for row in rows:
+                row["is_mine"] = row["id"] in mine
+                row["can_view_roster"] = role == "Instructor" and row["id"] in mine
             return rows
 
     def roster(self, actor, section_id):
@@ -202,6 +212,12 @@ class CourseService:
                 raise PermissionError("My Courses is available to students and instructors.")
             allowed_rooms = _room_ids(session, actor)
             sections = _details(session, query, allowed_rooms)
+            if role == "Instructor":
+                for row in sections:
+                    row["can_view_roster"] = True
+            enrollment = enrollment_counts(session, [row["id"] for row in sections])
+            for row in sections:
+                row["enrollment"] = enrollment.get(row["id"])
             days = _weekly_classes(session, week, allowed_rooms, section_ids=[row["id"] for row in sections])
             teaching = _teaching_groups(session, actor, sections) if role == "Instructor" else []
         return {"sections": sections, "week": week, "classes": days, "teaching": teaching}

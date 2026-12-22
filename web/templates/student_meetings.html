@@ -1,11 +1,11 @@
 {% extends 'service_base.html' %}
 {% from 'components/services.html' import status %}
 {% from 'components/appointment_rows.html' import appointment_row with context %}
-{% block title %}Meetings | Campus Space{% endblock %}
+{% block title %}Meetings{% endblock %}
 {% block page_heading %}Meetings{% endblock %}
 {% block service_actions %}
 <a class="button-primary" href="{{ url_for('appointments.schedule') }}">Schedule a meeting</a>
-<a class="service-button" href="{{ url_for('group_meeting_preferences.index') }}">Availability and preferences</a>
+
 {% endblock %}
 {% macro meeting_row(meeting) %}
 <article class="service-person"><div><a href="{{ url_for('group_meetings.detail', meeting_id=meeting.id) }}">{{ meeting.purpose }}</a>

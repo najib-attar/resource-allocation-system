@@ -9,6 +9,8 @@ from .calendar_service import aware, university_zone
 from .personal_schedule_service import read_schedule, select_calendar
 from .recurring_records import dated_occurrences
 from .reservation_policy import occurrence_summary
+from .course_service import CourseService
+from .supervision_service import SupervisionService
 from .persistence.models import Appointment, AppointmentInvitation, AppointmentProfessor, User, StudentRoomRequest, Resource
 from .student_activity_service import StudentActivityService, student_identity
 from .university_calendar import CATEGORIES, UniversityCalendarService, selection as calendar_selection
@@ -46,9 +48,24 @@ class StudentDashboardService:
             events = sorted((event for event in events if event['state'] not in {'cancelled', 'rejected'}
                 and (event['status'] in {'Confirmed', 'Completed'} or event['category'] == 'equipment')),
                 key=lambda event: (event['start'], event['category'], event['id']))
+            month = calendar_selection('month', now=now)
+            academic_events, _ = UniversityCalendarService(self.database)._read(
+                session, actor, month, {'academic'}, 'personal', dashboard=True)
+            academic_events = sorted((event for event in academic_events
+                if event['id'].startswith(('course:', 'exam:')) and event['start'] >= now
+                and event['state'] not in {'cancelled', 'rejected'}), key=lambda event: (event['start'], event['id']))
+            courses = CourseService(self.database).personal(actor, 'Student', now.astimezone(university_zone()).date().isoformat())
+            active_supervision = SupervisionService(self.database).dashboard(actor, 'student', 'Active', 1)
+            supervision = [{'id': record.id, 'title': record.title, 'kind': record.kind,
+                            'advisor': active_supervision['primary_advisors'].get(record.id)}
+                           for record in active_supervision['records']]
+            counts = dict(counts)
+            counts['courses'] = len(courses['sections'])
+            counts['upcoming'] = min(len(academic_events), 6)
             return {'profile': {'name': student.name}, 'now': now.astimezone(university_zone()), 'zone': today['zone'],
                     'summary': counts, 'actions': action_cards, 'upcoming': upcoming_cards, 'pending': pending_cards,
-                    'today': today['today'], 'todayEvents': events[:12], 'todayCount': len(events), 'warnings': sorted(warnings)}
+                    'today': today['today'], 'todayEvents': events[:12], 'todayCount': len(events), 'warnings': sorted(warnings),
+                    'courses': courses['sections'][:5], 'upcomingAcademic': academic_events[:6], 'supervision': supervision}
 
     def load(self, actor, now=None, week=None, month=None):
         if type(actor) is not int or actor <= 0:

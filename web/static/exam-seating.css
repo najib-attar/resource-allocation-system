@@ -1,3 +1,9 @@
+.exam-toolbar { display: flex; align-items: end; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin-block: .75rem 1rem; }
+.exam-toolbar-search { display: flex; align-items: end; gap: .6rem; flex: 1 1 25rem; min-width: 0; }
+.exam-toolbar-search label { flex: 1 1 14rem; min-width: 0; }
+.exam-toolbar-search input[type="search"] { width: 100%; }
+.exam-toolbar-actions { display: flex; align-items: center; justify-content: flex-end; gap: .6rem; flex: 0 1 auto; }
+.exam-toolbar-actions form { margin: 0; }
 .exam-desk {
   background: #f1f5f7;
   border-radius: .5rem;
@@ -24,3 +30,37 @@
 .exam-aisle { width: 2.8rem; text-align: center; font-size: .8rem; }
 .exam-seat-totals { display: flex; flex-wrap: wrap; gap: 1.5rem; border-top: 1px solid #d5dee5; padding-top: .75rem; }
 .exam-seat-totals dd { margin: 0; font-weight: 600; }
+.exam-detail-actions { display: flex; align-items: center; justify-content: flex-end; gap: .55rem; flex-wrap: wrap; }
+.exam-detail-actions form { margin: 0; }
+.exam-detail-actions .button-danger,
+.exam-dialog-actions .button-danger { background: #bb3030; border-color: #bb3030; color: #fff; }
+.exam-detail-actions .button-danger:hover,
+.exam-dialog-actions .button-danger:hover { background: #982525; border-color: #982525; color: #fff; }
+.exam-cancel-dialog { width: min(31rem, calc(100vw - 2rem)); max-width: none; border: 1px solid var(--line); border-radius: 1rem; padding: 1.35rem; color: var(--ink); background: var(--surface, #fff); box-shadow: 0 20px 60px rgb(15 35 50 / 25%); }
+.exam-cancel-dialog::backdrop { background: rgb(14 27 38 / 48%); }
+.exam-cancel-dialog h2 { margin: .45rem 2rem .7rem 0; }
+.exam-cancel-dialog p { line-height: 1.55; }
+.exam-cancel-dialog .exam-dialog-status { color: var(--muted); }
+.exam-dialog-icon { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border: 2px solid #bb3030; border-radius: 50%; color: #bb3030; font-weight: 750; }
+.exam-dialog-close { position: absolute; top: .7rem; right: .7rem; border: 0; background: transparent; color: var(--muted); font-size: 1.45rem; cursor: pointer; }
+.exam-dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: .55rem; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 1rem; margin-top: 1.2rem; }
+.exam-dialog-actions form { margin: 0; }
+.exam-allocation-warning { border: 1px solid #d69a43; border-inline-start: 4px solid #b76b12; border-radius: .75rem; padding: 1rem; margin: 1rem 0; background: #fffaf1; }
+.exam-allocation-warning h2 { margin: 0 0 .45rem; }
+.exam-allocation-warning p { margin: .35rem 0; }
+.exam-allocation-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin: .85rem 0; }
+.exam-allocation-metrics > div { min-width: 0; }
+.exam-allocation-metrics dt { color: var(--muted); }
+.exam-allocation-metrics dd { margin: .15rem 0 0; font-size: 1.2rem; font-weight: 700; }
+@media (max-width: 640px) {
+  .exam-toolbar, .exam-toolbar-search, .exam-toolbar-actions { width: 100%; }
+  .exam-toolbar-search { flex-wrap: wrap; }
+  .exam-toolbar-search label { flex-basis: 100%; }
+  .exam-toolbar-actions { flex-wrap: wrap; justify-content: flex-start; }
+  .exam-toolbar-actions form, .exam-toolbar-actions .service-button { flex: 1 1 auto; }
+  .exam-toolbar-actions button, .exam-toolbar-actions .service-button { width: 100%; justify-content: center; }
+  .exam-detail-actions { width: 100%; justify-content: flex-start; }
+  .exam-detail-actions > :is(a, button) { flex: 1 1 auto; }
+  .exam-dialog-actions > *, .exam-dialog-actions form, .exam-dialog-actions button { width: 100%; }
+  .exam-allocation-metrics { grid-template-columns: 1fr; gap: .45rem; }
+}

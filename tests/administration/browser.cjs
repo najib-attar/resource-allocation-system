@@ -48,7 +48,7 @@ async function main() {
           page.waitForEvent('download'),
           page.getByRole('link', {name:'Download calendar file (.ics)'}).click(),
         ]);
-        assert.equal(download.suggestedFilename(), 'campus-space-appointment.ics');
+        assert.equal(download.suggestedFilename(), 'campusflow-appointment.ics');
         const contents = fs.readFileSync(await download.path(), 'utf8');
         assert.match(contents, /DTSTART:20300107T070000Z\r\n/);
         assert.match(contents, /SUMMARY:University appointment\r\n/);

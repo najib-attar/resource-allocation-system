@@ -5,7 +5,8 @@ from sqlalchemy import case, delete, exists, func, or_, select
 from .persistence.models import (AcademicPeriod, AllocationRun, ClassroomSeating, ExamDetails,
     LegacyCalendarBinding, LoginAccount, OrganizationUnit, RequestHistory,
     RequestParticipant, RequestSlot, Resource, ResourceRequest, Role, User, RequestEligibility,
-    AcademicRequestSection, Course, CourseSection, EligibilityEvent, RequestWithdrawal)
+    AcademicRequestSection, Course, CourseSection, EligibilityEvent, RequestWithdrawal, ExamRevision,
+    ExamSitting, TeachingAssignment)
 from .persistence.repository import state_row, save_request_in_session
 from .persistence.validation import DataValidationError, validate_request
 from .course_request_scope import assigned_course
@@ -19,7 +20,7 @@ EFFECTIVE_REASON = active_items.c.item['decision']['rejectionReason'].as_string(
 
 
 ACADEMIC_TYPES = {'Exam', 'OneTime', 'Recurring', 'CommitteeMeeting'}
-STATUSES = {'Pending', 'Approved', 'Rejected', 'Withdrawn', 'Retired'}
+STATUSES = {'Pending', 'Approved', 'Rejected', 'Cancelled', 'Withdrawn', 'Retired'}
 
 
 class ProfessorRequestError(ValueError):
@@ -75,7 +76,7 @@ class ProfessorService:
                 'Course and activity metadata are declarations, not verified teaching affiliations.',
                 *(['Inputs have changed since the active allocation publication.'] if changed else [])])
 
-    def list_for(self, actor, request_type='', status='', limit=50, offset=0):
+    def list_for(self, actor, request_type='', status='', limit=25, offset=0):
         if request_type and request_type not in ACADEMIC_TYPES:
             raise ProfessorRequestError('Choose Exam, OneTime, Recurring or CommitteeMeeting.')
         if status and status not in STATUSES | {'History'}:
@@ -93,9 +94,71 @@ class ProfessorService:
                     else_=func.coalesce(EFFECTIVE_STATUS, 'Pending'))
                 query = query.where(effective.in_(('Rejected', 'Withdrawn', 'Retired')) if status == 'History'
                                     else effective == status)
-            total = session.scalar(select(func.count()).select_from(query.subquery()))
-            items = [self._summary(*row) for row in session.execute(query.order_by(
-                ResourceRequest.submission_order.desc()).limit(limit).offset(offset))]
+            request_total = session.scalar(select(func.count()).select_from(query.subquery()))
+            request_rows = session.execute(query.order_by(ResourceRequest.submission_order.desc())
+                .limit(limit + offset)).all()
+
+            assigned_sections = list(session.scalars(select(TeachingAssignment.section_id)
+                .where(TeachingAssignment.user_id == actor)))
+            section_scope = ExamSitting.section_ids.contained_by(assigned_sections)
+            exam_query = (select(ExamSitting, Course).join(Course, Course.id == ExamSitting.course_id)
+                          .where(or_(
+                              (ExamSitting.owner_id == actor) & ExamSitting.plan_id.is_(None) & section_scope,
+                              ExamSitting.plan_id.is_not(None) & ExamSitting.status.in_(('Approved', 'Cancelled')) &
+                              ExamSitting.people.contains([actor]) & section_scope)))
+            if request_type not in ('', 'Exam'):
+                exam_query = exam_query.where(False)
+            elif status == 'Pending':
+                exam_query = exam_query.where(ExamSitting.status == 'Pending')
+            elif status == 'Approved':
+                exam_query = exam_query.where(ExamSitting.status == 'Approved')
+            elif status == 'History':
+                exam_query = exam_query.where(ExamSitting.status.in_(('Rejected', 'Cancelled')))
+            elif status in ('Rejected', 'Withdrawn', 'Retired'):
+                exam_query = exam_query.where(ExamSitting.status == status)
+            exam_total = session.scalar(select(func.count()).select_from(exam_query.subquery()))
+            exam_rows = session.execute(exam_query.order_by(ExamSitting.id.desc()).limit(limit + offset)).all()
+
+            revision_query = (select(ExamRevision, ExamSitting, Course).join(ExamSitting,
+                ExamSitting.id == ExamRevision.sitting_id).join(Course, Course.id == ExamSitting.course_id)
+                .where(ExamRevision.owner_id == actor, ExamSitting.status == 'Approved', section_scope))
+            if request_type not in ('', 'Exam'):
+                revision_query = revision_query.where(False)
+            if status == 'Pending':
+                revision_query = revision_query.where(ExamRevision.status == 'Pending')
+            elif status == 'History':
+                revision_query = revision_query.where(ExamRevision.status.in_(('Rejected', 'Withdrawn')))
+            elif status in ('Rejected', 'Withdrawn'):
+                revision_query = revision_query.where(ExamRevision.status == status)
+            elif status in ('Approved', 'Cancelled', 'Retired'):
+                revision_query = revision_query.where(False)
+            else:
+                revision_query = revision_query.where(ExamRevision.status.in_(('Pending', 'Rejected', 'Withdrawn')))
+            revision_total = session.scalar(select(func.count()).select_from(revision_query.subquery()))
+            revision_rows = session.execute(revision_query.order_by(ExamRevision.id.desc())
+                .limit(limit + offset)).all()
+
+            merged = [(record[0].submission_order, 0, self._summary(*record)) for record in request_rows]
+            for exam, course in exam_rows:
+                rooms = ', '.join(room['name'] for room in exam.rooms)
+                merged.append((exam.id, 1, dict(id=exam.id, source='dated_exam', type='Exam',
+                    title=f'{course.code} · {exam.exam_type}', purpose='', participantCount=len(exam.people),
+                    revision=1, status=exam.status, withdrawnRevision=None,
+                    requestedResource=dict(id=None, name=rooms or 'No classroom allocated'),
+                    decision=None, eligibilityStatus=None, eligibilityReason='', reviewVersion=0,
+                    reviewedRevision=0, origin='Dated examination', facultyDeclaration='')))
+            for change, exam, course in revision_rows:
+                proposed_rooms = ', '.join(room['name'] for room in change.payload['rooms'])
+                merged.append((change.id, 2, dict(id=exam.id, source='dated_exam_revision', type='Exam',
+                    title=f'{course.code} · {exam.exam_type} revision', purpose='',
+                    participantCount=len(change.payload['section_ids']), revision=change.base_revision,
+                    status=change.status, withdrawnRevision=None,
+                    requestedResource=dict(id=None, name=proposed_rooms or 'No classroom allocated'),
+                    decision=None, eligibilityStatus=None, eligibilityReason='', reviewVersion=0,
+                    reviewedRevision=0, origin='Examination revision', facultyDeclaration='')))
+            merged.sort(key=lambda record: (record[0], record[1]), reverse=True)
+            items = [item for _, _, item in merged[offset:offset + limit]]
+            total = request_total + exam_total + revision_total
             return dict(items=items, total=total, limit=limit, offset=offset,
                         **self._context(run_id, changed))
 

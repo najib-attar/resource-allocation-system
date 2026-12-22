@@ -8,6 +8,7 @@ from .persistence.models import (CalendarBlock,
     FacultyRoomApprover, LoginAccount, Resource,
     RoomAccess, RoomClosure, RoomOrganizerCommitment, RoomPolicy, RoomReservation, Role, User, WaitingResourceHold)
 from .persistence.repository import state_row
+from .operating_hours import intervals_fit, schedule_for
 from .effective_publication import applicable, fragments_in, items
 from .room_booking_policy import independent_categories
 from .teaching_calendar import overlaps_intervals, teaching_room_bounds, teaching_room_intervals
@@ -91,14 +92,20 @@ def room_snapshot(session, actor, role, values, horizon, strategy='best_fit', se
     for row in busy:
         grouped.setdefault(row['resourceId'], []).append({'start': row['start'], 'end': row['end']})
     person, resolved = person_busy(session, actor, start, end, exclude_request=exclude_request)
+    requested_intervals = values.get('expanded', {}).get('intervals') or [(values['start'], values['end'])]
     payload = []
     for row in rooms:
         policy = policies.get(row.id)
+        faculty_id = policy.faculty_id if policy else None
+        within_hours = (action == 'attendance' or intervals_fit(schedule_for(state.operating_hours, faculty_id), requested_intervals))
+        if selected == row.id and not within_hours:
+            raise CalendarError('The complete reservation must fit within the room-owning faculty operating hours.')
         payload.append({'id': row.id, 'name': row.name, 'type': row.type, 'capacity': row.capacity,
                         'building': row.building, 'available': row.available,
                         'features': {'projector': row.projector, 'whiteboard': row.whiteboard, 'computers': row.computers},
                         'facultyId': policy.faculty_id if policy else 0, 'approverId': approvers.get(policy.faculty_id, 0) if policy else 0,
-                        'enabled': bool(policy and policy.enabled), 'restricted': bool(policy and policy.restricted),
+                        'enabled': bool(policy and policy.enabled and within_hours), 'withinOperatingHours': within_hours,
+                        'restricted': bool(policy and policy.restricted),
                         'allowedUserIds': whitelist.get(row.id, []), 'categories': ['meeting'] if physical_meeting
                         else independent_categories(row, policy),
                         'calendarResolved': row.id not in unresolved, 'busy': grouped.get(row.id, [])})

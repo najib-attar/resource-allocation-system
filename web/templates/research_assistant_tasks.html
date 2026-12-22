@@ -4,7 +4,7 @@
 {% from 'components/services.html' import status %}
 {% from 'components/_assigned_task_progress.html' import progress %}
 {% from 'supervision/_delegated_board.html' import header, filters, empty %}
-{% block title %}Tasks | Supervision{% endblock %}
+{% block title %}Tasks{% endblock %}
 {% block page_heading %}Supervision{% endblock %}
 {% macro list_context(board) -%}
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

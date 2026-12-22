@@ -221,9 +221,13 @@ class Repository:
     def save_request(self, request, submission_key=None, actor=None):
         with self.database.transaction() as session:
             if actor is not None:
-                from ..academic_eligibility import administrator
-                administrator(session,actor)
+                from ..academic_eligibility import administrator, require_unit_scope
+                scope = administrator(session,actor)
             key=save_request_in_session(session, request, submission_key)
+            if actor is not None and not scope.global_access:
+                owner_unit = session.scalar(select(User.primary_unit_id).where(
+                    User.id == session.get(ResourceRequest, key).requester_id))
+                require_unit_scope(scope, owner_unit)
             meta=session.get(RequestEligibility,key)
             if actor is not None and meta.origin=='Repository' and meta.version==0:
                 meta.origin,meta.submitted_by='Administration',actor

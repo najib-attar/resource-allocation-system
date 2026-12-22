@@ -1,5 +1,5 @@
 {% extends 'service_base.html' %}
-{% block page_heading %}Schedule an examination{% endblock %}
+{% block page_heading %}{{ 'Edit examination' if editing else 'Schedule an examination' }}{% endblock %}
 {% block service_eyebrow %}Teaching / Examinations{% endblock %}
 {% block service_actions %}<a class="service-button" href="{{ url_for('courses.mine') }}">My Courses</a>{% endblock %}
 {% block service_content %}
@@ -8,6 +8,7 @@
   <h2>Examination preferences</h2>
   <form method="post" class="academic-form" data-exam-form data-enrollment-url="{{ url_for('professor.examination_enrollment') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if editing %}<input type="hidden" name="sittingId" value="{{ editing.id }}"><input type="hidden" name="revision" value="{{ editing.publication_revision }}">{% endif %}
     <div data-course-select hidden><label>Course and term <select data-course-filter>
       <option value="">Choose a course</option>
       {% for course_row, section, term in sections %}
@@ -18,7 +19,8 @@
       {% for course_row, section, term in sections %}
       <label class="check-label" data-exam-course="{{ course_row.id }}-{{ section.academic_period_id }}">
         <input type="checkbox" name="sectionIds" value="{{ section.id }}"{% if section.id in selected %} checked{% endif %}>
-        {{ course_row.code }} · CRN {{ section.crn }} · {{ term }}
+        {{ course_row.code }} · CRN {{ section.crn }} · {{ term }} · <span data-section-enrollment="{{ section.id }}">{{ section_counts.get(section.id, 0) }}</span> enrolled
+        <small>{{ section_instructors.get(section.id, 'Instructor not listed') }}</small>
       </label>
       {% else %}<p>No teaching sections are assigned to your account.</p>{% endfor %}
     </fieldset>
@@ -38,26 +40,20 @@
       <label data-exam-fixed>Fixed start <input type="time" name="fixed" value="{{ values.get('fixed', '') }}"></label>
     </div>
     <label>Required classroom facility <select name="feature">{% for feature in ['', 'Projector', 'Whiteboard', 'Computers'] %}<option value="{{ feature }}"{% if values.get('feature', '') == feature %} selected{% endif %}>{{ feature or 'No additional facility' }}</option>{% endfor %}</select></label>
-    <button class="button-primary" name="action" value="search">Find examination options</button>
+    <button class="button-primary" name="action" value="search">{{ 'Validate revised schedule' if editing else 'Find examination options' }}</button>
   </form>
 </section>
 {% if course and request.method == 'POST' and not error %}
 <section class="panel">
-  <h2>Available examination options</h2>
+  <h2>{{ 'Validated revision options' if editing else 'Available examination options' }}</h2>
   {% for option in options %}
-  <article class="service-row exam-option-row">
-    <div class="exam-option-details"><h3>{{ option.start|university_range(option.end) }}{% if loop.first %} <span class="service-status service-status-success">Recommended</span>{% endif %}</h3>
-    <p>{{ option.rooms|map(attribute='name')|join(' + ') }} · {{ option.rooms|length }} rooms</p>
-    <p>{{ option.spare }} unused exam seats</p></div>
-    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="option" value="{{ option.ticket }}"><button class="button-secondary" name="action" value="submit">Submit for approval</button></form>
+  <article class="service-row">
+    <div><h3>{{ option.start|university_range(option.end) }}{% if loop.first %} <span class="service-status service-status-success">Recommended</span>{% endif %}</h3>
+    <p>{{ option.rooms|map(attribute='name')|join(', ') }}{% if option.rooms|length > 1 %} · {{ option.rooms|length }} rooms{% endif %}</p></div>
+    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="option" value="{{ option.ticket }}"><button class="button-secondary" name="action" value="submit">{{ 'Submit revision for approval' if editing else 'Submit for approval' }}</button></form>
   </article>
   {% else %}<p>No conflict-free classrooms fit this enrollment and time preference.</p>{% endfor %}
 </section>
 {% endif %}
-<section class="panel" id="my-examinations">
-  <h2>My examinations</h2>
-  {% for exam, course_row in sittings %}<div class="service-row"><p><a href="{{ url_for('professor.exam_detail', identity=exam.id) }}">{{ course_row.code }} · {{ exam.exam_type }}</a> · {{ exam.start_at|university_range(exam.end_at) }}</p><p>{{ exam.rooms|map(attribute='name')|join(', ') }} · {{ exam.status }}</p></div>
-  {% else %}<p>No dated examination requests yet.</p>{% endfor %}
-</section>
 <script src="{{ url_for('static', filename='examination-form.js') }}" defer></script>
 {% endblock %}

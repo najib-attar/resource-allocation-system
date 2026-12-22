@@ -1,5 +1,5 @@
 {% extends 'service_base.html' %}
-{% block title %}{{ status }} | Campus Space{% endblock %}
+{% block title %}{{ status }}{% endblock %}
 {% block page_heading %}{{ 'Service temporarily unavailable' if status >= 500 else 'Request needs attention' }}{% endblock %}
 {% block service_eyebrow %}Your workspace / {{ status }}{% endblock %}
 {% block service_content %}

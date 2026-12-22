@@ -1,6 +1,7 @@
 """Authenticated room forms and presentation; no scheduling or SQL in routes."""
 
 from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
 from flask import Blueprint, abort, g, jsonify, redirect, render_template, request, session, url_for
 from .calendar_service import CalendarError, local_instant, university_zone
 from .classroom_seating import format_rows
@@ -114,7 +115,12 @@ def create_room_blueprint(database_provider, gateway_provider, strategy_provider
     def catalog_room(room_id):
         duration = selected_duration()
         room = service().catalog(requester(), room_id=room_id, day=selected_date(), duration=duration)
-        return render_template('room_catalog_detail.html', room=room, slots=room['slots'], duration=duration)
+        week_days = room['week']
+        local_zone = ZoneInfo(room['operatingHours']['timezone'])
+        morning_slots = [(a, b) for a, b in room['slots'] if a.astimezone(local_zone).hour < 12]
+        afternoon_slots = [(a, b) for a, b in room['slots'] if a.astimezone(local_zone).hour >= 12]
+        return render_template('room_catalog_detail.html', room=room, slots=room['slots'], duration=duration,
+                               week_days=week_days, morning_slots=morning_slots, afternoon_slots=afternoon_slots)
 
     @blueprint.get('/availability/<int:room_id>')
     def availability(room_id):
@@ -161,6 +167,20 @@ def create_room_blueprint(database_provider, gateway_provider, strategy_provider
             room = service().catalog(actor(), room_id=integer(request.form['catalogRoom']))
             values['catalogRoom'] = room['id']
         result=service().recommend(actor(),values,invitees())
+        from .waiting_list_service import WaitingListService
+        waiting_service=WaitingListService(database_provider(),gateway_provider(),strategy_provider())
+        waiting_faculties=[]
+        existing_waiting={}
+        if not result.get('candidates') and not values.get('recurrence'):
+            policy=waiting_service.policy()
+            if policy.get('noticeMinutes') and policy.get('effectiveOfferMinutes'):
+                waiting_faculties=waiting_service.room_waiting_faculties(actor(),values,invitees())
+                for faculty_id in waiting_faculties:
+                    existing=waiting_service.existing_room_queue(actor(),values,invitees(),faculty_id)
+                    if existing: existing_waiting[str(faculty_id)]=existing
+        result['waitingEligible']=bool(waiting_faculties)
+        result['waitingFacultyIds']=waiting_faculties
+        result['existingWaiting']={key:{'id':value['id'],'status':value['status']} for key,value in existing_waiting.items()}
         for group in ('candidates','alternatives'):
             for row in result[group]:
                 row['localStart']=datetime.fromtimestamp(row['start'],timezone.utc).astimezone(university_zone()).strftime('%Y-%m-%dT%H:%M')
@@ -220,7 +240,8 @@ def create_room_blueprint(database_provider, gateway_provider, strategy_provider
 
     @blueprint.route('/configuration',methods=['GET','POST'])
     def configuration():
-        directory=service().directory(actor(),configuration=True)
+        hours_faculty = integer(request.args.get('hoursFaculty')) if request.args.get('hoursFaculty') else None
+        directory=service().directory(actor(),configuration=True, operating_faculty=hours_faculty)
         if request.method == 'POST':
             action=request.form.get('action')
             if action == 'approver':
@@ -233,6 +254,9 @@ def create_room_blueprint(database_provider, gateway_provider, strategy_provider
                 service().configure_room(actor(),integer(request.form.get('roomId')),integer(request.form.get('faculty')),
                     request.form.get('enabled') == 'yes',request.form.getlist('categories'),request.form.get('restricted') == 'yes',whitelist,
                     physical_meetings=request.form.get('physicalMeetings') == 'yes')
+            elif action == 'operating_hours':
+                faculty_value = request.form.get('facultyId', '').strip()
+                service().configure_operating_hours(actor(), integer(faculty_value) if faculty_value else None, request.form)
             elif action == 'close':
                 service().close_room(actor(),integer(request.form.get('roomId')),local_instant(request.form.get('start')),
                                      local_instant(request.form.get('end')),request.form.get('reason',''))

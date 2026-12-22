@@ -1,6 +1,6 @@
 {% extends 'service_base.html' %}
 {% from 'courses/_timetable.html' import week_controls, class_rows, interval %}
-{% block title %}{{ schedule.room.name }} | Campus Space{% endblock %}
+{% block title %}{{ schedule.room.name }}{% endblock %}
 {% block page_heading %}{{ schedule.room.name }}{% endblock %}
 {% block service_eyebrow %}Courses / Classroom timetable{% endblock %}
 {% block service_intro %}Normal capacity {{ schedule.room.capacity }}{% if schedule.room.exam_capacity is not none %} · Exam capacity {{ schedule.room.exam_capacity }}{% endif %}{% endblock %}

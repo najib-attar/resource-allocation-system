@@ -7,6 +7,8 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from .role_access import has_role, student_role
+from .academic_eligibility import administrator_scope, require_unit_scope
+from .operating_hours import display_days, interval_fits, normalize_config, parse_form, schedule_for
 from .calendar_service import CalendarError, aware, epoch, local_instant, university_zone
 from .classroom_seating import exam_capacity, parse_rows, peak_occupancy
 from .effective_publication import active_items, applicable, fragments_in, items as effective_items
@@ -645,10 +647,11 @@ class RoomRequestService:
             invitation.status = 'Accepted' if accept else 'Declined'
             self._event(session,record,actor,'Professor invitation '+invitation.status.lower()+'. Optional attendance does not veto or change room approval.')
 
-    def directory(self, actor, configuration=False):
+    def directory(self, actor, configuration=False, operating_faculty=None):
         with self.database.transaction(read_only=True) as session:
             self._user(session,actor)
             administrator = False
+            scope = None
             if configuration:
                 try:
                     self._admin(session,actor)
@@ -661,7 +664,42 @@ class RoomRequestService:
             result = {'faculties':faculties,'professors':professors,'buildings':sorted(set(session.scalars(select(Resource.building)))),**policy_directory(session)}
             result['students'] = [{'id':u.id,'name':u.name} for u in session.scalars(select(User).where(student_role(), func.lower(User.status) == 'active', User.id != actor).order_by(User.name,User.id))]
             if configuration:
+                try:
+                    scope = administrator_scope(session, actor)
+                except PermissionError:
+                    scope = None
+                administrator = bool(administrator and scope and scope.global_access)
                 result['canConfigure'] = administrator
+                result['canManageOperatingHours'] = scope is not None
+                if scope is not None:
+                    state = state_row(session)
+                    config = normalize_config(state.operating_hours)
+                    faculty_units = [u for u in session.scalars(select(OrganizationUnit).where(OrganizationUnit.unit_type == 'Faculty').order_by(OrganizationUnit.name))]
+                    if scope.global_access:
+                        scoped_faculties = faculty_units
+                        choices = [{'id': None, 'name': 'University default'}] + [{'id': u.id, 'name': u.name} for u in scoped_faculties]
+                    elif scope.level == 'Faculty':
+                        own = session.get(OrganizationUnit, session.get(User, actor).primary_unit_id)
+                        if own is None or own.unit_type != 'Faculty':
+                            raise PermissionError('Faculty administrator scope is unavailable.')
+                        require_unit_scope(scope, own.id)
+                        scoped_faculties = [own]
+                        choices = [{'id': own.id, 'name': own.name}]
+                    else:
+                        raise PermissionError('Only university or faculty administrators may manage operating hours.')
+                    target = operating_faculty
+                    if not scope.global_access:
+                        target = scoped_faculties[0].id
+                    elif target is not None and target not in {u.id for u in scoped_faculties}:
+                        raise PermissionError('This faculty is outside your operating-hours scope.')
+                    selected_schedule = schedule_for(config, target)
+                    result['operatingHours'] = {
+                        'timezone': config['timezone'], 'choices': choices, 'selectedFaculty': target,
+                        'selectedDays': [{'number': n, 'name': name, 'interval': selected_schedule['days'].get(str(n))}
+                                         for n, name in enumerate(('Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'), 1)],
+                        'inheritsDefault': target is not None and str(target) not in config['faculties'],
+                        'summary': display_days(selected_schedule),
+                    }
                 result['rooms'] = [{'id':r.id,'name':r.name,'type':r.type,'capacity':r.capacity} for r in session.scalars(select(Resource).order_by(Resource.source_order))]
                 result['policies'] = [{'room':r.resource_id,'faculty':r.faculty_id,'enabled':r.enabled,'restricted':r.restricted,
                     'categories':r.categories,'physical':r.physical_meetings} for r in session.scalars(select(RoomPolicy))]
@@ -677,6 +715,32 @@ class RoomRequestService:
                     result['accounts'] = []
                     result['approvers'] = [r for r in result['approvers'] if r['faculty'] in managed]
             return result
+
+    def configure_operating_hours(self, actor, faculty_id, form):
+        with self.database.transaction() as session:
+            state = state_row(session, True)
+            scope = administrator_scope(session, actor)
+            if faculty_id is None:
+                if not scope.global_access:
+                    raise PermissionError('Only a university administrator can change university defaults.')
+            else:
+                self._faculty(session, faculty_id)
+                if not scope.global_access:
+                    user = session.get(User, actor)
+                    if scope.level != 'Faculty' or user.primary_unit_id != faculty_id:
+                        raise PermissionError('This faculty is outside your operating-hours scope.')
+                    require_unit_scope(scope, faculty_id)
+            config = normalize_config(state.operating_hours)
+            if faculty_id is not None and form.get('inherit') == 'yes':
+                config['faculties'].pop(str(faculty_id), None)
+            else:
+                days = parse_form(form)
+                if faculty_id is None:
+                    config['default'] = days
+                else:
+                    config['faculties'][str(faculty_id)] = days
+            state.operating_hours = config
+            state.calendar_revision += 1
 
     def configure_approver(self, actor, faculty, approver):
         with self.database.transaction() as session:
@@ -895,8 +959,11 @@ class RoomRequestService:
             if day is None:
                 return item
             calendar, free = self._catalog_free(session, actor, room_id, day, duration)
-            return dict(item, calendar=calendar, date=day, free=free,
-                        slots=self._slots(free, duration, day) if duration is not None else [])
+            state = state_row(session)
+            schedule = schedule_for(state.operating_hours, item['facultyId'])
+            return dict(item, calendar=calendar, date=day, free=free, operatingHours=schedule,
+                        slots=self._slots(free, duration, day, schedule) if duration is not None else [],
+                        week=self._catalog_week(day, schedule))
 
     @staticmethod
     def _catalog_free(session, actor, room_id, day, duration=None):
@@ -918,19 +985,28 @@ class RoomRequestService:
         return calendar, free
 
     @staticmethod
-    def _slots(free, duration, day):
+    def _catalog_week(day, schedule):
+        monday = day - timedelta(days=day.weekday())
+        return [{'date': monday + timedelta(days=offset), 'name': ('Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday')[offset],
+                 'open': str(offset + 1) in schedule['days']} for offset in range(7)]
+
+    @staticmethod
+    def _slots(free, duration, day, schedule=None):
         length, step = timedelta(minutes=duration), timedelta(minutes=15)
         now = datetime.now(timezone.utc)
         slots = []
         for start, end in free:
             while start.astimezone(university_zone()).date() <= day and start + length <= end:
-                if start > now:
+                if start > now and (schedule is None or interval_fits(schedule, start, start + length)):
                     slots.append((start, start + length))
                 start += step
         return slots
 
     def _catalog_slots(self, session, actor, room_id, day, duration):
-        return self._slots(self._catalog_free(session, actor, room_id, day, duration)[1], duration, day)
+        policy = session.get(RoomPolicy, room_id)
+        state = state_row(session)
+        schedule = schedule_for(state.operating_hours, policy.faculty_id if policy else None)
+        return self._slots(self._catalog_free(session, actor, room_id, day, duration)[1], duration, day, schedule)
 
 
 def room_availability_query(session, actor):

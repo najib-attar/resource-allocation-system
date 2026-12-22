@@ -15,8 +15,8 @@ from .effective_publication import active_items, current
 from .operational_queries import live_offers, operational_actions, operational_scopes, outstanding_equipment
 from .notification_service import _visible
 from .persistence.models import (Allocation, AllocationRun, BorrowRequest, EquipmentUnit,
-    EquipmentType, RequestDecision, RequestEligibility, Resource, ResourceFeedback,
-    OrganizationUnit, ResourceRequest, StudentRoomRequest, User, WaitingListEntry)
+    EquipmentType, ExamSitting, Course, RequestDecision, RequestEligibility, Resource, ResourceFeedback,
+    OrganizationUnit, ResourceRequest, RoomPolicy, StudentRoomRequest, User, WaitingListEntry)
 from .persistence.repository import state_row
 
 
@@ -24,7 +24,7 @@ class AdminDashboardService:
     LIMIT = 5
     RUNS_PER_PAGE = 25
     DOMAINS = ('allocation', 'rooms', 'equipment', 'waiting', 'issues')
-    QUEUES = ('all', 'academic', 'rooms', 'equipment', 'waiting', 'issues')
+    QUEUES = ('all', 'academic', 'rooms', 'equipment', 'waiting', 'issues', 'examinations')
 
     def __init__(self, database):
         self.database = database
@@ -38,9 +38,14 @@ class AdminDashboardService:
             raise ValueError('Choose a supported action queue.')
         now = now or datetime.now(timezone.utc)
         with self.database.transaction(read_only=True) as session:
-            administrator(session, actor)
+            admin_scope = administrator(session, actor)
             state = state_row(session)
             scopes = operational_scopes(actor)
+            if not admin_scope.global_access:
+                scopes['rooms'] = and_(scopes['rooms'], StudentRoomRequest.faculty_id.in_(admin_scope.unit_ids))
+                scopes['equipment'] = and_(scopes['equipment'], BorrowRequest.faculty_id.in_(admin_scope.unit_ids))
+                scopes['waiting'] = and_(scopes['waiting'], WaitingListEntry.faculty_id.in_(admin_scope.unit_ids))
+                scopes['issues'] = and_(scopes['issues'], ResourceFeedback.faculty_id.in_(admin_scope.unit_ids))
             definitions = {
                 'academic': (select(ResourceRequest.id, ResourceRequest.title.label('title'),
                     RequestEligibility.status).join(RequestEligibility,
@@ -49,11 +54,26 @@ class AdminDashboardService:
                     ResourceRequest.requester_id != actor), 'eligibility.detail', 'request_id'),
                 **operational_actions(actor, scopes),
             }
+            if not admin_scope.global_access:
+                scoped_users = select(User.id).where(User.primary_unit_id.in_(admin_scope.unit_ids))
+                academic_query, endpoint, parameter = definitions['academic']
+                definitions['academic'] = (academic_query.where(ResourceRequest.requester_id.in_(scoped_users)), endpoint, parameter)
             queues = {}
             for key, (query, endpoint, parameter) in definitions.items():
                 queues[key] = dict(count=self._count(session, query), endpoint=endpoint, parameter=parameter,
                     items=[dict(row) for row in session.execute(query.order_by(query.selected_columns.id)
                         .limit(self.LIMIT)).mappings()] if queue in ('all', key) else [])
+            exam_scope = (select(OrganizationUnit.id).where(OrganizationUnit.unit_type == 'Faculty')
+                          if admin_scope.global_access else admin_scope.unit_ids)
+            exams = select(ExamSitting.id.label('id'),
+                (Course.code + ' · ' + ExamSitting.exam_type).label('title'),
+                ExamSitting.status.label('status')).join(Course, Course.id == ExamSitting.course_id).where(
+                    ExamSitting.faculty_id.in_(exam_scope), ExamSitting.status == 'Pending',
+                    ExamSitting.plan_id.is_(None))
+            queues['examinations'] = dict(count=self._count(session, exams), endpoint='administration.exam_detail',
+                parameter='identity', items=[dict(row) for row in session.execute(
+                    exams.order_by(ExamSitting.start_at, ExamSitting.id).limit(self.LIMIT)).mappings()]
+                    if queue in ('all', 'examinations') else [])
             legacy = outstanding_legacy_query()
             run = session.execute(select(AllocationRun.id, AllocationRun.strategy,
                 AllocationRun.created_at, AllocationRun.input_revision).where(
@@ -67,24 +87,31 @@ class AdminDashboardService:
                 func.jsonb_array_length(active_items.c.item["bindings"]) > 0)
             return dict(name=session.get(User, actor).name, now=now.astimezone(university_zone()),
                 queue=queue, queues=queues,
-                followUp=follow_up, configurationGaps=configuration_gaps(session),
-                unresolved=session.scalar(select(func.count()).select_from(unresolved_records())),
-                publicDated=self._count(session, public_dated), effectiveVersion=effective['id'] if effective else None,
-                legacyOutstanding=self._count(session, legacy), strategy=state.strategy,
+                followUp=follow_up, configurationGaps=configuration_gaps(session) if admin_scope.global_access else {},
+                unresolved=session.scalar(select(func.count()).select_from(unresolved_records())) if admin_scope.global_access else 0,
+                publicDated=self._count(session, public_dated) if admin_scope.global_access else 0,
+                effectiveVersion=effective['id'] if effective and admin_scope.global_access else None,
+                legacyOutstanding=self._count(session, legacy) if admin_scope.global_access else 0,
+                strategy=state.strategy if admin_scope.global_access else '',
                 activeRun=dict(id=run.id, strategy=run.strategy, created=run.created_at,
-                    inputsChanged=run.input_revision != state.input_revision) if run else None,
-                allocationStates=dict(session.execute(select(status, func.count()).select_from(active_items).group_by(status)).all()),
+                    inputsChanged=run.input_revision != state.input_revision) if run and admin_scope.global_access else None,
+                allocationStates=dict(session.execute(select(status, func.count()).select_from(active_items).group_by(status)).all()) if admin_scope.global_access else {},
                 runs=[dict(id=r.id, strategy=r.strategy, status=r.status, created=r.created_at)
                     for r in session.execute(select(AllocationRun.id, AllocationRun.strategy, AllocationRun.status,
-                        AllocationRun.created_at).order_by(AllocationRun.id.desc()).limit(self.LIMIT))],
+                        AllocationRun.created_at).order_by(AllocationRun.id.desc()).limit(self.LIMIT))] if admin_scope.global_access else [],
                 unread=session.scalar(select(func.count()).select_from(visible).where(visible.c.read_at.is_(None))),
                 inventories=[dict(id=key, name=name) for key, name in session.execute(select(
                     OrganizationUnit.id, OrganizationUnit.name).where(
-                    OrganizationUnit.id.in_(custodian_faculties(actor))).order_by(OrganizationUnit.id).limit(20))],
-                resources=session.scalar(select(func.count()).select_from(Resource)),
+                    OrganizationUnit.id.in_(custodian_faculties(actor)),
+                    *([] if admin_scope.global_access else [OrganizationUnit.id.in_(admin_scope.unit_ids)])
+                    ).order_by(OrganizationUnit.id).limit(20))],
+                resources=session.scalar(select(func.count()).select_from(Resource)) if admin_scope.global_access else
+                    session.scalar(select(func.count()).select_from(Resource).join(RoomPolicy,
+                        RoomPolicy.resource_id == Resource.id).where(RoomPolicy.faculty_id.in_(admin_scope.unit_ids))),
                 equipmentUnits=session.scalar(select(func.count()).select_from(EquipmentUnit).join(
                     EquipmentType, EquipmentType.id == EquipmentUnit.type_id).where(
-                    EquipmentType.faculty_id.in_(custodian_faculties(actor)))))
+                    EquipmentType.faculty_id.in_(custodian_faculties(actor)),
+                    *([] if admin_scope.global_access else [EquipmentType.faculty_id.in_(admin_scope.unit_ids)]))))
 
     def _follow_up(self, session, scopes, state, now):
         offers = live_offers(scopes['waiting'], state.waiting_notice_minutes, now)
@@ -131,9 +158,16 @@ class AdminDashboardService:
         in_period = and_(column >= lower, column < upper)
         query = select(model.status.label('status')).where(in_period)
         with self.database.transaction(read_only=True) as session:
-            administrator(session, actor)
+            scope = administrator(session, actor)
+            if domain == 'allocation' and not scope.global_access:
+                raise PermissionError('Allocation history is available only to university administrators.')
             if domain != 'allocation':
-                query = query.where(operational_scopes(actor)[domain])
+                scopes = operational_scopes(actor)
+                query = query.where(scopes[domain])
+                if not scope.global_access:
+                    faculty_column = {'rooms': StudentRoomRequest.faculty_id, 'equipment': BorrowRequest.faculty_id,
+                                      'waiting': WaitingListEntry.faculty_id, 'issues': ResourceFeedback.faculty_id}[domain]
+                    query = query.where(faculty_column.in_(scope.unit_ids))
             rows = query.subquery()
             states = dict(session.execute(select(rows.c.status, func.count()).group_by(rows.c.status)
                 .order_by(rows.c.status)).all())
@@ -159,7 +193,9 @@ class AdminDashboardService:
                 or type(allocation_page) is not int or not 1 <= allocation_page <= 10000):
             raise ValueError('Choose a valid allocation run and page.')
         with self.database.transaction(read_only=True) as session:
-            administrator(session, actor)
+            scope = administrator(session, actor)
+            if not scope.global_access:
+                raise PermissionError('Allocation run details are available only to university administrators.')
             run = session.execute(select(AllocationRun.id, AllocationRun.status, AllocationRun.strategy,
                 AllocationRun.created_at).where(AllocationRun.id == key)).first()
             if run is None:

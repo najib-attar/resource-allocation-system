@@ -1,16 +1,16 @@
 {% extends 'service_base.html' %}
 {% from 'components/services.html' import table_region %}
-{% block title %}Section roster | Campus Space{% endblock %}
+{% block title %}Section roster{% endblock %}
 {% block page_heading %}{{ course.code }} · {{ course.title }}{% endblock %}
 {% block service_eyebrow %}My Courses / Section roster{% endblock %}
 {% block service_intro %}{{ term }} · CRN {{ section.crn }}{% endblock %}
 {% block service_actions %}
 <a class="service-button" href="{{ url_for('courses.detail', course_id=course.id, _anchor='section-' ~ section.id) }}">Course details</a>
 <a class="service-button" href="{{ url_for('courses.mine', _anchor='teaching-assignments') }}">My Courses</a>
-{% if students %}<a class="button-primary" href="{{ url_for('professor.examinations', sectionIds=section.id) }}">Schedule exam</a>{% endif %}
+{% if students %}<a class="button-primary" href="{{ url_for('professor.examinations', sectionIds=section.id) }}">Schedule examination</a>{% endif %}
 {% endblock %}
 {% block service_content %}
-<section class="panel">
+<section class="panel course-roster-card">
     <h2>Enrolled students ({{ students|length }})</h2>
     {% if students %}
     {% call table_region('Enrolled students') %}

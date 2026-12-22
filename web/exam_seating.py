@@ -58,10 +58,15 @@ def assign_seating(session, exam, students, planned=(), *, regenerate=False, mov
         previous[student] = target
     elif regenerate or not valid:
         random = SystemRandom()
-        seats = [seat for room, quota in quotas.items() for seat in random.sample(available[room], quota)]
+        # Keep physical locations in front-to-back layout order; only student assignment is randomized.
+        seats = [seat for room, quota in quotas.items() for seat in available[room][:quota]]
         cohort = sorted(students)
         random.shuffle(cohort)
-        previous = dict(zip(cohort, seats, strict=True))
+        randomized = dict(zip(cohort, seats, strict=True))
+        if regenerate and valid and len(cohort) > 1 and randomized == previous:
+            cohort = cohort[1:] + cohort[:1]
+            randomized = dict(zip(cohort, seats, strict=True))
+        previous = randomized
     else:
         exam.seat_layouts = layouts
         return

@@ -1,7 +1,7 @@
 {% extends 'service_base.html' %}
 {% from 'components/ui.html' import icon %}
 {% from 'supervision/_task_status.html' import task_status %}
-{% block title %}{{ task.title }} | Campus Space{% endblock %}
+{% block title %}{{ task.title }}{% endblock %}
 {% block page_heading %}{{ task.title }}{% endblock %}
 {% macro attachment_link(event) %}
   <a class="supervision-task-file" href="{{ url_for(request.blueprint ~ '.supervision_attachment', task_id=task.id, event_id=event.id) }}">

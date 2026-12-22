@@ -14,7 +14,8 @@ def policy_directory(session):
     state = state_row(session)
     return {'periods': [{'id': p.id, 'name': p.name, 'start': p.start_date, 'end': p.end_date}
                         for p in session.scalars(select(AcademicPeriod).where(AcademicPeriod.is_semester.is_(True)).order_by(AcademicPeriod.start_date, AcademicPeriod.id))],
-            'limits': state.recurring_limits, 'priorities': state.reservation_priorities}
+            'limits': {key: value for key, value in (state.recurring_limits or {}).items()
+                       if key in {'room', 'equipment'}}, 'priorities': state.reservation_priorities}
 
 
 def semester(session, expanded, rule):

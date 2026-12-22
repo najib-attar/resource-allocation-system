@@ -9,7 +9,7 @@ from sqlalchemy import bindparam, select, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import IntegrityError
 
-from .academic_eligibility import administrator
+from .academic_eligibility import administrator, require_unit_scope
 from .backend_executable import BackendExecutableError
 from .calendar_service import CalendarError, local_instant, university_zone
 from .classroom_seating import exam_capacity
@@ -17,7 +17,7 @@ from .course_request_scope import assigned_course
 from .effective_publication import applicable, current, dated_conflict_message
 from .engine_gateway import EngineIntegrationError
 from .persistence.models import (AcademicPeriod, AcademicRequestSection, CalendarBlock, ClassroomSeating, LegacyCalendarBinding,
-    Notification, RequestEligibility, RequestHistory, Resource, ResourceRequest)
+    Notification, RequestEligibility, RequestHistory, Resource, ResourceRequest, User)
 from .persistence.repository import (PersistenceError, assert_effective_protection, insert_request,
     snapshot_from_session, state_row, validate_publication)
 from .persistence.validation import validate_request, validate_snapshot
@@ -50,7 +50,11 @@ def _load(session, key):
 
 
 def _require_admin(session, actor, change):
-    administrator(session, actor)
+    scope = administrator(session, actor)
+    owner_unit = session.scalar(select(User.primary_unit_id).join(ResourceRequest,
+        ResourceRequest.requester_id == User.id).where(ResourceRequest.id == change['request_id']))
+    require_unit_scope(scope, owner_unit)
+    require_unit_scope(scope, session.scalar(select(User.primary_unit_id).where(User.id == change['owner_id'])))
     if actor == change['owner_id']:
         raise PermissionError('A different administrator must review and process this change.')
 
@@ -119,7 +123,7 @@ class PublicationCandidateInput(dict):
             state = state_row(session)
             change = _load(session, self.key)
             _require_admin(session, self.actor, change)
-            administrator(session, change['reviewer_id'])
+            _require_admin(session, change['reviewer_id'], change)
             live, _ = _source(session, change)
             if (change['revision'] != self.revision or change['status'] != 'Approved'
                     or state.input_revision != self.input_revision or state.calendar_revision != self.calendar_revision
@@ -219,7 +223,7 @@ class AcademicChangeService:
             state = state_row(session)
             change = _load(session, key)
             _require_admin(session, actor, change)
-            administrator(session, change['reviewer_id'])
+            _require_admin(session, change['reviewer_id'], change)
             self._expect(change, revision, 'Approved')
             live, _ = _source(session, change)
             if change['kind'] != 'replace':
@@ -281,7 +285,7 @@ class AcademicChangeService:
             state = state_row(session, True)
             change = _load(session, key)
             _require_admin(session, actor, change)
-            administrator(session, change['reviewer_id'])
+            _require_admin(session, change['reviewer_id'], change)
             replacing = change['kind'] == 'replace'
             self._expect(change, revision, 'Candidate ready' if replacing else 'Approved')
             live, source = _source(session, change)
@@ -374,8 +378,9 @@ class AcademicChangeService:
         if not 1 <= page <= 10000:
             raise ChangeError('Choose a valid page.')
         with self.database.transaction(read_only=True) as session:
+            scope = None
             if request_id is None:
-                administrator(session, actor)
+                scope = administrator(session, actor)
             else:
                 ProfessorService(self.database)._instructor(session, actor)
             return session.execute(text("""
@@ -384,14 +389,17 @@ class AcademicChangeService:
                            AND c.status IN ('Submitted','Approved','Candidate ready') AS stale
                 FROM academic_change c JOIN resource_request r ON r.id=c.request_id CROSS JOIN application_state s
                 WHERE (CAST(:request AS integer) IS NULL OR (c.request_id=:request AND c.owner_id=:actor))
+                  AND (:global_scope OR c.owner_id IN (SELECT id FROM university_user
+                      WHERE primary_unit_id = ANY(CAST(:scope_ids AS integer[]))))
                 ORDER BY c.id DESC LIMIT 26 OFFSET :offset
-            """), dict(request=request_id, actor=actor, offset=(page-1)*25)).mappings().all()
+            """), dict(request=request_id, actor=actor, offset=(page-1)*25,
+                global_scope=scope is None or scope.global_access, scope_ids=list(scope.unit_ids) if scope else [])).mappings().all()
 
     def detail(self, actor, key, *, administrative=False):
         with self.database.transaction(read_only=True) as session:
             change = _load(session, key)
             if administrative:
-                administrator(session, actor)
+                _require_admin(session, actor, change)
             else:
                 ProfessorService(self.database)._instructor(session, actor)
                 if actor != change['owner_id']:

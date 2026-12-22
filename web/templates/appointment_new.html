@@ -1,7 +1,7 @@
 {% extends 'service_base.html' %}
 {% from 'components/ui.html' import icon, badge %}
 {% block page_heading %}Meet a professor{% endblock %}
-{% block title %}Schedule an Appointment | University Scheduling{% endblock %}
+{% block title %}Schedule an Appointment{% endblock %}
 {% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='prototype.css') }}">{% endblock %}
 {% block service_eyebrow %}{{ 'Meetings / Student–professor appointment' if unified_meetings_enabled else 'Appointments / New' }}{% endblock %}
 {% block service_intro %}Select your professors, meeting details and an available time.{% endblock %}

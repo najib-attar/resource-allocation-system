@@ -27,7 +27,7 @@ def _text_line(name, value):
 
 def course_calendar(schedule):
     week = schedule["week"]
-    lines = [b"BEGIN:VCALENDAR", b"VERSION:2.0", b"PRODID:-//Campus Space//Course Timetable//EN"]
+    lines = [b"BEGIN:VCALENDAR", b"VERSION:2.0", b"PRODID:-//CampusFlow//Course Timetable//EN"]
     stamp = ics_timestamp(week["now"])
     for day in week["dates"]:
         for entry in schedule["classes"].get(day, ()):

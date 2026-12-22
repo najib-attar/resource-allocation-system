@@ -3,7 +3,7 @@
 
     const translate = (value) => window.CampusFlowI18n?.t(value) ?? value;
     const translateSafeLabels = (root = document) => {
-        root.querySelectorAll?.('.profile-copy small, .account-menu-panel small, .status, .status-pill, .status-badge, [data-status-label], [role="status"], [role="alert"], [aria-live="polite"], .form-message, .service-notice')
+        root.querySelectorAll?.('.profile-copy small, .account-menu-panel small, .status, .status-pill, .status-badge, .calendar-state, [data-status-label], [role="status"], [role="alert"], [aria-live="polite"], .form-message, .service-notice')
             .forEach((element) => {
                 const value = element.textContent.trim();
                 const replacement = translate(value);

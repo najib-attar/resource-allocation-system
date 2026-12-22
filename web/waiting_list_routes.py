@@ -84,6 +84,12 @@ def create_waiting_blueprint(database_provider, gateway_provider, strategy_provi
                 except ValueError as error:raise WaitingListError('Enter an existing request and configured semester.') from error
                 current.bind_series_semester(g.principal.user_id,request.form.get('kind'),key,period)
                 return redirect(url_for('waiting.configuration'))
+            if action=='offer-window':
+                value=request.form.get('offerMinutes','').strip()
+                try: minutes=int(value) if value else None
+                except ValueError as error: raise WaitingListError('Enter a whole number of minutes or leave blank to use the current runtime setting.') from error
+                current.configure_offer_window(g.principal.user_id,minutes)
+                return redirect(url_for('waiting.configuration'))
             if action=='reservation-policy':
                 try:
                     limits={kind:{key:int(request.form[kind+'_'+key]) for key in ('maxWeeklyMinutes','maxActiveSeries') if request.form.get(kind+'_'+key)} for kind in ('room','equipment')}

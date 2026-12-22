@@ -138,16 +138,11 @@ def _members(session, key):
 
 
 def _admin_people(session, actor):
-    administrator(session, actor)
-    admin = session.get(User, actor)
-    if not admin.primary_unit_id and not admin.program.strip():
+    scope = administrator(session, actor)
+    if scope.global_access:
         return None
-    units = select(OrganizationUnit.id).where(OrganizationUnit.id == admin.primary_unit_id).cte(
-        "supervision_admin_units", recursive=True)
-    units = units.union(select(OrganizationUnit.id).where(OrganizationUnit.parent_id == units.c.id))
-    scoped = select(User.id)
-    if admin.primary_unit_id:
-        scoped = scoped.where(User.primary_unit_id.in_(select(units.c.id)))
+    admin = session.get(User, actor)
+    scoped = select(User.id).where(User.primary_unit_id.in_(scope.unit_ids))
     return scoped
 
 

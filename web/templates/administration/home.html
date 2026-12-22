@@ -2,13 +2,13 @@
 {% from 'components/_workspace_metrics.html' import metric %}
 {% from 'components/ui.html' import icon %}
 {% from 'components/services.html' import status %}
-{% block title %}Administration Home | Campus Space{% endblock %}
+{% block title %}Home{% endblock %}
 {% block page_heading %}Administration Home{% endblock %}
 {% block dashboard_actions %}<a class="service-button" href="{{ url_for('administration.reports', domain='allocation', run_page=1) }}">Allocation run history</a>{% endblock %}
-{% set labels = {'academic':'Academic eligibility','rooms':'Room decisions','equipment':'Equipment decisions','waiting':'Waiting-list reviews','issues':'Open resource issues'} %}
+{% set labels = {'academic':'Academic eligibility','rooms':'Room decisions','equipment':'Equipment decisions','waiting':'Waiting-list reviews','issues':'Open resource issues','examinations':'Examination approvals'} %}
 {% block dashboard_metrics %}
 <nav class="home-dashboard-metrics" aria-label="Action queue totals">
-  {% set symbols = {'academic':'check','rooms':'room','equipment':'equipment','waiting':'clock','issues':'info'} %}
+  {% set symbols = {'academic':'check','rooms':'room','equipment':'equipment','waiting':'clock','issues':'info','examinations':'calendar'} %}
   {% for key, queue in home.queues.items() %}
     {{ metric(url_for('administration.home', queue=key, _anchor='action-queues'), labels[key], queue.count, symbols[key]) }}
   {% endfor %}

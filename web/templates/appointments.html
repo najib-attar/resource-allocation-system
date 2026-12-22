@@ -2,7 +2,7 @@
 {% from 'components/ui.html' import icon %}
 {% from 'components/appointment_rows.html' import appointment_row with context %}
 {% from 'components/_resource_overview.html' import counters, empty %}
-{% block title %}Meetings | Campus Space{% endblock %}
+{% block title %}Meetings{% endblock %}
 {% block page_heading %}Meetings{% endblock %}
 {% block service_intro %}Your incoming and outgoing meeting requests.{% endblock %}
 {% block service_actions %}{% if professor_shell and unified_meetings_enabled %}<a class="button-primary" href="{{ url_for('group_meetings.new') }}">{{ icon('plus',14) }} New meeting</a>{% elif g.principal.student %}<a class="button-primary" href="{{ url_for('appointments.schedule') }}">{{ icon('plus',14) }} New meeting</a>{% endif %}{% endblock %}

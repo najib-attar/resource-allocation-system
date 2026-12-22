@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from .persistence.models import ACADEMIC_LEVELS, LoggedOutSession, LoginAccount, Role, User, UserAcademicProfile, UserRole
+from .persistence.models import ACADEMIC_LEVELS, LoggedOutSession, LoginAccount, OrganizationUnit, Role, User, UserAcademicProfile, UserRole
 from .persistence.repository import PersistenceError
 from .role_access import research_assistant_role, student_role
 
@@ -35,6 +35,11 @@ class Principal:
     student_number: str = ""
     additional_student_role: bool = False
     academic_level: str | None = None
+    faculty_name: str = ""
+    department_name: str = ""
+    admin_level: str = ""
+    primary_unit_name: str = ""
+    primary_unit_type: str = ""
 
     @property
     def student(self):
@@ -122,10 +127,36 @@ class AccountService:
             select(student_role(), research_assistant_role(), UserAcademicProfile.academic_level).select_from(User)
             .outerjoin(UserAcademicProfile, UserAcademicProfile.user_id == User.id)
             .where(User.id == user.id)).one()
+        faculty_name, department_name = "", ""
+        scope_level = (user.admin_level or "").strip().casefold()
+        scope_root = session.get(OrganizationUnit, user.primary_unit_id) if user.primary_unit_id else None
+        scoped_admin = (role.name == "Administrator" and scope_root is not None and
+            ((scope_level == "university" and (scope_root.unit_type or "").strip().casefold() == "university") or
+             (scope_level in ("faculty", "department") and
+              (scope_root.unit_type or "").strip().casefold() == scope_level)))
+        unit_id = user.primary_unit_id
+        visited_units = set()
+        for _ in range(5):
+            if unit_id is None or unit_id in visited_units:
+                break
+            visited_units.add(unit_id)
+            unit = session.get(OrganizationUnit, unit_id)
+            if unit is None:
+                break
+            unit_type = (unit.unit_type or "").strip().casefold()
+            if unit_type == "faculty" and not faculty_name:
+                faculty_name = unit.name
+            elif unit_type == "department" and not department_name:
+                department_name = unit.name
+            unit_id = unit.parent_id
         return Principal(user.id, user.name, role.name,
-                         account.administrator or role.name == "Administrator", account.session_version,
+                         account.administrator or scoped_admin, account.session_version,
                          research_assistant, student_number=user.student_no if student else "",
-                         additional_student_role=student and role.name != "Student", academic_level=academic_level)
+                         additional_student_role=student and role.name != "Student", academic_level=academic_level,
+                         faculty_name=faculty_name, department_name=department_name,
+                         admin_level=user.admin_level or "",
+                         primary_unit_name=scope_root.name if scope_root else "",
+                         primary_unit_type=scope_root.unit_type if scope_root else "")
 
     def authenticate(self, username, password):
         username = username.strip().casefold() if isinstance(username, str) else ""

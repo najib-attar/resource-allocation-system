@@ -103,8 +103,9 @@ def publish_event(session, event, *, recipient_ids=None, notify_actor=False):
     session.add_all(Notification(recipient_id=person, **source) for person in people if notify_actor or person != event.actor_id)
 
 
-def publish_exam_event(session, exam, actor, kind, recipients):
-    exam.publication_revision += 1
+def publish_exam_event(session, exam, actor, kind, recipients, *, increment_revision=True):
+    if increment_revision:
+        exam.publication_revision += 1
     event = ExamEvent(sitting_id=exam.id, actor_id=actor, revision=exam.publication_revision, kind=kind)
     session.add(event)
     session.flush()
@@ -266,8 +267,16 @@ def _visible(actor, pilot_enabled=False):
                                     proposal.payload['prior']['student'].contains([actor]))),
             and_(audit.proposal_id.is_(None), member_access)))
     exams = select(Notification.id, Notification.read_at, ExamEvent.created_at,
-        case((ExamEvent.kind == 'Published', 'Examination seating assigned'),
-             (ExamEvent.kind == 'Cancelled', 'Examination cancelled'),
+        case((ExamEvent.kind == 'Submitted', case((ExamSitting.status == 'Pending', 'New examination approval request'),
+                                                  else_='Examination request reviewed')),
+             (ExamEvent.kind == 'Coordination', 'Examination coordination request'),
+             (ExamEvent.kind == 'Published', case((Notification.recipient_id == ExamSitting.owner_id,
+                                                   'Your examination was approved'), else_='Examination seating assigned')),
+             (ExamEvent.kind == 'Rejected', 'Your examination was rejected'),
+             (ExamEvent.kind == 'Cancelled', case((Notification.recipient_id == ExamSitting.owner_id,
+                                                   'Your examination was cancelled'), else_='Examination cancelled')),
+             (ExamEvent.kind == 'Changed', case((Notification.recipient_id == ExamSitting.owner_id,
+                                                 'Your examination was revised'), else_='Examination schedule changed')),
              else_='Examination schedule or seating changed').label('message'),
         (Course.code + ' · ' + ExamSitting.exam_type).label('subject'), ExamSitting.id.label('subject_id'),
         literal('exam').label('kind'), ExamEvent.actor_id, Notification.recipient_id,

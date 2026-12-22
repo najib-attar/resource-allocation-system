@@ -28,11 +28,14 @@ def create_course_blueprint(database_provider):
 
     @blueprint.get("/<int:course_id>")
     def detail(course_id):
-        sections = CourseService(database_provider()).detail(g.principal.user_id, course_id,
-            show_roster_links=g.principal.role == "Instructor")
+        principal = g.principal
+        viewer_role = "Instructor" if principal.role == "Instructor" else "Student" if principal.student else None
+        sections = CourseService(database_provider()).detail(principal.user_id, course_id,
+            show_roster_links=viewer_role == "Instructor", viewer_role=viewer_role)
         if not sections:
             abort(404, description="This course is unavailable in the catalogue.")
-        return render_template("courses/detail.html", course=sections[0]["course"], sections=sections)
+        return render_template("courses/detail.html", course=sections[0]["course"], sections=sections,
+                               viewer_role=viewer_role)
 
     @blueprint.get("/mine")
     def mine():
@@ -54,7 +57,7 @@ def create_course_blueprint(database_provider):
         schedule = CourseService(database_provider()).personal(principal.user_id, role, request.args.get("date"))
         if not schedule["classes"]:
             abort(404, description="There are no published classes in the selected week.")
-        filename = f"campus-space-courses-{schedule['week']['dates'][0].isoformat()}.ics"
+        filename = f"campusflow-courses-{schedule['week']['dates'][0].isoformat()}.ics"
         return Response(course_calendar(schedule), content_type="text/calendar; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 

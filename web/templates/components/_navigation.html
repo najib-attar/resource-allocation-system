@@ -14,6 +14,8 @@
 {% set schedule_active = request.endpoint in ['appointments.calendar', 'appointments.availability', 'group_meeting_preferences.index', 'research_assistant.availability', 'professor.availability'] %}
 {% set room_active = request.blueprint == 'rooms' and request.endpoint not in ['rooms.configuration', 'rooms.seating'] %}
 {% set equipment_active = request.blueprint == 'equipment' and request.endpoint not in ['equipment.custodians', 'equipment.inventory'] %}
+{% set admin_level = g.principal.admin_level|default('')|lower %}
+{% set system_admin = g.principal.administrator and admin_level in ['university', 'university administrator', 'system', 'system administrator', 'global'] %}
 <nav class="app-navigation" aria-label="Main navigation">
 {% if admin_shell %}
   {{ nav_group('Workspace', [
@@ -36,7 +38,10 @@
   {{ nav_group('Administration', [
     ('administration.directory', 'User Management', 'users', request.endpoint == 'administration.directory' and request.args.get('tab','people') == 'people', {'tab':'people'}),
     ('waiting.configuration', 'Waiting-list Policies', 'settings', request.endpoint == 'waiting.configuration', none),
-    ('administration.reports', 'Reports', 'book', request.endpoint == 'administration.reports', none),
+    ('administration.reports', 'Reports', 'book', request.endpoint == 'administration.reports', none)
+  ]) }}
+  {% if system_admin %}
+  {{ nav_group('University-wide tools', [
     ('index', 'Allocation Workspace', 'check', request.endpoint == 'index', none),
     ('eligibility.index', 'Eligibility Review', 'check', request.blueprint == 'eligibility', none),
     ('allocation_summary', 'Allocation Results', 'check', request.endpoint == 'allocation_summary', none),
@@ -44,6 +49,7 @@
     ('raw_data', 'Technical Data', 'settings', request.endpoint == 'raw_data', none),
     ('add_request', 'Add Academic Request', 'plus', request.endpoint == 'add_request', none)
   ]) }}
+  {% endif %}
   {{ nav_group('Support', [(meeting_endpoint, 'Meetings', 'meeting', meeting_active, none)]) }}
 {% else %}
   {{ nav_group('Workspace', [

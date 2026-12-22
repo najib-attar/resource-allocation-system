@@ -1,0 +1,10 @@
+{% macro brand(mode='dark', workspace='', lockup=false) -%}
+  {% if lockup %}
+    <span class="brand-lockup-stack"><img class="brand-lockup-image" src="{{ url_for('static', filename='brand/campusflow-lockup-' ~ mode ~ '.png') }}" alt="CampusFlow — Academic life, simplified.">{% if workspace %}<span class="app-brand-subtitle">{{ workspace }} workspace</span>{% endif %}</span>
+  {% else %}
+    <span class="brand-lockup-compact" aria-label="CampusFlow — Academic life, simplified.{% if workspace %} {{ workspace }} workspace.{% endif %}">
+      <img class="brand-mark" src="{{ url_for('static', filename='brand/campusflow-mark-' ~ mode ~ '.png') }}" alt="" aria-hidden="true">
+      <span class="brand-copy"><span class="brand-name">CampusFlow</span><span class="brand-slogan">Academic life, simplified.</span>{% if workspace %}<span class="app-brand-subtitle">{{ workspace }} workspace</span>{% endif %}</span>
+    </span>
+  {% endif %}
+{%- endmacro %}

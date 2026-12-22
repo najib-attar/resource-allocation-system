@@ -1,4 +1,5 @@
 {% from 'components/ui.html' import icon %}
+{% from 'components/_brand.html' import brand %}
 {% set portal_role = g.portal_role|default(g.principal.role if g.principal else '') %}
 {% set student_shell = g.principal and portal_role == 'Student' and not g.principal.administrator %}
 {% set professor_shell = g.principal and g.principal.role == 'Instructor' and not g.principal.administrator %}
@@ -13,11 +14,12 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}Resource Allocation Dashboard{% endblock %}</title>
-    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+    <title>{% block title %}Home{% endblock %} | CampusFlow</title>
+    <link rel="icon" href="{{ url_for('static', filename='brand/campusflow-favicon.png') }}" type="image/png" sizes="64x64">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='shell.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='branding.css') }}">
     {% if campus_shell %}<link rel="stylesheet" href="{{ url_for('static', filename='campus-shell.css') }}">{% endif %}
     {% if admin_shell %}<link rel="stylesheet" href="{{ url_for('static', filename='administration.css') }}">{% endif %}
     {% block styles %}{% endblock %}
@@ -31,7 +33,7 @@
     {% if g.principal %}
     <aside class="app-sidebar" id="app-sidebar" aria-label="University navigation">
         <a class="app-brand" href="{{ url_for(workspace_home) }}">
-            {% if campus_shell %}<span class="app-brand-mark" aria-hidden="true">U</span><span>Campus Space<span class="app-brand-subtitle">{{ workspace_name }} workspace</span></span>{% else %}<span class="app-brand-mark">{{ icon('book', 25) }}</span><span>University<span class="app-brand-subtitle">Resources &amp; scheduling</span></span>{% endif %}
+            {% if campus_shell %}{{ brand('light', '', true) }}{% else %}<span class="app-brand-mark">{{ icon('book', 25) }}</span><span>University<span class="app-brand-subtitle">Resources &amp; scheduling</span></span>{% endif %}
         </a>
         <button class="sidebar-close ui-icon-button" type="button" data-navigation-close aria-label="Close navigation" hidden>{{ icon('close') }}</button>
         {% include 'components/_navigation.html' %}
@@ -42,7 +44,7 @@
     <div{% if g.principal %} class="app-workspace"{% endif %}>
         <header class="{{ 'app-topbar' if g.principal else 'site-header' }}">
             {% if g.principal %}<button class="navigation-toggle ui-icon-button" type="button" data-navigation-toggle aria-label="Open navigation" aria-expanded="false" aria-controls="app-sidebar" hidden>{{ icon('menu') }}{% if campus_shell %}<span>Menu</span>{% endif %}</button>{% endif %}
-            {% if campus_shell %}<a class="student-mobile-brand" href="{{ url_for(workspace_home) }}"><span class="app-brand-mark" aria-hidden="true">U</span><span>Campus Space</span></a>{% endif %}
+            {% if campus_shell %}<a class="student-mobile-brand" href="{{ url_for(workspace_home) }}">{{ brand('dark') }}</a>{% endif %}
             <div class="app-heading"><p class="{{ 'app-breadcrumb' if g.principal else 'eyebrow' }}">{{ workspace_name ~ ' workspace' if campus_shell else ('University portal' if g.principal else 'Resource Allocation System') }}</p>{% if campus_shell and (workspace_dashboard or workspace_service) %}<p class="student-current-page">{{ self.page_heading() }}</p>{% else %}<h1>{% block page_heading %}Dashboard{% endblock %}</h1>{% endif %}</div>
             {% if g.principal %}{% include 'components/_account_controls.html' %}{% endif %}
         </header>

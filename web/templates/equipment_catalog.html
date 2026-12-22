@@ -5,51 +5,31 @@
 {% block service_intro %}Check the dates and quantities you need.{% endblock %}
 {% block service_actions %}<a class="service-button" href="{{ url_for('equipment.index') }}">Your loans and requests</a>{% endblock %}
 {% block service_content %}
-<section class="panel"><form method="get" action="{{ url_for('equipment.catalog') }}" class="workspace-filter-grid">
-<label>Equipment name or type <input type="search" name="catalogSearch" maxlength="120" value="{{ search }}"></label>
-<label>Owning faculty <select name="catalogFaculty"><option value="">All faculties</option>{% for f in directory.faculties %}<option value="{{ f.id }}"{% if faculty_filter == f.id %} selected{% endif %}>{{ f.name }}</option>{% endfor %}</select></label>
-<button type="submit">Find equipment</button>
-</form></section>
-{% if searched %}
-<form method="post" action="{{ url_for('equipment.catalog') }}" id="equipment-borrow-form" data-equipment-basket data-draft="equipment" data-draft-fields="faculty start due reservationMode academicPeriod recurrenceStart recurrenceEnd recurrenceTime recurrenceDays approvalMode qty_*"{% if request.method == 'POST' %} data-draft-server-values{% endif %}>
+<form method="post" action="{{ url_for('equipment.catalog') }}" id="equipment-borrow-form" data-equipment-basket data-availability-url='{{ url_for("equipment.availability_preview") }}' data-draft="equipment" data-draft-fields="faculty start due reservationMode academicPeriod recurrenceStart recurrenceEnd recurrenceTime recurrenceDays approvalMode qty_*"{% if request.method == 'POST' %} data-draft-server-values{% endif %}>
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="submission_key" value="{{ submission_key }}">
 {% if preview_token %}<input type="hidden" name="previewToken" value="{{ preview_token }}">{% endif %}
-<input type="hidden" name="catalogSearch" value="{{ search }}"><input type="hidden" name="catalogFaculty" value="{{ faculty_filter or '' }}">
-<section class="panel" data-directory><div class="workspace-section-title"><h2>Browse equipment</h2></div>
+<section class="panel equipment-browse"><div class="workspace-section-title"><h2>Browse equipment</h2></div>
 <div class="workspace-filter-grid">
-<label>Owning faculty<select name="faculty" id="equipment-faculty" data-directory-scope required><option value="">Choose a faculty</option>{% for f in directory.faculties %}<option value="{{ f.id }}"{% if request.form.get('faculty') == f.id|string or (not request.form and faculty_filter == f.id) %} selected{% endif %}>{{ f.name }}{% if not f.custodianId %} (custodian not configured){% endif %}</option>{% endfor %}</select></label>
-<label data-directory-search-control hidden>Search equipment <input type="search" data-directory-search placeholder="Name or type"></label>
-</div>
-<p role="status" data-directory-status></p>
-<div class="equipment-catalog workspace-resource-results">{% for item in items %}<article class="equipment-card" data-directory-entry data-equipment-faculty="{{ item.facultyId }}">
-    <div><small>{{ item.category }} &middot; {{ item.faculty }}</small><h3 id="equipment-name-{{ item.id }}">{{ item.name }}</h3>
-
-    <p>Maximum {{ item.maxDays }} days</p><p>{{ item.pickup }}</p></div>
-    <label class="workspace-quantity">Quantity<input type="number" min="0" max="1000" name="qty_{{ item.id }}" value="{{ request.form.get('qty_' ~ item.id, '0') }}" aria-label="Quantity for {{ item.name }}"></label>
-    <details class="workspace-equipment-details"><summary>Item details and requirements</summary>
-    {% if item.description %}<p>{{ item.description }}</p>{% endif %}
-    {% if item.specifications %}<dl>{% for k,v in item.specifications.items() %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>{% endif %}
-    <label>Specifications as text-valued JSON<input name="spec_{{ item.id }}" value="{{ request.form.get('spec_' ~ item.id, '{}') }}" placeholder='{"architecture":"arm"}'></label><p>All named values must match the catalog specifications. Blank means the selected type is sufficient.</p></details>
-</article>{% else %}<p>No equipment matches your search.</p>{% endfor %}</div></section>
-<section class="panel"><h2>Borrowing period</h2><div class="workspace-filter-grid">
+<label>Owning faculty<select name="faculty" data-equipment-faculty-filter required><option value="">All faculties</option>{% for f in directory.faculties %}<option value="{{ f.id }}"{% if faculty_filter == f.id %} selected{% endif %}>{{ f.name }}</option>{% endfor %}</select></label>
+<label>Category<select name="catalogCategory" data-equipment-category-filter><option value="">{{ _('All categories') }}</option>{% for category in categories %}<option value="{{ category }}"{% if category_filter == category %} selected{% endif %}>{{ category|translate_label }}</option>{% endfor %}</select></label>
+<label>Search equipment<input type="search" name="catalogSearch" data-equipment-search value="{{ search }}" placeholder="Name or type"></label>
 <label>Pickup <input type="datetime-local" name="start" value="{{ start }}" required></label>
-<label>Expected return <input type="datetime-local" name="due" value="{{ due }}" required></label>
-</div></section>
-<details class="panel workspace-disclosure"{% if request.form.get('reservationMode') == 'weekly' %} open{% endif %}><summary>Borrowing pattern</summary>{% include 'components/_recurrence_fields.html' %}</details>
-<section class="panel workspace-basket" data-basket hidden aria-labelledby="basket-heading"><h2 id="basket-heading">Request summary</h2>
-<p data-basket-total role="status"></p><ul></ul><p>Approval reserves equipment. Collection is recorded separately at the desk.</p></section>
-<section class="panel" id="equipment-request-details"><h2>Describe your project</h2><label>Purpose<textarea name="purpose" maxlength="2000" required>{{ request.form.get('purpose','') }}</textarea></label><label>Optional notes<textarea name="notes" maxlength="4000">{{ request.form.get('notes','') }}</textarea></label>
-{% if result %}<section class="panel equipment-result" id="equipment-result" tabindex="-1" aria-live="polite"><h2>{{ 'Your complete request is feasible' if result.feasible else 'Your request needs adjustment' }}</h2>
-<p>Selection is deterministic: eligible usable units are selected by inventory ID. Already borrowed equipment is never assumed returned.</p>
-{% for match in result['items'] %}{% set item = items|selectattr('id','equalto',match.typeId)|first %}<p>{{ item.name if item else 'Equipment' }}: {{ match.availableQuantity }} available &middot; {{ match.explanation }}</p>
-{% for alternative in match.alternativeTypeIds %}{% set alt = items|selectattr('id','equalto',alternative)|first %}<p>Compatible alternative: {{ alt.name if alt else alternatives.get(alternative, 'Search again to view this equipment type') }}. Change your selection explicitly; no substitution is automatic.</p>{% endfor %}{% endfor %}
-{% for period in result.alternativePeriods %}<p>Alternative interval: {{ period.startAt|university_range(period.endAt) }}. Select these dates above and check again.</p>{% endfor %}
-{% if result.occurrences %}<h3>Complete dated preview</h3><p>Review every pickup and return, then select Submit for custodian approval. A changed proposal requires a new preview. Approval follows your selected all-dates or partial consent; only confirmed dates reserve inventory. Inventory units may differ between dates. No automatic return or partial quantity.</p><ol>{% for period in result.occurrences %}<li>{{ period.startAt|university_range(period.endAt) }}: {{ 'Feasible' if period.feasible else 'Unavailable' }}<ul>{% for line in period['items'] %}<li>{{ line.availableQuantity }} available: {{ line.explanation }}</li>{% endfor %}</ul></li>{% endfor %}</ol>{% endif %}
-</section>{% endif %}
-<div class="equipment-actions"><button name="action" value="recommend" class="button-secondary">Check equipment and alternatives</button><button name="action" value="submit" class="button-primary"{% if not (result and (result.feasible or preview_token)) %} disabled{% endif %}>Submit for custodian approval</button></div></section>
-<section class="panel"><p id="equipment-waiting-reason"{% if request.form.get('reservationMode') != 'weekly' %} hidden{% endif %}>Recurring series cannot join independent waiting lists. Review unavailable dates or choose a one-time request.</p><details><summary>Equipment unavailable? Join its waiting list</summary>{% include 'components/_waiting_consent.html' %}<button name="action" value="wait" class="button-secondary"{% if request.form.get('reservationMode') == 'weekly' %} disabled aria-describedby="equipment-waiting-reason"{% endif %}>Join waiting list for this complete request</button><p>The custodian can pre-approve without holding inventory. Eligibility is checked again; available requests use normal submission instead.</p></details></section>
-</form>
-<script src="{{ url_for('static',filename='equipment.js') }}" defer></script>
-<script src="{{ url_for('static',filename='recurrence.js') }}" defer></script>
-{% endif %}
+<label>Expected return <input type="datetime-local" name="due" value="{{ due }}" required></label></div>
+<p class="equipment-availability-hint">{{ _('Availability is calculated for this borrowing period.') }}</p>
+
+<div class="equipment-catalog">{% for item in items %}<article class="equipment-card" data-equipment-entry data-equipment-faculty="{{ item.facultyId }}" data-equipment-category="{{ item.category }}">
+<div class="equipment-card-heading"><div><small>{{ item.category|translate_label }}</small><h3>{{ item.name }}</h3></div><p class="equipment-available">{{ _('Available for selected period') }}: <strong data-period-availability>{{ item.available }}</strong></p></div>
+<div class="equipment-card-meta"><span>{{ _('Maximum loan') }}: {{ item.maxDays }} {{ _('days') }}</span>{% if item.pickup %}<span>{{ item.pickup|truncate(130, True) }}</span>{% endif %}</div>
+{% if item.description or item.specifications %}<details class="workspace-equipment-details"><summary>{{ _('Equipment details') }}</summary>
+{% if item.description %}{% set description = item.description|lower %}{% if 'fictional' in description or 'synthetic' in description or 'pilot' in description %}<p>{{ _('Pilot inventory sample') }}</p>{% else %}<p>{{ item.description|truncate(240, True) }}</p>{% endif %}{% endif %}
+{% if item.specifications %}<dl>{% for k,v in item.specifications.items() %}<dt>{{ k|replace('_',' ')|title|translate_label }}</dt><dd>{{ v|translate_label }}</dd>{% endfor %}</dl>{% endif %}</details>{% endif %}
+<label class="workspace-quantity">{{ _('Quantity') }}<span class="quantity-stepper"><button type="button" data-quantity-step="-1" aria-label="{{ _('Decrease quantity') }} for {{ item.name }}">-</button><input type="number" min="0" max="1000" name="qty_{{ item.id }}" value="{{ request.form.get('qty_' ~ item.id, '0') }}" aria-label="{{ _('Quantity') }} for {{ item.name }}"><button type="button" data-quantity-step="1" aria-label="{{ _('Increase quantity') }} for {{ item.name }}">+</button></span></label>
+</article>{% else %}{% endfor %}</div><p data-equipment-empty hidden>{{ _('No equipment matches your search.') }}</p><p data-equipment-filter-status data-one-label="{{ _('equipment type') }}" data-many-label="{{ _('equipment types') }}" role="status"></p>
+</section>
+<section class="panel workspace-basket" data-basket data-label-none="{{ _('No equipment selected') }}" data-label-one="{{ _('type selected') }}" data-label-many="{{ _('types selected') }}" data-label-available="{{ _('All requested equipment is available') }}" data-label-unavailable="{{ _('Some requested equipment is unavailable') }}" data-label-checking="{{ _('Checking availability') }}" data-label-error="{{ _('Availability could not be checked. Review your selections and try again.') }}" data-label-available-units="{{ _('units available') }}" data-label-requested-units="{{ _('units requested') }}" data-label-review="{{ _('Your request will be reviewed by the equipment custodian.') }}" data-label-waiting="{{ _('Join waiting list') }}" data-label-waiting-status="{{ _('You already have a waiting-list request:') }}" data-label-waiting-ineligible="{{ _('Waiting list enrollment is not available for this request.') }}" data-label-view-waiting="{{ _('View waiting-list details') }}" data-status-pending-review="{{ _('Awaiting review') }}" data-status-preapproved="{{ _('Preapproved') }}" data-status-offered="{{ _('Offer available') }}" data-waiting-detail-prefix="{{ url_for('waiting.detail',entry_id=0) }}" data-time-zone="{{ zone }}" aria-labelledby="basket-heading"><h2 id="basket-heading">{{ _('Request summary') }}</h2><p data-basket-total role="status"></p><ul></ul><p class="equipment-basket-period">{{ _('Borrowing period') }}: <strong data-basket-period>{{ start|replace('T',' ') }} – {{ due|replace('T',' ') }}</strong></p><div class="equipment-preview-status" data-availability-result role="status" aria-live="polite" hidden><strong data-availability-message></strong><span data-availability-counts></span><ul data-availability-alternatives hidden></ul></div>
+<section class="equipment-waiting-option" data-equipment-waiting hidden aria-labelledby="equipment-waiting-heading"><h3 id="equipment-waiting-heading">{{ _('Join the waiting list') }}</h3><p>{{ _('Keep your original request. We will notify you if the requested equipment becomes available.') }}</p><p data-existing-waiting hidden></p>{% include 'components/_waiting_consent.html' %}<button name="action" value="wait" class="button-secondary" data-waiting-submit disabled>{{ _('Join waiting list') }}</button></section>
+<button name="action" value="submit" class="button-primary equipment-submit" data-availability-submit disabled>{{ _('Submit borrowing request') }}</button><p class="equipment-submit-note">{{ _('Your request will be reviewed by the equipment custodian.') }}</p></section>
+<details class="panel workspace-disclosure"{% if request.form.get('reservationMode') == 'weekly' %} open{% endif %}><summary>{{ _('Borrowing pattern') }}</summary>{% include 'components/_recurrence_fields.html' %}</details>
+<section class="panel" id="equipment-request-details"><h2>{{ _('Describe your project') }}</h2><label>{{ _('Purpose') }}<textarea name="purpose" maxlength="2000" required>{{ request.form.get('purpose','') }}</textarea></label><label>{{ _('Optional notes') }}<textarea name="notes" maxlength="4000">{{ request.form.get('notes','') }}</textarea></label>
+</form><script src="{{ url_for('static',filename='equipment.js') }}" defer></script><script src="{{ url_for('static',filename='recurrence.js') }}" defer></script>
 {% endblock %}

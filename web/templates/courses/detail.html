@@ -1,13 +1,18 @@
 {% extends 'service_base.html' %}
 {% from 'courses/_timetable.html' import section_cards %}
-{% block title %}{{ course.code }} | Campus Space{% endblock %}
+{% block title %}{{ course.code }}{% endblock %}
 {% block page_heading %}{{ course.code }} &middot; {{ course.title }}{% endblock %}
-{% block service_eyebrow %}Courses / Sections{% endblock %}
-{% block service_intro %}Section names, times, locations and instructor names from the public timetable.{% endblock %}
+{% block service_eyebrow %}Course details{% endblock %}
+{% block service_intro %}Course sections and teaching details.{% endblock %}
 {% block service_actions %}
 
     {% if g.principal.student or g.principal.role == 'Instructor' %}<a class="service-button" href="{{ url_for('courses.mine') }}">My Courses</a>{% endif %}
 {% endblock %}
 {% block service_content %}
-{{ section_cards(sections, technical=not g.principal.student) }}
+{% if viewer_role %}
+{% set my_sections = sections|selectattr('is_mine')|list %}
+{% set other_sections = sections|rejectattr('is_mine')|list %}
+{% if my_sections %}<section class="course-section-group"><h2>My sections</h2>{{ section_cards(my_sections) }}</section>{% endif %}
+{% if other_sections %}<section class="course-section-group"><h2>Other sections of this course</h2>{{ section_cards(other_sections) }}</section>{% endif %}
+{% else %}<section class="course-section-group"><h2>Course sections</h2>{{ section_cards(sections) }}</section>{% endif %}
 {% endblock %}

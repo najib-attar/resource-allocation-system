@@ -63,7 +63,7 @@ class SharedShellTests(TestCase):
         self.assertTrue(doc.select('form', method='post', action='/logout'))
         self.assertTrue(doc.select('input', name='csrf_token'))
         self.assertTrue(doc.select('button', aria_controls='app-sidebar'))
-        self.assertTrue(doc.select('link', rel='icon', href='/static/favicon.svg'))
+        self.assertTrue(doc.select('link', rel='icon', href='/static/brand/campusflow-favicon.png'))
         self.assertTrue(doc.select('details', **{'data-account-menu': None}))
         assets = [node['src'] for node in doc.select('script') if 'src' in node]
         assets += [node['href'] for node in doc.select('link', rel='stylesheet')]

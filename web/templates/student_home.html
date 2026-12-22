@@ -2,60 +2,71 @@
 {% from 'components/_workspace_metrics.html' import metric %}
 {% from 'components/_student_activity_cards.html' import activity_cards %}
 {% from 'components/ui.html' import icon %}
-{% block title %}Student Home | Resource Allocation System{% endblock %}
+{% block title %}Home{% endblock %}
 {% block page_heading %}Student Home{% endblock %}
 {% block dashboard_class %} workspace-student-home{% endblock %}
 {% block dashboard_actions %}
 <a class="button-primary" href="{{ url_for('appointments.schedule') }}">{{ icon('plus', 15) }} Schedule a meeting</a>
 {% endblock %}
 {% block dashboard_metrics %}
-  <nav class="home-dashboard-metrics" aria-label="Activity summary">
-    {% for key, label, filter, symbol in [('actions', 'Requires Attention', 'action', 'check'), ('upcoming', 'Upcoming', 'upcoming', 'calendar'), ('pending', 'Open requests', 'pending', 'clock')] %}
-    {{ metric(url_for('student.activity', status=filter), label, home.summary[key], symbol, key) }}
-    {% endfor %}
-  </nav>
+<nav class="home-dashboard-metrics" aria-label="Academic summary">
+  {% for key, label, filter, symbol in [('courses', 'My courses', none, 'book'), ('actions', 'Requires attention', 'action', 'check'), ('upcoming', 'Upcoming classes & exams', none, 'calendar')] %}
+    {% if key == 'courses' %}{{ metric(url_for('courses.mine'), label, home.summary[key], symbol, key) }}
+    {% elif key == 'upcoming' %}{{ metric(url_for('appointments.calendar'), label, home.summary[key], symbol, key) }}
+    {% else %}{{ metric(url_for('student.activity', status=filter), label, home.summary[key], symbol, key) }}{% endif %}
+  {% endfor %}
+</nav>
 {% endblock %}
 {% block dashboard_content %}
-
-  <div class="home-dashboard-grid">
-    <div class="home-dashboard-column">
-      <section class="panel" aria-labelledby="attention-heading">
-        <div class="home-section-heading"><h2 id="attention-heading">Requires your attention</h2>
-          {% if home.summary.actions > home.actions|length %}<a class="student-inline-link" href="{{ url_for('student.activity', status='action') }}">View all actions</a>{% endif %}
-        </div>
-        {{ activity_cards(home.actions, 'Nothing needs your attention right now.') }}
-      </section>
-      <section class="panel" aria-labelledby="schedule-heading">
-        <div class="home-section-heading"><h2 id="schedule-heading">My Schedule</h2>
-          <a class="student-inline-link" href="{{ url_for('appointments.calendar') }}">Open schedule</a>
-        </div>
-        <h3>Today</h3>
-        {% for warning in home.warnings %}<p class="student-calendar-warning" role="status">{{ warning }}</p>{% endfor %}
-        <ol class="student-agenda" aria-label="Today's dated entries">
-        {% for event in home.todayEvents %}
-          {% set is_class = (event.id|default('')).startswith('course:') %}
-          {% set class_state = 'Completed' if event.state == 'completed' else 'Upcoming' if is_class and event.start > home.now else 'In progress' %}
-          <li{% if is_class %} class="workspace-class-{{ class_state|lower|replace(' ', '-') }}"{% endif %}>
-            <p class="student-agenda-time"><time datetime="{{ event.start.isoformat() }}">{{ event.start.strftime('%H:%M' if event.start.date() == home.today else '%d %b %H:%M') }}</time>
-              {%- if event.end %}–<time datetime="{{ event.end.isoformat() }}">{{ event.end.strftime('%H:%M' if event.end.date() == home.today else '%d %b %H:%M') }}</time>{% endif %}
-            </p>
-            <div><a href="{{ event.url }}">{{ event.title }}</a>
-              <p>{% if is_class %}<span class="workspace-class-state">{{ class_state }} class</span>{% elif event.reminder %}Equipment deadline{% elif event.optional %}{{ 'Room participation' if event.category == 'room' else 'Optional attendance' }}{% elif event.state == 'completed' %}Completed commitment{% else %}Commitment{% endif %}{% if event.location %} · {{ event.location }}{% endif %}</p>
-            </div>
-          </li>
-        {% else %}<li class="student-calendar-empty">No dated entries today.</li>{% endfor %}
-        </ol>
-        {% if home.todayCount > home.todayEvents|length %}<p class="student-caption">Showing the first {{ home.todayEvents|length }} of {{ home.todayCount }} entries.</p>{% endif %}
-        {% if home.todayEvents %}<p class="student-caption">Equipment deadlines and optional attendance do not block your time.</p>{% endif %}
-        <h3 id="upcoming-heading">Coming up</h3>
-        {{ activity_cards(home.upcoming, 'No upcoming commitments.') }}
-      </section>
-    </div>
-    <div class="home-dashboard-column">
-      <section class="panel" aria-labelledby="pending-heading">
-        <div class="home-section-heading"><h2 id="pending-heading">Requests in progress</h2></div>
-        {{ activity_cards(home.pending, 'No requests in progress.') }}
-      </section>
-    </div>
+<div class="home-dashboard-grid">
+  <div class="home-dashboard-column">
+    <section class="panel" aria-labelledby="schedule-heading">
+      <div class="home-section-heading"><h2 id="schedule-heading">Today's schedule</h2><a class="student-inline-link" href="{{ url_for('appointments.calendar') }}">Open schedule</a></div>
+      {% for warning in home.warnings %}<p class="student-calendar-warning" role="status">{{ warning }}</p>{% endfor %}
+      <ol class="student-agenda" aria-label="Today's dated entries">
+      {% for event in home.todayEvents %}
+        {% set is_class = (event.id|default('')).startswith('course:') %}
+        <li{% if is_class %} class="workspace-class-upcoming"{% endif %}>
+          <p class="student-agenda-time"><time datetime="{{ event.start.isoformat() }}">{{ event.start.strftime('%H:%M') }}</time>{% if event.end %}–<time datetime="{{ event.end.isoformat() }}">{{ event.end.strftime('%H:%M') }}</time>{% endif %}</p>
+          <div>{% if event.url %}<a href="{{ event.url }}">{{ event.title }}</a>{% else %}<strong>{{ event.title }}</strong>{% endif %}<p>{% if is_class %}Class{% elif event.id.startswith('exam:') %}Examination{% else %}{{ event.category|capitalize }}{% endif %}{% if event.location %} · {{ event.location }}{% endif %}</p></div>
+        </li>
+      {% else %}<li class="student-calendar-empty">No classes, examinations or meetings scheduled today.</li>{% endfor %}
+      </ol>
+    </section>
+    <section class="panel" aria-labelledby="academic-upcoming-heading">
+      <div class="home-section-heading"><h2 id="academic-upcoming-heading">Upcoming classes and examinations</h2><a class="student-inline-link" href="{{ url_for('appointments.calendar') }}">Calendar</a></div>
+      <ul class="student-home-list">
+      {% for event in home.upcomingAcademic %}
+        <li>{% if event.url %}<a href="{{ event.url }}"><strong>{{ event.title }}</strong></a>{% else %}<strong>{{ event.title }}</strong>{% endif %}<span>{{ event.start.strftime('%a, %d %b · %H:%M') }}{% if event.location %} · {{ event.location }}{% endif %}</span></li>
+      {% else %}<li class="student-calendar-empty">No upcoming classes or examinations this month.</li>{% endfor %}
+      </ul>
+    </section>
+    <section class="panel" aria-labelledby="courses-heading">
+      <div class="home-section-heading"><h2 id="courses-heading">My courses</h2><a class="student-inline-link" href="{{ url_for('courses.mine') }}">View all courses</a></div>
+      <ul class="student-home-list">
+      {% for section in home.courses %}
+        <li><a href="{{ url_for('courses.detail', course_id=section.course.id, _anchor='section-' ~ section.id) }}"><strong>{{ section.course.code }} · {{ section.title }}</strong></a><span>CRN {{ section.crn }}{% if section.meetings %} · {{ section.meetings[0].day }} {{ section.meetings[0].start }}–{{ section.meetings[0].end }}{% endif %}</span></li>
+      {% else %}<li class="student-calendar-empty">No enrolled course sections are available.</li>{% endfor %}
+      </ul>
+    </section>
   </div>
+  <div class="home-dashboard-column">
+    <section class="panel" aria-labelledby="attention-heading">
+      <div class="home-section-heading"><h2 id="attention-heading">Requires your attention</h2>{% if home.summary.actions > home.actions|length %}<a class="student-inline-link" href="{{ url_for('student.activity', status='action') }}">View all</a>{% endif %}</div>
+      {{ activity_cards(home.actions, 'No actionable notifications or tasks right now.') }}
+    </section>
+    <section class="panel" aria-labelledby="requests-heading">
+      <div class="home-section-heading"><h2 id="requests-heading">Pending requests</h2><a class="student-inline-link" href="{{ url_for('student.activity', status='pending') }}">View requests</a></div>
+      {{ activity_cards(home.pending, 'No pending requests.') }}
+    </section>
+    {% if home.supervision %}
+    <section class="panel" aria-labelledby="supervision-heading">
+      <div class="home-section-heading"><h2 id="supervision-heading">Academic supervision</h2><a class="student-inline-link" href="{{ url_for('student.supervisions') }}">Open supervision</a></div>
+      <ul class="student-home-list">
+      {% for item in home.supervision %}<li><a href="{{ url_for('student.supervision_detail', key=item.id) }}"><strong>{{ item.title }}</strong></a><span>{{ item.kind }}{% if item.advisor %} · Advisor: {{ item.advisor.name|person_name }}{% endif %}</span></li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+</div>
 {% endblock %}

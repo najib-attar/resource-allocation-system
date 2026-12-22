@@ -23,7 +23,7 @@
     border: 0;
     overflow-y: auto;
 }
-.campus-shell .app-sidebar .app-brand { display: flex; gap: 11px; color: #fff; padding: 2px 8px 22px; font-size: 15px; letter-spacing: .02em; }
+.campus-shell .app-sidebar .app-brand { display: flex; gap: 11px; color: #fff; padding: 2px 8px 12px; font-size: 15px; letter-spacing: .02em; }
 .campus-shell .app-sidebar .app-brand-subtitle { color: #c5d7e4; }
 .campus-shell .app-brand-mark { width: 37px; height: 37px; flex-shrink: 0; border: 0; border-radius: 11px; background: #315a78; color: #fff; font-size: 17px; font-weight: 750; }
 .campus-shell .app-navigation { display: grid; gap: 2px; }

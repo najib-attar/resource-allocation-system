@@ -192,7 +192,7 @@ def _waiting(actor, now, notice):
 
 
 class StudentActivityService:
-    PAGE_SIZE = 20
+    PAGE_SIZE = 25
 
     def __init__(self, database):
         self.database = database

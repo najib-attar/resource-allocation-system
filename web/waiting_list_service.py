@@ -41,14 +41,26 @@ class WaitingListService:
         self.rooms = RoomRequestService(database, gateway, strategy)
         self.equipment = EquipmentService(database, gateway)
         self.clock = clock or (lambda: datetime.now(timezone.utc))
-        minutes = int(os.environ.get('RESOURCE_ALLOCATION_OFFER_MINUTES', '30')) if offer_minutes is None else offer_minutes
+        if offer_minutes is None:
+            with database.transaction(read_only=True) as session:
+                minutes = state_row(session).recurring_limits.get('_waitingList', {}).get('offerMinutes')
+            if minutes is None:
+                minutes = int(os.environ.get('RESOURCE_ALLOCATION_OFFER_MINUTES', '30'))
+        else:
+            minutes = offer_minutes
         if type(minutes) is not int or not 1 <= minutes <= 1440:
             raise ValueError('Offer confirmation must be between 1 and 1440 minutes.')
+        self._runtime_offer_minutes = minutes
         self.offer_window = timedelta(minutes=minutes)
 
     def policy(self):
         with self.database.transaction(read_only=True) as session:
-            return {'version': POLICY_VERSION, 'noticeMinutes': state_row(session).waiting_notice_minutes,**policy_directory(session)}
+            state = state_row(session)
+            configured = state.recurring_limits.get('_waitingList', {}).get('offerMinutes')
+            runtime = configured if configured is not None else int(os.environ.get('RESOURCE_ALLOCATION_OFFER_MINUTES', '30'))
+            return {'version': POLICY_VERSION, 'noticeMinutes': state.waiting_notice_minutes,
+                    'offerMinutes': configured, 'effectiveOfferMinutes': runtime,
+                    **policy_directory(session)}
 
     def configure_reservations(self, actor, limits, priorities):
         if not isinstance(limits,dict) or set(limits)-{'room','equipment'} or not isinstance(priorities,list):
@@ -62,6 +74,8 @@ class WaitingListService:
         with self.database.transaction() as session:
             self.rooms._admin(session,actor)
             state=state_row(session,True)
+            configured = dict(state.recurring_limits or {})
+            if '_waitingList' in configured: limits['_waitingList'] = configured['_waitingList']
             state.recurring_limits,state.reservation_priorities=limits,sorted(priorities)
             state.calendar_revision+=1
 
@@ -136,6 +150,60 @@ class WaitingListService:
             for kind, faculty in {(self._kind(e), e.faculty_id) for e in session.scalars(
                     select(WaitingListEntry).where(WaitingListEntry.status.in_(WAITING_ACTIVE)))}:
                 refresh_after_commit(session, self.database, self.gateway, kind, faculty, self.rooms.strategy, self.clock)
+
+    def configure_offer_window(self, actor, minutes):
+        if minutes is not None and (type(minutes) is not int or not 1 <= minutes <= 1440):
+            raise WaitingListError('Offer acceptance must be between 1 and 1440 minutes.')
+        with self.database.transaction() as session:
+            self.rooms._admin(session, actor)
+            state = state_row(session, True)
+            limits = dict(state.recurring_limits or {})
+            waiting = dict(limits.get('_waitingList', {}))
+            if minutes is None:
+                waiting.pop('offerMinutes', None)
+            else:
+                waiting['offerMinutes'] = minutes
+            if waiting:
+                limits['_waitingList'] = waiting
+            else:
+                limits.pop('_waitingList', None)
+            state.recurring_limits = limits
+
+    def existing_for_queue(self, actor, kind, queue):
+        with self.database.transaction(read_only=True) as session:
+            self.equipment._user(session, actor, student=True)
+            entry = session.scalar(select(WaitingListEntry).where(
+                WaitingListEntry.owner_id == actor,
+                WaitingListEntry.queue_key == digest(queue),
+                WaitingListEntry.status.in_(WAITING_ACTIVE)).order_by(WaitingListEntry.id.desc()))
+            if entry is None:
+                return None
+            return self._detail(session, entry, actor)
+
+    def existing_room_queue(self, actor, values, invitees, faculty):
+        with self.database.transaction(read_only=True) as session:
+            self.equipment._user(session, actor, student=True)
+            normalized = self.rooms._validate(session, actor, values, invitees)
+            queue = {'kind': 'room', 'faculty': faculty, 'start': normalized['start'], 'end': normalized['end'],
+                     'category': normalized['category'], 'count': normalized['count'],
+                     'features': sorted(normalized['features'])}
+            entry = session.scalar(select(WaitingListEntry).where(
+                WaitingListEntry.owner_id == actor, WaitingListEntry.queue_key == digest(queue),
+                WaitingListEntry.status.in_(WAITING_ACTIVE)).order_by(WaitingListEntry.id.desc()))
+            return self._detail(session, entry, actor) if entry else None
+
+    def room_waiting_faculties(self, actor, values, invitees):
+        with self.database.transaction(read_only=True) as session:
+            self.equipment._user(session, actor, student=True)
+            normalized = self.rooms._validate(session, actor, values, invitees)
+            eligible = []
+            for faculty in sorted(valid_approvers(session)):
+                try:
+                    if self._room_match(session, actor, normalized, faculty, eligibility=True)['feasible']:
+                        eligible.append(faculty)
+                except (CalendarError, PermissionError, ValueError):
+                    continue
+            return eligible
 
     def management(self, actor):
         with self.database.transaction(read_only=True) as session:
@@ -222,6 +290,9 @@ class WaitingListService:
         self._consent(version, accepted, key)
         with self.database.transaction() as session:
             self._lock(session, 'room', faculty)
+            state = state_row(session)
+            if not state.waiting_notice_minutes or not self._reviewer(session, 'room', faculty):
+                raise WaitingListError('This faculty has not configured an active waiting-list policy.')
             self.equipment._user(session, actor, student=True)
             values = self.rooms._validate(session, actor, values, invitees)
             fingerprint = digest({'kind': 'room', 'values': values, 'invitees': sorted(invitees), 'faculty': faculty})
@@ -239,12 +310,17 @@ class WaitingListService:
                 raise WaitingListError('No compatible room policy exists in this faculty, or the organizer/calendar is unavailable. Resolve eligibility before joining.')
             choice = eligible['candidates'][0]
             reviewer = self._reviewer(session, 'room', faculty)
+            queue = {'kind': 'room', 'faculty': faculty, 'start': values['start'], 'end': values['end'],
+                     'category': values['category'], 'count': values['count'], 'features': sorted(values['features'])}
+            duplicate = session.scalar(select(WaitingListEntry).where(
+                WaitingListEntry.owner_id == actor, WaitingListEntry.queue_key == digest(queue),
+                WaitingListEntry.status.in_(WAITING_ACTIVE)).order_by(WaitingListEntry.id.desc()))
+            if duplicate:
+                return duplicate.id
             parent = StudentRoomRequest(organizer_id=actor)
             session.add(parent)
             self.rooms._store(session, parent, values, invitees, choice['roomId'], faculty, reviewer)
             parent.explanation = 'Waiting for any compatible room in this owning faculty; the displayed room is not reserved.'
-            queue = {'kind': 'room', 'faculty': faculty, 'start': values['start'], 'end': values['end'],
-                     'category': values['category'], 'count': values['count'], 'features': sorted(values['features'])}
             entry = self._new_entry(session, actor, faculty, key, fingerprint, queue, room_request_id=parent.id)
             self._positions(session, self._active(session, 'room', faculty))
             return entry.id
@@ -262,6 +338,9 @@ class WaitingListService:
             session.scalar(select(User).where(User.id == actor).with_for_update())
             self.equipment._user(session, actor, student=True)
             self._lock(session, 'equipment', faculty)
+            state = state_row(session)
+            if not state.waiting_notice_minutes or not self._reviewer(session, 'equipment', faculty):
+                raise WaitingListError('This faculty has not configured an active waiting-list policy.')
             retry = self._retry(session, actor, key, fingerprint)
             if retry:
                 return retry.id
@@ -272,8 +351,13 @@ class WaitingListService:
                 raise WaitingListError('Equipment is available. Use the normal borrowing request workflow.')
             if any(i['reasonCode'] not in {'AVAILABLE', 'INSUFFICIENT_QUANTITY'} for i in result['items']):
                 raise WaitingListError('The request is not eligible under current equipment/custodian policies. Resolve eligibility before joining.')
-            parent = self.equipment._store(session, actor, faculty, items, start, due, purpose, notes, key, fingerprint)
             queue = {'kind': 'equipment', 'faculty': faculty, 'items': items, 'start': start, 'due': due}
+            duplicate = session.scalar(select(WaitingListEntry).where(
+                WaitingListEntry.owner_id == actor, WaitingListEntry.queue_key == digest(queue),
+                WaitingListEntry.status.in_(WAITING_ACTIVE)).order_by(WaitingListEntry.id.desc()))
+            if duplicate:
+                return duplicate.id
+            parent = self.equipment._store(session, actor, faculty, items, start, due, purpose, notes, key, fingerprint)
             entry = self._new_entry(session, actor, faculty, key, fingerprint, queue, borrow_request_id=parent.id)
             self._positions(session, self._active(session, 'equipment', faculty))
             return entry.id

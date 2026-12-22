@@ -16,7 +16,7 @@
             <summary aria-label="Details for {{ item.subject }}">Details</summary>
             {% endif %}
             <span class="status-badge">{{ 'Current eligibility' if item.kind == 'eligibility' else 'Publication' if item.kind == 'academic' else 'Current status' }}: {{ item.current_status }}</span>
-            <span class="workspace-notification-message">{{ item.message }}</span>
+            <span class="workspace-notification-message">{{ item.message|translate_label }}</span>
             <small>From: {{ item.sender_name|person_name }} &middot; To: {{ item.recipient_name|person_name }}</small>
             {% if notification_details %}
         </details>
